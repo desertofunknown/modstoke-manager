@@ -1,164 +1,164 @@
 # Changelog
 
 - Unreleased
-  - Install Loader packages whose own file list leaves out the Loader's descriptor, as Loader 0.4.0-net11-preview does. The whole package is still checked against the release's published hash first.
-  - Name modstoke.com, not GitHub, as the source of the Loader release a file check used.
-  - Add `modstoke-native`, a command-line tool for hosted dedicated servers that lists, checks, installs, updates, removes, enables, disables and rolls back native and RedLoader mods, and queues changes while the server runs. It prints one JSON result per command and builds for Windows and as a static Linux binary. See docs/NATIVE_CLI.md.
-  - Build the mod installation code as a library the tool shares, so it needs neither Tauri nor a C compiler.
-  - Never write to or remove Modstoke Virginia's `assets` folder during an install or removal.
+    - Install Loader packages whose own file list leaves out the Loader's descriptor, as Loader 0.4.0-net11-preview does. The whole package is still checked against the release's published hash first.
+    - Name modstoke.com, not GitHub, as the source of the Loader release a file check used.
+    - Add `modstoke-native`, a command-line tool for hosted dedicated servers that lists, checks, installs, updates, removes, enables, disables and rolls back native and RedLoader mods, and queues changes while the server runs. It prints one JSON result per command and builds for Windows and as a static Linux binary. See docs/NATIVE_CLI.md.
+    - Build the mod installation code as a library the tool shares, so it needs neither Tauri nor a C compiler.
+    - Never write to or remove Modstoke Virginia's `assets` folder during an install or removal.
 
 - 0.3.0
-  - Limit what the Manager's window can reach. Files are limited to its downloads folder and the selected game or server folder, where nothing can be written as text. Downloads come only from the catalog and release hosts, over HTTPS, with size limits and the Loader's published hash checked. Archives install only into a game or dedicated server folder. The window can no longer run programs, and system libraries load only from System32.
-  - Make the Open folder, Send to Vortex and mod page and source buttons work, and launch the game straight through Steam so Start game no longer reports a failure after starting it.
-  - From Start game, only repair the installed Loader version. Install a new version from the Loaders page, and never install an older release over a newer one.
-  - Keep one malformed SOTF Mods or Nexus listing from breaking the catalog. Out-of-range characters, very deep nesting and very long descriptions no longer crash or freeze it, and a card that cannot be shown is replaced on its own.
-  - Remove the staging folder an interrupted install leaves in the game folder on the next install.
-  - Update to Tauri 2.12. The installer closes a running Manager before replacing it.
-  - Sign in to Nexus Mods through your browser with OAuth and PKCE, as Modstoke Manager. Personal API keys are no longer used, and one saved by an earlier build is deleted.
-  - Start faster. The window opens already sized for its monitor once the page has loaded, without the blocking Initializing overlay, and the Sons of the Forest skin loads its cached files as ordinary images and a font. Hashing, unzipping and the .NET check no longer run on the window's thread. In development, Vite no longer stalls on a PostCSS config search or on watching the Rust build output, which took a dev launch from about 40 seconds to about 5.
-  - Add a Settings page to choose a skin: Match the game (the default, which uses the Sons of the Forest skin), Modstoke or Sons of the Forest. The Sons of the Forest skin brings back the ragged frame and title screen backdrop from the game's menus; the Modstoke skin keeps the plain dark panels.
-  - Read the Sons of the Forest skin's frame and backdrop, and the game's Roboto font, from the player's own game files; the Manager ships no Endnight art. The files are cached for that user and read again when the game's files change. Without a player installation the Manager uses the Modstoke skin and Segoe UI.
-  - Add a Loader console for games and dedicated servers running Modstoke Loader: it follows the Loader's live output and sends its commands, such as status, mods and Admin's commands, with a confirmation step where a command asks for one. It appears on a server's Console tab and on the Loaders page, connects only to the running game or server of that installation, and shows recent command results.
-  - Edit Modstoke Admin's staff permissions from a dedicated server's Staff tab or a player installation's Multiplayer tools: roles with ranks, inheritance and allow and deny nodes, staff by SteamID64 with notes and expiry, remote F7 access and the game-role mapping. Manager checks the file against Admin's rules and node list, shows what changes before saving, refuses to overwrite a file F7 or another editor changed, keeps a backup, and shows whether Admin applied or rejected the saved file. Archive installs can no longer replace Admin's permission files.
-  - Add a Game settings tab for dedicated servers: game mode, autosave interval, tree regrowth and structure damage, every custom-game setting the server reads, frame rates, LAN only and the network check. Changes are reviewed first and saved with the usual configuration backup; unrecognized values and unread entries are kept.
-  - Stop a dedicated server Manager started by sending Ctrl+C to its console, restart it once it has exited, or force it to stop after a confirmation. Add a Console tab that follows the server's game log and Modstoke Loader log, and a Log files setting for the native game log.
-  - Add a community server browser backed by modstoke.com. It shows server status, settings and recent activity, compares required mods with the selected installation, and joins through Steam after rechecking the server. `modstoke://join/` links open that server, and launching the Manager again focuses the running window.
-  - Request loader releases from modstoke.com, reject manifest file records that could point outside the game folder, and accept loader packages that ship the core as `Modstoke.Loader.dll`.
-  - Rename the app to Modstoke Manager by OpenACAI, with new artwork and consistent Loader, Admin and SDK labels. Preserve existing installations, settings and mod catalog addresses.
-  - Support the Loader's new Modstoke folder. Native mods install into Modstoke/Mods, and installations that still use OpenACAI/Mods keep working until the Loader moves them across on its next start. Native ZIPs built for either layout install into the Mods folder the Loader currently uses.
-  - Stage native mod updates before replacing files, preserve disabled paths and files absent from the release, and restore overwritten files after installation failures. Keep recovery backups when restoration fails and refuse to overwrite Vortex-managed files.
-  - Keep expanded Nexus descriptions and file notes inside the scrolling detail layout on short, narrow windows.
-  - Match local package names to possessive Nexus titles, prefer explicit Nexus identities, and stop treating author names as installed mods.
-  - Correct Nexus dependency requests to the documented v3 mod-file-version routes, preserve version identities and alternative requirements, and show unresolved choices for review.
-  - Retain useful lookup failure details, offer retry from the dependency panel, and treat disabled dependencies as needing review.
-  - Continue nested Nexus dependency checks in bounded batches, retain unfinished and failed lookups for retry, and keep incomplete checks visible in dependency and installation readiness.
-  - Download native-store updates before removing the installed version, report download/extraction failures, and keep dependency installs in the same game folder without repeating dependency cycles.
-  - Return catalogs to the first result when changing filters or modes, and keep Nexus preview, thumbnails, description, and changelog in reading order on narrow windows.
-  - Refresh inventory and feature controls when the selected game installation changes, keep scans tied to their original folder, and reject actions on stale installed entries.
-  - Keep mod actions unavailable until the local inventory is ready, with visible scan retries and operation errors.
-  - Add keyboard focus, Tab wrapping, Escape dismissal, and focus restoration to mod detail dialogs; discard late Nexus detail and dependency responses after changing selection.
-  - Validate Modstoke Loader downloads before removing the installed runtime, preserve BepInEx configuration after extraction failures, and require installed file verification before reporting success.
-  - Surface feature installation failures, refresh action state after partial failures, and clear temporary web downloads on both success and failure.
-  - Preserve catalog filters, sorting, and loaded results when switching tabs or stores, and load secondary pages only when opened.
-  - Add keyboard tab navigation and Ctrl+F search with Escape to clear, and keep store labels readable on smaller windows.
-  - Keep disabled BepInEx plugins visible and restore disabled packages before re-enabling their assemblies.
-  - Serialize SOTF catalog pagination, retry the failed page or inventory scan, and ignore stale mode/search results.
-  - Fill sparse catalog views as space becomes available and release scroll observers when leaving the page.
-  - Use bundled preview artwork when images are missing or unavailable.
-  - Redesign the Manager around Overview, Installed mods, Browse mods, Server browser, Loaders, Dedicated servers, Multiplayer, Creator tools and Settings pages.
-  - Save several player and dedicated server installations and switch between them.
-  - Add a Dedicated servers workspace: add an existing `SonsOfTheForestDS.exe`, choose its data folder, change its name and player limit, install packages, and back up and restore worlds.
-  - Install local native mod ZIPs and portable native packs from Installed mods or a server's Packages tab, with a review before anything is installed.
-  - Add Multiplayer tools for server requirement lists, Modstoke Client participation and package recovery.
-  - Merged the SOTF Mods and Nexus/Vortex storefronts into one top-level Mods workspace with a local source switch.
-  - Added an All Stores Mods workspace mode that stacks SOTF Mods and Nexus/Vortex in one shared search surface while keeping each source's download/install actions reachable.
-  - Made All Stores the fresh-launch Mods workspace default, while dedicated SOTF Mods or Nexus/Vortex source choices stay session-local instead of persisting across app restarts.
-  - Added live per-source result/status summaries to the Mods source switch and All Stores headers so users can compare SOTF Mods and Nexus/Vortex counts, modes, filters, and attention state before opening a dedicated source view.
-  - Added compact per-source control toggles to All Stores headers so SOTF Mods and Nexus/Vortex filters can be revealed in place without making the default merged view bulky.
-  - Made All Stores section headers sticky while scrolling so the active storefront label and dedicated-source jump stay visible in the merged workspace.
-  - Balanced All Stores section heights so SOTF Mods and Nexus/Vortex are both discoverable in the shared Mods workspace before switching into a dedicated source view.
-  - Refined All Stores pane sizing so the merged workspace measures actual section chrome and gives the remaining panel height to SOTF Mods and Nexus/Vortex previews instead of relying on fixed height caps.
-  - Scaled the All Stores SOTF Mods and Nexus/Vortex preview budgets from the actual visible Mods panel on short windows so the embedded catalogs share the available space instead of forcing taller panes off-screen.
-  - Let the frameless manager start wider and taller on larger monitors while keeping the same small-screen minimums, and widened the shared content/detail rails so catalog rows and drawers use that room without forcing fullscreen.
-  - Added measured All Stores preview sizing and compact embedded SOTF Mods rows so complete native install/detail rows and Nexus install/detail/open actions are visible in the merged workspace while full SOTF filters and facts remain in the dedicated source.
-  - Kept the embedded All Stores SOTF Mods preview compact when only the shared Mods search is active, hiding duplicate SOTF-local controls until source-specific facets, sort, or installed mode need attention.
-  - Promoted SOTF Mods row page links into the same action column as Install and Details, with denser native row spacing so both storefronts expose page/open actions consistently in All Stores without giving up list visibility.
-  - Compacted the All Stores Nexus/Vortex preview by hiding low-priority account actions, rate meters, summary cards, feed/filter controls, and empty queue chrome so the merged workspace shows actionable Nexus rows sooner while keeping the full controls in the dedicated Nexus/Vortex source.
-  - Hid the redundant connected Nexus account panel only in the All Stores embedded preview so Nexus rows start higher while disconnected previews still show the sign-in controls.
-  - Tightened embedded Nexus/Vortex catalog rows so All Stores previews show the Nexus mod identity, preview image, install/detail/open actions, and local install state without pushing primary row actions below the lower frame.
-  - Switched the Nexus/Vortex `All` catalog to an official paged GraphQL metadata sync for Sons Of The Forest, backed by a compact local catalog cache that remembers known rows, refreshes quietly on the 10-minute cache window, and keeps legacy REST feeds/details as targeted fallback/action support instead of relying on the small live feed merge.
-  - Added bottom safe-area spacing to the Mods workspace and catalog scrollers so the last visible rows and action buttons can scroll above the ragged lower frame edge instead of being clipped by the transparent window bleed.
-  - Added row-aware proximity snapping to SOTF Mods and Nexus/Vortex catalog scrollers so the merged All Stores workspace is less likely to stop with row titles or install/detail actions clipped under an embedded section header.
-  - Tightened the Nexus catalog bottom scroll guard so the measured list viewport stops above the lower frame mask and keeps row install/detail/open controls readable while scrolling.
-  - Added a shared Mods workspace search box that drives both the SOTF Mods and Nexus/Vortex sources, carries the search term across source switches, and hides the duplicate embedded search fields.
-  - Guarded SOTF Mods online catalog reloads so clearing the shared All Stores search immediately restores the catalog and stale empty search responses cannot overwrite the cleared results.
-  - Compacted SOTF Mods list rows with measured scroller sizing so more mods stay visible in the unified Mods workspace, and retired the unstable SOTF grid toggle.
-  - Added compact SOTF Mods preview counts and left/right image controls that cycle already-loaded storefront `imageUrl` and gallery image records without making extra API requests.
-  - Added SOTF Mods detail drawers that keep the mod name, preview media, author/category/type context, and description first, then place facts, dependency records, and install/open actions in a bottom-oriented deployment area.
-  - Added short-height density rules for SOTF Mods detail drawers so preview media, facts, dependencies, versions, and footer controls compress together instead of crowding the author description or bottom deployment actions on non-fullscreen windows.
-  - Loaded full SOTF Mods author descriptions on demand in native detail drawers and preserved safe formatting, including common BBCode/HTML/Markdown headings, emphasis, links, lists, quotes, code blocks, tables, divider lines, and bounded images, while compact catalog rows strip markup into readable summaries.
-  - Expanded SOTF Mods rich-text rendering for author descriptions and changelogs with safe spoiler/details disclosures, note/tip/warning/box callouts, definition lists, indent blocks, `[li]` aliases, ordered `[list=1]` aliases, image/thumb shorthand, media links, and font/color/background hints so more authored layouts survive inside the drawer.
-  - Added a compact SOTF Mods Versions panel in native detail drawers that shows latest/older version records, release dates, download counts, filenames, and safe formatted changelog text from the per-mod detail endpoint without pushing deployment actions off-screen.
-  - Added a native SOTF Mods Community panel with API-returned comment, favorite, review, rating, trusted-author, store page, and optional source-link metadata without scraping discussion content.
-  - Added a SOTF Mods loaded-results sort for recently updated, downloads, favorites, comments, rating, and name so API-returned community/download metadata can reorder the current catalog without pretending to provide a server-wide popularity feed.
-  - Added SOTF Mods row download facts, comma-formatted detail download counts, and active sort-metric pills for downloads, favorites, comments, and rating so loaded-results sorting has visible row context that stays attached to the correct row.
-  - Normalized SOTF Mods dependency payloads that arrive as a single mod ID string or an array so detail drawers and dependency installs show full dependency IDs instead of splitting strings into characters.
-  - Resolved SOTF Mods detail dependencies into status-aware rows with available/installed/review states plus in-manager Details and Open Page actions.
-  - Compacted the connected Nexus account/action row in tight catalog layouts so auto-endorse, Nexus, Vortex staging, inventory refresh, and disconnect controls stay readable while leaving more vertical space for mod rows.
-  - Added measured tight-density behavior to the Nexus catalog so account/status chrome, queue chips, filters, thumbnails, and row copy compress together when the actual mod-list pane would otherwise show only one row.
-  - Collapsed the Nexus action queue into a slim `Queue clear` status strip when endorsement, tracking, update, disabled, and conflict counts are all zero, while restoring the full shortcut chips when an action exists or a queue filter is selected.
-  - Improved compact Nexus detail drawers so the mod name, preview image, and formatted author description stay first, with deployment actions collected in a bottom footer.
-  - Improved Nexus detail drawer responsive sizing so Files, selected-file notes, Dependencies, and Changelog get larger readable regions, the drawer stacks earlier on medium-width windows, and deployment/page-link controls wrap without squeezing the install action.
-  - Collapsed empty Nexus changelog responses into a compact detail-drawer status strip so zero-row changelog sections no longer steal description space.
-  - Preserved safe Nexus BBCode/HTML formatting for descriptions and changelogs, including heading levels, emphasis, nested ordered and unordered lists, naked BBCode list-item runs, authored unordered marker styles, inferred plain bullet/number/letter lists, labeled BBCode list-item variants, BBCode definition-list variants, unclosed-list recovery, single-line structural breaks, dense line-layout blocks, multi-paragraph quotes/spoilers/alignment/indent/float/code blocks, column/tab/callout/box/collapsible layout fallbacks, captions, definition-list fallbacks, row/cell table aliases, loose or partially closed table-row recovery, author divider lines, standalone section labels, styled HTML spans/divs with safe font-family hints, floated/aligned image aliases, image alt/title hints, clear markers, highlight/background colors, rgb/relative-size hints, semantic abbreviation/citation/inline-quote hints, whitespace cues, pre/code blocks, rules/dividers, attribute-style links/images, protocol-relative rich-text URLs, bounded inline images, generated tables with safe cell spans, inline media-link fallbacks, and standalone media blocks for supported video/embed/audio/object markup.
-  - Preserved Nexus author image `alt`/`title` labels through BBCode and HTML image normalization, honored BBCode `[font size=...]` hints, and hardened rich-text table/block overflow for narrow detail panes.
-  - Extended Nexus rich-text recovery with thumbnail/image BBCode aliases, relative Nexus links, spaced labeled list markers, anchor-reference hints, and simple pipe-table author notes so descriptions keep more of the author's intended layout without allowing unsupported markup through.
-  - Broadened Nexus dependency handling so selected-file checks fall back from materialized dependency candidates to range definitions, accept wrapped/camelCase/edges/nodes dependency payload shapes, file-like dependency records with game-scoped mod IDs, and partially resolved range rows with version-boundary IDs, while preserving version-range requirements as review metadata.
-  - Preserved Nexus v3/global file IDs alongside game-scoped Vortex file IDs so selected-file and nested dependency checks can query the correct dependency metadata before falling back to resolver/original-ID paths.
-  - Added a compact Nexus dependency readiness strip that summarizes API dependencies, author requirement hints, and nested dependency checks before Vortex handoff.
-  - Let Nexus file/dependency readiness chips wrap their status text in detail drawers so API, selected-file, author-hint, and nested-check state remains readable in tight panes.
-  - Added compact Nexus file-choice summary chips that show total files, selected file readiness, and archived/old-file review state before Vortex handoff.
-  - Added compact Nexus file-choice filters for All, current Main, Review, and Selected files so mixed file sets can be narrowed inside the detail drawer before Vortex handoff.
-  - Tuned the adaptive Nexus file-choice grid so detail drawers prefer wider readable file rows with two-line names, expanding to three compact columns only when the pane is wide enough without hiding Dependencies or bottom deployment actions.
-  - Added Nexus file-choice recovery controls so archived, old, or removed selections can jump back to Files and switch to the recommended file before Vortex handoff.
-  - Added a compact in-drawer Nexus detail section rail for jumping to Description, Files, Dependencies, Install Plan, Changelog, and Deployment without hunting through split scroll panes.
-  - Made Nexus catalog previews more resilient by accepting protocol-relative and common nested media URL fields, replacing the remote placeholder with a bundled local fallback image, and using clearer compact preview count/cycle controls.
-  - Kept Nexus catalog, installed inventory, file-choice, preview, changelog, conflict, and dependency rows on stable item identities so sorting, filtering, and refreshed detail data do not move preview/action state onto the wrong row.
-  - Clarified empty Nexus/Vortex catalog states with active mode, feed, filter, and sort chips plus an inline clear-filters action when persisted filters hide every row.
-  - Added compact open-preview actions to Nexus catalog thumbnails so already-loaded row images can be opened directly without adding Nexus API requests.
-  - Added a user-triggered Nexus catalog `Load preview` control for fallback thumbnails that fetches cached mod details for one row, then reuses the existing catalog carousel when real image URLs are found.
-  - Added author requirement hints from Nexus description, selected-file notes, and changelog links when structured dependency rows are missing or incomplete, without extra Nexus requests.
-  - Added compact icon preview controls in Nexus detail drawers, including a current-preview open action for single-image and multi-image detail media.
-  - Enriched Nexus detail preview rails with safe image URLs found in API-provided descriptions, selected-file notes, and changelogs, so author-supplied screenshots can appear in the drawer without extra Nexus requests.
-  - Reused already-loaded detail preview URLs in the Nexus catalog so rows can gain carousel controls after a detail drawer discovers author-supplied screenshots, while preserving row Nexus IDs when detail payloads omit them.
-  - Improved the Nexus account summary so Premium, Supporter, and tier values returned by Nexus are shown as account status with clear local-token/cache and Nexus/Vortex download-handoff context.
-  - Added selected-file notes in Nexus detail drawers so file-specific descriptions and changelog HTML are shown with the same safe formatting before Vortex handoff.
-  - Improved Nexus install plans so dependency lookup progress, lookup failures, no-API-row responses, author requirement counts, and nested dependency check readiness are visible before handing a file to Vortex.
-  - Added compact author instruction hints to Nexus install plans by extracting likely install, configuration, usage, warning, and requirement snippets from API-provided author text, selected-file notes, and changelogs without extra Nexus requests.
-  - Added status badges to Nexus detail page-section links so Description, Files, Images, Posts, and Bugs clearly show which surfaces are already represented in-manager and which remain Nexus-only links.
-  - Decoded safe HTML character references in Nexus catalog summaries and media URLs so rows do not expose raw numeric entities such as `&#92;`.
-  - Normalized word-joined backslash separators in compact Nexus catalog summaries so decoded author text reads like spaced separator text in rows while rich detail text, file notes, and changelogs keep their authored content.
-  - Added local author runtime/library hint detection for BepInEx, RedLoader, SonsSdk, Harmony, .NET, and OpenACAI loader mentions so requirement prose can show detected/review state even when Nexus returns no dependency rows.
-  - Tightened inferred author runtime/library hints so support, compatibility, credits, or attribution prose does not become a dependency review item unless it is paired with requirement, install, dependency, runtime, or warning context.
-  - Added source labels and matched-text snippets to inferred Nexus author requirement hints so users can audit why a runtime/library review hint appeared.
-  - Classified author runtime/library mentions with incompatibility, removal, or conflict wording as compatibility warnings instead of satisfied dependencies.
-  - Improved Nexus dependency section rails and install-plan facts so author warning/review/detected summaries stay visible before scrolling into individual rows.
-  - Prioritized the Nexus Dependencies section above selected-file notes whenever dependency warnings, reviews, nested checks, or author hints exist so requirements are visible sooner in detail drawers and navigation order.
-  - Promoted Nexus author requirement hints ahead of generic no-API dependency helper text when Nexus returns no structured dependency rows, keeping the actionable warning/review snippets visible first.
-  - Added dependency review shortcuts and status-aware dependency row actions so missing, mismatched, and review dependencies open as `Install`, `Update`, or `Review` instead of generic details.
-  - Added direct Review Conflict actions on conflicted Nexus rows, installed rows, detail conflict panels, and the deployment footer so duplicate local deployments can jump straight to the installed conflict review panel.
-  - Added local inventory refresh actions to the Nexus/Vortex account row and detail deployment footer so users can rescan Vortex/native/manual install state immediately after a Vortex handoff without making extra Nexus requests.
-  - Added a bottom deployment checklist in Nexus detail drawers that summarizes selected file, dependency, target placement, and Vortex deployment readiness before handoff.
-  - Added live result counts to Nexus category, install-state, and mod-type filters, and disabled the online-only category dropdown while browsing installed inventory.
-  - Canonicalized common Nexus category aliases into the local Sons Of The Forest taxonomy and marked local-taxonomy or inferred category sources in Nexus rows/details.
-  - Improved Nexus description formatting fidelity with monospaced column-style line blocks, codebox/plain/fixed preformatted BBCode aliases, hidden/spoilerblock aliases, legacy horizontal-rule tags, and relative/point size hints.
-  - Improved Nexus BBCode layout recovery for indented plain lists, standalone image aliases, and cell-only table layouts so author instructions keep more of their original reading order.
-  - Hardened Nexus rich-text parsing so malformed nested closing tags do not leak raw BBCode into descriptions, and HTML/CSS list marker hints such as square, circle, upper-alpha, and roman styles are preserved where safe.
-  - Improved Nexus author-description layout preservation with real definition-list rendering, ordered-list start numbers, legacy `centre`/`colour`/strikethrough/newline aliases, and tighter monospace spacing for aligned install notes.
-  - Rendered Nexus spoiler, details, collapse, and accordion BBCode/HTML blocks as native expandable sections with safe summaries so author-hidden instructions keep their intended collapsed layout.
-  - Preserved more Nexus author-layout BBCode by converting labeled divider sections, standalone anchor/bookmark markers, and table cell width/alignment hints into safe drawer markup.
-  - Preserved labeled code/preformatted blocks, quote citations, and attribute-bearing alignment BBCode so author-written install examples and centered/right-aligned sections keep their intended layout.
+    - Limit what the Manager's window can reach. Files are limited to its downloads folder and the selected game or server folder, where nothing can be written as text. Downloads come only from the catalog and release hosts, over HTTPS, with size limits and the Loader's published hash checked. Archives install only into a game or dedicated server folder. The window can no longer run programs, and system libraries load only from System32.
+    - Make the Open folder, Send to Vortex and mod page and source buttons work, and launch the game straight through Steam so Start game no longer reports a failure after starting it.
+    - From Start game, only repair the installed Loader version. Install a new version from the Loaders page, and never install an older release over a newer one.
+    - Keep one malformed SOTF Mods or Nexus listing from breaking the catalog. Out-of-range characters, very deep nesting and very long descriptions no longer crash or freeze it, and a card that cannot be shown is replaced on its own.
+    - Remove the staging folder an interrupted install leaves in the game folder on the next install.
+    - Update to Tauri 2.12. The installer closes a running Manager before replacing it.
+    - Sign in to Nexus Mods through your browser with OAuth and PKCE, as Modstoke Manager. Personal API keys are no longer used, and one saved by an earlier build is deleted.
+    - Start faster. The window opens already sized for its monitor once the page has loaded, without the blocking Initializing overlay, and the Sons of the Forest skin loads its cached files as ordinary images and a font. Hashing, unzipping and the .NET check no longer run on the window's thread. In development, Vite no longer stalls on a PostCSS config search or on watching the Rust build output, which took a dev launch from about 40 seconds to about 5.
+    - Add a Settings page to choose a skin: Match the game (the default, which uses the Sons of the Forest skin), Modstoke or Sons of the Forest. The Sons of the Forest skin brings back the ragged frame and title screen backdrop from the game's menus; the Modstoke skin keeps the plain dark panels.
+    - Read the Sons of the Forest skin's frame and backdrop, and the game's Roboto font, from the player's own game files; the Manager ships no Endnight art. The files are cached for that user and read again when the game's files change. Without a player installation the Manager uses the Modstoke skin and Segoe UI.
+    - Add a Loader console for games and dedicated servers running Modstoke Loader: it follows the Loader's live output and sends its commands, such as status, mods and Admin's commands, with a confirmation step where a command asks for one. It appears on a server's Console tab and on the Loaders page, connects only to the running game or server of that installation, and shows recent command results.
+    - Edit Modstoke Admin's staff permissions from a dedicated server's Staff tab or a player installation's Multiplayer tools: roles with ranks, inheritance and allow and deny nodes, staff by SteamID64 with notes and expiry, remote F7 access and the game-role mapping. Manager checks the file against Admin's rules and node list, shows what changes before saving, refuses to overwrite a file F7 or another editor changed, keeps a backup, and shows whether Admin applied or rejected the saved file. Archive installs can no longer replace Admin's permission files.
+    - Add a Game settings tab for dedicated servers: game mode, autosave interval, tree regrowth and structure damage, every custom-game setting the server reads, frame rates, LAN only and the network check. Changes are reviewed first and saved with the usual configuration backup; unrecognized values and unread entries are kept.
+    - Stop a dedicated server Manager started by sending Ctrl+C to its console, restart it once it has exited, or force it to stop after a confirmation. Add a Console tab that follows the server's game log and Modstoke Loader log, and a Log files setting for the native game log.
+    - Add a community server browser backed by modstoke.com. It shows server status, settings and recent activity, compares required mods with the selected installation, and joins through Steam after rechecking the server. `modstoke://join/` links open that server, and launching the Manager again focuses the running window.
+    - Request loader releases from modstoke.com, reject manifest file records that could point outside the game folder, and accept loader packages that ship the core as `Modstoke.Loader.dll`.
+    - Rename the app to Modstoke Manager by OpenACAI, with new artwork and consistent Loader, Admin and SDK labels. Preserve existing installations, settings and mod catalog addresses.
+    - Support the Loader's new Modstoke folder. Native mods install into Modstoke/Mods, and installations that still use OpenACAI/Mods keep working until the Loader moves them across on its next start. Native ZIPs built for either layout install into the Mods folder the Loader currently uses.
+    - Stage native mod updates before replacing files, preserve disabled paths and files absent from the release, and restore overwritten files after installation failures. Keep recovery backups when restoration fails and refuse to overwrite Vortex-managed files.
+    - Keep expanded Nexus descriptions and file notes inside the scrolling detail layout on short, narrow windows.
+    - Match local package names to possessive Nexus titles, prefer explicit Nexus identities, and stop treating author names as installed mods.
+    - Correct Nexus dependency requests to the documented v3 mod-file-version routes, preserve version identities and alternative requirements, and show unresolved choices for review.
+    - Retain useful lookup failure details, offer retry from the dependency panel, and treat disabled dependencies as needing review.
+    - Continue nested Nexus dependency checks in bounded batches, retain unfinished and failed lookups for retry, and keep incomplete checks visible in dependency and installation readiness.
+    - Download native-store updates before removing the installed version, report download/extraction failures, and keep dependency installs in the same game folder without repeating dependency cycles.
+    - Return catalogs to the first result when changing filters or modes, and keep Nexus preview, thumbnails, description, and changelog in reading order on narrow windows.
+    - Refresh inventory and feature controls when the selected game installation changes, keep scans tied to their original folder, and reject actions on stale installed entries.
+    - Keep mod actions unavailable until the local inventory is ready, with visible scan retries and operation errors.
+    - Add keyboard focus, Tab wrapping, Escape dismissal, and focus restoration to mod detail dialogs; discard late Nexus detail and dependency responses after changing selection.
+    - Validate Modstoke Loader downloads before removing the installed runtime, preserve BepInEx configuration after extraction failures, and require installed file verification before reporting success.
+    - Surface feature installation failures, refresh action state after partial failures, and clear temporary web downloads on both success and failure.
+    - Preserve catalog filters, sorting, and loaded results when switching tabs or stores, and load secondary pages only when opened.
+    - Add keyboard tab navigation and Ctrl+F search with Escape to clear, and keep store labels readable on smaller windows.
+    - Keep disabled BepInEx plugins visible and restore disabled packages before re-enabling their assemblies.
+    - Serialize SOTF catalog pagination, retry the failed page or inventory scan, and ignore stale mode/search results.
+    - Fill sparse catalog views as space becomes available and release scroll observers when leaving the page.
+    - Use bundled preview artwork when images are missing or unavailable.
+    - Redesign the Manager around Overview, Installed mods, Browse mods, Server browser, Loaders, Dedicated servers, Multiplayer, Creator tools and Settings pages.
+    - Save several player and dedicated server installations and switch between them.
+    - Add a Dedicated servers workspace: add an existing `SonsOfTheForestDS.exe`, choose its data folder, change its name and player limit, install packages, and back up and restore worlds.
+    - Install local native mod ZIPs and portable native packs from Installed mods or a server's Packages tab, with a review before anything is installed.
+    - Add Multiplayer tools for server requirement lists, Modstoke Client participation and package recovery.
+    - Merged the SOTF Mods and Nexus/Vortex storefronts into one top-level Mods workspace with a local source switch.
+    - Added an All Stores Mods workspace mode that stacks SOTF Mods and Nexus/Vortex in one shared search surface while keeping each source's download/install actions reachable.
+    - Made All Stores the fresh-launch Mods workspace default, while dedicated SOTF Mods or Nexus/Vortex source choices stay session-local instead of persisting across app restarts.
+    - Added live per-source result/status summaries to the Mods source switch and All Stores headers so users can compare SOTF Mods and Nexus/Vortex counts, modes, filters, and attention state before opening a dedicated source view.
+    - Added compact per-source control toggles to All Stores headers so SOTF Mods and Nexus/Vortex filters can be revealed in place without making the default merged view bulky.
+    - Made All Stores section headers sticky while scrolling so the active storefront label and dedicated-source jump stay visible in the merged workspace.
+    - Balanced All Stores section heights so SOTF Mods and Nexus/Vortex are both discoverable in the shared Mods workspace before switching into a dedicated source view.
+    - Refined All Stores pane sizing so the merged workspace measures actual section chrome and gives the remaining panel height to SOTF Mods and Nexus/Vortex previews instead of relying on fixed height caps.
+    - Scaled the All Stores SOTF Mods and Nexus/Vortex preview budgets from the actual visible Mods panel on short windows so the embedded catalogs share the available space instead of forcing taller panes off-screen.
+    - Let the frameless manager start wider and taller on larger monitors while keeping the same small-screen minimums, and widened the shared content/detail rails so catalog rows and drawers use that room without forcing fullscreen.
+    - Added measured All Stores preview sizing and compact embedded SOTF Mods rows so complete native install/detail rows and Nexus install/detail/open actions are visible in the merged workspace while full SOTF filters and facts remain in the dedicated source.
+    - Kept the embedded All Stores SOTF Mods preview compact when only the shared Mods search is active, hiding duplicate SOTF-local controls until source-specific facets, sort, or installed mode need attention.
+    - Promoted SOTF Mods row page links into the same action column as Install and Details, with denser native row spacing so both storefronts expose page/open actions consistently in All Stores without giving up list visibility.
+    - Compacted the All Stores Nexus/Vortex preview by hiding low-priority account actions, rate meters, summary cards, feed/filter controls, and empty queue chrome so the merged workspace shows actionable Nexus rows sooner while keeping the full controls in the dedicated Nexus/Vortex source.
+    - Hid the redundant connected Nexus account panel only in the All Stores embedded preview so Nexus rows start higher while disconnected previews still show the sign-in controls.
+    - Tightened embedded Nexus/Vortex catalog rows so All Stores previews show the Nexus mod identity, preview image, install/detail/open actions, and local install state without pushing primary row actions below the lower frame.
+    - Switched the Nexus/Vortex `All` catalog to an official paged GraphQL metadata sync for Sons Of The Forest, backed by a compact local catalog cache that remembers known rows, refreshes quietly on the 10-minute cache window, and keeps legacy REST feeds/details as targeted fallback/action support instead of relying on the small live feed merge.
+    - Added bottom safe-area spacing to the Mods workspace and catalog scrollers so the last visible rows and action buttons can scroll above the ragged lower frame edge instead of being clipped by the transparent window bleed.
+    - Added row-aware proximity snapping to SOTF Mods and Nexus/Vortex catalog scrollers so the merged All Stores workspace is less likely to stop with row titles or install/detail actions clipped under an embedded section header.
+    - Tightened the Nexus catalog bottom scroll guard so the measured list viewport stops above the lower frame mask and keeps row install/detail/open controls readable while scrolling.
+    - Added a shared Mods workspace search box that drives both the SOTF Mods and Nexus/Vortex sources, carries the search term across source switches, and hides the duplicate embedded search fields.
+    - Guarded SOTF Mods online catalog reloads so clearing the shared All Stores search immediately restores the catalog and stale empty search responses cannot overwrite the cleared results.
+    - Compacted SOTF Mods list rows with measured scroller sizing so more mods stay visible in the unified Mods workspace, and retired the unstable SOTF grid toggle.
+    - Added compact SOTF Mods preview counts and left/right image controls that cycle already-loaded storefront `imageUrl` and gallery image records without making extra API requests.
+    - Added SOTF Mods detail drawers that keep the mod name, preview media, author/category/type context, and description first, then place facts, dependency records, and install/open actions in a bottom-oriented deployment area.
+    - Added short-height density rules for SOTF Mods detail drawers so preview media, facts, dependencies, versions, and footer controls compress together instead of crowding the author description or bottom deployment actions on non-fullscreen windows.
+    - Loaded full SOTF Mods author descriptions on demand in native detail drawers and preserved safe formatting, including common BBCode/HTML/Markdown headings, emphasis, links, lists, quotes, code blocks, tables, divider lines, and bounded images, while compact catalog rows strip markup into readable summaries.
+    - Expanded SOTF Mods rich-text rendering for author descriptions and changelogs with safe spoiler/details disclosures, note/tip/warning/box callouts, definition lists, indent blocks, `[li]` aliases, ordered `[list=1]` aliases, image/thumb shorthand, media links, and font/color/background hints so more authored layouts survive inside the drawer.
+    - Added a compact SOTF Mods Versions panel in native detail drawers that shows latest/older version records, release dates, download counts, filenames, and safe formatted changelog text from the per-mod detail endpoint without pushing deployment actions off-screen.
+    - Added a native SOTF Mods Community panel with API-returned comment, favorite, review, rating, trusted-author, store page, and optional source-link metadata without scraping discussion content.
+    - Added a SOTF Mods loaded-results sort for recently updated, downloads, favorites, comments, rating, and name so API-returned community/download metadata can reorder the current catalog without pretending to provide a server-wide popularity feed.
+    - Added SOTF Mods row download facts, comma-formatted detail download counts, and active sort-metric pills for downloads, favorites, comments, and rating so loaded-results sorting has visible row context that stays attached to the correct row.
+    - Normalized SOTF Mods dependency payloads that arrive as a single mod ID string or an array so detail drawers and dependency installs show full dependency IDs instead of splitting strings into characters.
+    - Resolved SOTF Mods detail dependencies into status-aware rows with available/installed/review states plus in-manager Details and Open Page actions.
+    - Compacted the connected Nexus account/action row in tight catalog layouts so auto-endorse, Nexus, Vortex staging, inventory refresh, and disconnect controls stay readable while leaving more vertical space for mod rows.
+    - Added measured tight-density behavior to the Nexus catalog so account/status chrome, queue chips, filters, thumbnails, and row copy compress together when the actual mod-list pane would otherwise show only one row.
+    - Collapsed the Nexus action queue into a slim `Queue clear` status strip when endorsement, tracking, update, disabled, and conflict counts are all zero, while restoring the full shortcut chips when an action exists or a queue filter is selected.
+    - Improved compact Nexus detail drawers so the mod name, preview image, and formatted author description stay first, with deployment actions collected in a bottom footer.
+    - Improved Nexus detail drawer responsive sizing so Files, selected-file notes, Dependencies, and Changelog get larger readable regions, the drawer stacks earlier on medium-width windows, and deployment/page-link controls wrap without squeezing the install action.
+    - Collapsed empty Nexus changelog responses into a compact detail-drawer status strip so zero-row changelog sections no longer steal description space.
+    - Preserved safe Nexus BBCode/HTML formatting for descriptions and changelogs, including heading levels, emphasis, nested ordered and unordered lists, naked BBCode list-item runs, authored unordered marker styles, inferred plain bullet/number/letter lists, labeled BBCode list-item variants, BBCode definition-list variants, unclosed-list recovery, single-line structural breaks, dense line-layout blocks, multi-paragraph quotes/spoilers/alignment/indent/float/code blocks, column/tab/callout/box/collapsible layout fallbacks, captions, definition-list fallbacks, row/cell table aliases, loose or partially closed table-row recovery, author divider lines, standalone section labels, styled HTML spans/divs with safe font-family hints, floated/aligned image aliases, image alt/title hints, clear markers, highlight/background colors, rgb/relative-size hints, semantic abbreviation/citation/inline-quote hints, whitespace cues, pre/code blocks, rules/dividers, attribute-style links/images, protocol-relative rich-text URLs, bounded inline images, generated tables with safe cell spans, inline media-link fallbacks, and standalone media blocks for supported video/embed/audio/object markup.
+    - Preserved Nexus author image `alt`/`title` labels through BBCode and HTML image normalization, honored BBCode `[font size=...]` hints, and hardened rich-text table/block overflow for narrow detail panes.
+    - Extended Nexus rich-text recovery with thumbnail/image BBCode aliases, relative Nexus links, spaced labeled list markers, anchor-reference hints, and simple pipe-table author notes so descriptions keep more of the author's intended layout without allowing unsupported markup through.
+    - Broadened Nexus dependency handling so selected-file checks fall back from materialized dependency candidates to range definitions, accept wrapped/camelCase/edges/nodes dependency payload shapes, file-like dependency records with game-scoped mod IDs, and partially resolved range rows with version-boundary IDs, while preserving version-range requirements as review metadata.
+    - Preserved Nexus v3/global file IDs alongside game-scoped Vortex file IDs so selected-file and nested dependency checks can query the correct dependency metadata before falling back to resolver/original-ID paths.
+    - Added a compact Nexus dependency readiness strip that summarizes API dependencies, author requirement hints, and nested dependency checks before Vortex handoff.
+    - Let Nexus file/dependency readiness chips wrap their status text in detail drawers so API, selected-file, author-hint, and nested-check state remains readable in tight panes.
+    - Added compact Nexus file-choice summary chips that show total files, selected file readiness, and archived/old-file review state before Vortex handoff.
+    - Added compact Nexus file-choice filters for All, current Main, Review, and Selected files so mixed file sets can be narrowed inside the detail drawer before Vortex handoff.
+    - Tuned the adaptive Nexus file-choice grid so detail drawers prefer wider readable file rows with two-line names, expanding to three compact columns only when the pane is wide enough without hiding Dependencies or bottom deployment actions.
+    - Added Nexus file-choice recovery controls so archived, old, or removed selections can jump back to Files and switch to the recommended file before Vortex handoff.
+    - Added a compact in-drawer Nexus detail section rail for jumping to Description, Files, Dependencies, Install Plan, Changelog, and Deployment without hunting through split scroll panes.
+    - Made Nexus catalog previews more resilient by accepting protocol-relative and common nested media URL fields, replacing the remote placeholder with a bundled local fallback image, and using clearer compact preview count/cycle controls.
+    - Kept Nexus catalog, installed inventory, file-choice, preview, changelog, conflict, and dependency rows on stable item identities so sorting, filtering, and refreshed detail data do not move preview/action state onto the wrong row.
+    - Clarified empty Nexus/Vortex catalog states with active mode, feed, filter, and sort chips plus an inline clear-filters action when persisted filters hide every row.
+    - Added compact open-preview actions to Nexus catalog thumbnails so already-loaded row images can be opened directly without adding Nexus API requests.
+    - Added a user-triggered Nexus catalog `Load preview` control for fallback thumbnails that fetches cached mod details for one row, then reuses the existing catalog carousel when real image URLs are found.
+    - Added author requirement hints from Nexus description, selected-file notes, and changelog links when structured dependency rows are missing or incomplete, without extra Nexus requests.
+    - Added compact icon preview controls in Nexus detail drawers, including a current-preview open action for single-image and multi-image detail media.
+    - Enriched Nexus detail preview rails with safe image URLs found in API-provided descriptions, selected-file notes, and changelogs, so author-supplied screenshots can appear in the drawer without extra Nexus requests.
+    - Reused already-loaded detail preview URLs in the Nexus catalog so rows can gain carousel controls after a detail drawer discovers author-supplied screenshots, while preserving row Nexus IDs when detail payloads omit them.
+    - Improved the Nexus account summary so Premium, Supporter, and tier values returned by Nexus are shown as account status with clear local-token/cache and Nexus/Vortex download-handoff context.
+    - Added selected-file notes in Nexus detail drawers so file-specific descriptions and changelog HTML are shown with the same safe formatting before Vortex handoff.
+    - Improved Nexus install plans so dependency lookup progress, lookup failures, no-API-row responses, author requirement counts, and nested dependency check readiness are visible before handing a file to Vortex.
+    - Added compact author instruction hints to Nexus install plans by extracting likely install, configuration, usage, warning, and requirement snippets from API-provided author text, selected-file notes, and changelogs without extra Nexus requests.
+    - Added status badges to Nexus detail page-section links so Description, Files, Images, Posts, and Bugs clearly show which surfaces are already represented in-manager and which remain Nexus-only links.
+    - Decoded safe HTML character references in Nexus catalog summaries and media URLs so rows do not expose raw numeric entities such as `&#92;`.
+    - Normalized word-joined backslash separators in compact Nexus catalog summaries so decoded author text reads like spaced separator text in rows while rich detail text, file notes, and changelogs keep their authored content.
+    - Added local author runtime/library hint detection for BepInEx, RedLoader, SonsSdk, Harmony, .NET, and OpenACAI loader mentions so requirement prose can show detected/review state even when Nexus returns no dependency rows.
+    - Tightened inferred author runtime/library hints so support, compatibility, credits, or attribution prose does not become a dependency review item unless it is paired with requirement, install, dependency, runtime, or warning context.
+    - Added source labels and matched-text snippets to inferred Nexus author requirement hints so users can audit why a runtime/library review hint appeared.
+    - Classified author runtime/library mentions with incompatibility, removal, or conflict wording as compatibility warnings instead of satisfied dependencies.
+    - Improved Nexus dependency section rails and install-plan facts so author warning/review/detected summaries stay visible before scrolling into individual rows.
+    - Prioritized the Nexus Dependencies section above selected-file notes whenever dependency warnings, reviews, nested checks, or author hints exist so requirements are visible sooner in detail drawers and navigation order.
+    - Promoted Nexus author requirement hints ahead of generic no-API dependency helper text when Nexus returns no structured dependency rows, keeping the actionable warning/review snippets visible first.
+    - Added dependency review shortcuts and status-aware dependency row actions so missing, mismatched, and review dependencies open as `Install`, `Update`, or `Review` instead of generic details.
+    - Added direct Review Conflict actions on conflicted Nexus rows, installed rows, detail conflict panels, and the deployment footer so duplicate local deployments can jump straight to the installed conflict review panel.
+    - Added local inventory refresh actions to the Nexus/Vortex account row and detail deployment footer so users can rescan Vortex/native/manual install state immediately after a Vortex handoff without making extra Nexus requests.
+    - Added a bottom deployment checklist in Nexus detail drawers that summarizes selected file, dependency, target placement, and Vortex deployment readiness before handoff.
+    - Added live result counts to Nexus category, install-state, and mod-type filters, and disabled the online-only category dropdown while browsing installed inventory.
+    - Canonicalized common Nexus category aliases into the local Sons Of The Forest taxonomy and marked local-taxonomy or inferred category sources in Nexus rows/details.
+    - Improved Nexus description formatting fidelity with monospaced column-style line blocks, codebox/plain/fixed preformatted BBCode aliases, hidden/spoilerblock aliases, legacy horizontal-rule tags, and relative/point size hints.
+    - Improved Nexus BBCode layout recovery for indented plain lists, standalone image aliases, and cell-only table layouts so author instructions keep more of their original reading order.
+    - Hardened Nexus rich-text parsing so malformed nested closing tags do not leak raw BBCode into descriptions, and HTML/CSS list marker hints such as square, circle, upper-alpha, and roman styles are preserved where safe.
+    - Improved Nexus author-description layout preservation with real definition-list rendering, ordered-list start numbers, legacy `centre`/`colour`/strikethrough/newline aliases, and tighter monospace spacing for aligned install notes.
+    - Rendered Nexus spoiler, details, collapse, and accordion BBCode/HTML blocks as native expandable sections with safe summaries so author-hidden instructions keep their intended collapsed layout.
+    - Preserved more Nexus author-layout BBCode by converting labeled divider sections, standalone anchor/bookmark markers, and table cell width/alignment hints into safe drawer markup.
+    - Preserved labeled code/preformatted blocks, quote citations, and attribute-bearing alignment BBCode so author-written install examples and centered/right-aligned sections keep their intended layout.
 
 - 0.2.0
-  - Moved OpenACAI Endnight Loader update checks to GitHub Release assets instead of raw branch prebuilts.
-  - Added live loader-file SHA256 verification progress and cached the latest release manifest for last-known-good comparisons.
-  - Changed update behavior so repair/update is offered only when loader-owned files are missing or hash-mismatched.
-  - Updated runtime checks and user messaging for the `.NET 11` loader preview track.
-  - Refreshed the manager UI toward a darker Sons-style options shell with flatter controls and chromatic hover states.
-  - Rebuilt and signed portable/setup EXEs as `0.2.0`.
+    - Moved OpenACAI Endnight Loader update checks to GitHub Release assets instead of raw branch prebuilts.
+    - Added live loader-file SHA256 verification progress and cached the latest release manifest for last-known-good comparisons.
+    - Changed update behavior so repair/update is offered only when loader-owned files are missing or hash-mismatched.
+    - Updated runtime checks and user messaging for the `.NET 11` loader preview track.
+    - Refreshed the manager UI toward a darker Sons-style options shell with flatter controls and chromatic hover states.
+    - Rebuilt and signed portable/setup EXEs as `0.2.0`.
 
 - 0.1.2
-  - Added a Vortex/Nexus Mods section with Nexus API-key login stored in the Windows credential store.
-  - Added source-aware mod inventory detection for RedLoader packages, RedLoader libraries, BepInEx plugins, native installs, manual installs, and Vortex-managed packages.
-  - Added OpenACAI Endnight Loader GitHub update/repair support using a remote manifest and SHA256 verification for loader-owned files.
-  - Added launch-time loader verification before starting Sons Of The Forest.
-  - Updated OpenACAI Endnight Loader packaging expectations for .NET 10 LTS.
+    - Added a Vortex/Nexus Mods section with Nexus API-key login stored in the Windows credential store.
+    - Added source-aware mod inventory detection for RedLoader packages, RedLoader libraries, BepInEx plugins, native installs, manual installs, and Vortex-managed packages.
+    - Added OpenACAI Endnight Loader GitHub update/repair support using a remote manifest and SHA256 verification for loader-owned files.
+    - Added launch-time loader verification before starting Sons Of The Forest.
+    - Updated OpenACAI Endnight Loader packaging expectations for .NET 10 LTS.
 
 - Earlier RedManager releases
-  - Added infinite scroll instead of pre-fetching all mods.
-  - Use sotf-mods api for searching with debounce.
-  - Added icons for navigation bar.
-  - UI overhaul.
-  - Fixed last updated indicator.
-  - Fixed image covers not showing.
-  - Fixed wrong image covers for mods after searching.
+    - Added infinite scroll instead of pre-fetching all mods.
+    - Use sotf-mods api for searching with debounce.
+    - Added icons for navigation bar.
+    - UI overhaul.
+    - Fixed last updated indicator.
+    - Fixed image covers not showing.
+    - Fixed wrong image covers for mods after searching.

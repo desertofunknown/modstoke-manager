@@ -11,7 +11,11 @@ export type ConsoleChunk = {
 };
 
 export function readServerConsole(
-    executable: string, installationId: string, source: ConsoleSource, file: string | null, offset: number | null
+    executable: string,
+    installationId: string,
+    source: ConsoleSource,
+    file: string | null,
+    offset: number | null
 ): Promise<ConsoleChunk> {
     return invoke("read_server_console", { executable, installationId, source, file, offset });
 }

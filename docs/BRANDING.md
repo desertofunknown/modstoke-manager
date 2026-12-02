@@ -2,13 +2,13 @@
 
 Modstoke is a family of independent modding tools published by OpenACAI, a nonprofit. Use the credit **by OpenACAI** with the product name.
 
-| Product | Name |
-| --- | --- |
-| Desktop manager | Modstoke Manager |
-| Game loader | Modstoke Loader |
-| Admin mod | Modstoke Admin |
-| Development kit | Modstoke SDK |
-| Website and mod catalog | Modstoke |
+| Product                 | Name             |
+| ----------------------- | ---------------- |
+| Desktop manager         | Modstoke Manager |
+| Game loader             | Modstoke Loader  |
+| Admin mod               | Modstoke Admin   |
+| Development kit         | Modstoke SDK     |
+| Website and mod catalog | Modstoke         |
 
 The website is **modstoke.com**. The Manager reads the community server list and the loader release feed from it. The website and mod catalog are separate work, and the Manager's mod catalog addresses are unchanged.
 

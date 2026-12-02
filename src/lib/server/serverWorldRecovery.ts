@@ -39,13 +39,23 @@ export function createServerWorldBackup(request: WorldRequest, expectedWorldRevi
 }
 
 export function restoreServerWorldBackup(
-    request: WorldRequest, expectedWorldRevision: string, backupId: string, expectedBackupRevision: string
+    request: WorldRequest,
+    expectedWorldRevision: string,
+    backupId: string,
+    expectedBackupRevision: string
 ): Promise<WorldState> {
-    return invoke("restore_server_world_backup", { ...request, expectedWorldRevision, backupId, expectedBackupRevision });
+    return invoke("restore_server_world_backup", {
+        ...request,
+        expectedWorldRevision,
+        backupId,
+        expectedBackupRevision
+    });
 }
 
 export function recoverServerWorldRestore(
-    request: WorldRequest, expectedPendingRevision: string, direction: "finish" | "undo"
+    request: WorldRequest,
+    expectedPendingRevision: string,
+    direction: "finish" | "undo"
 ): Promise<WorldState> {
     return invoke("recover_server_world_restore", { ...request, expectedPendingRevision, direction });
 }

@@ -20,7 +20,9 @@ pub(crate) struct NativeConfig {
 }
 
 impl NativeConfig {
-    pub(crate) fn original_bytes(&self) -> &[u8] { &self.original_bytes }
+    pub(crate) fn original_bytes(&self) -> &[u8] {
+        &self.original_bytes
+    }
 
     pub(crate) fn with_max_players(&self, max_players: u32) -> Result<Self, String> {
         let changed = self.with_property("MaxPlayers", &max_players.to_string())?;
@@ -41,7 +43,8 @@ impl NativeConfig {
     }
 
     pub(crate) fn with_log_files(&self, enabled: bool) -> Result<Self, String> {
-        let changed = self.with_property("LogFilesEnabled", if enabled { "true" } else { "false" })?;
+        let changed =
+            self.with_property("LogFilesEnabled", if enabled { "true" } else { "false" })?;
         if changed.summary.log_files_enabled != enabled {
             return Err("The updated native log setting could not be verified.".into());
         }
@@ -50,22 +53,38 @@ impl NativeConfig {
 
     /// A top-level value's original JSON text. Names match without case, as the server reads them.
     pub(crate) fn raw_property(&self, name: &str) -> Result<Option<&str>, String> {
-        let Some(range) = self.locate(name)?.0 else { return Ok(None); };
+        let Some(range) = self.locate(name)?.0 else {
+            return Ok(None);
+        };
         std::str::from_utf8(&self.original_bytes[range])
-            .map(Some).map_err(|_| "Could not locate the native configuration value.".into())
+            .map(Some)
+            .map_err(|_| "Could not locate the native configuration value.".into())
     }
 
     /// Leading whitespace of the line where a top-level value starts, for laying out nested objects.
     pub(crate) fn property_indent(&self, name: &str) -> Result<Option<&str>, String> {
-        let Some(range) = self.locate(name)?.0 else { return Ok(None); };
-        let line = self.original_bytes[..range.start].iter().rposition(|byte| *byte == b'\n').map_or(0, |index| index + 1);
-        let width = self.original_bytes[line..range.start].iter().take_while(|byte| matches!(byte, b' ' | b'\t')).count();
+        let Some(range) = self.locate(name)?.0 else {
+            return Ok(None);
+        };
+        let line = self.original_bytes[..range.start]
+            .iter()
+            .rposition(|byte| *byte == b'\n')
+            .map_or(0, |index| index + 1);
+        let width = self.original_bytes[line..range.start]
+            .iter()
+            .take_while(|byte| matches!(byte, b' ' | b'\t'))
+            .count();
         std::str::from_utf8(&self.original_bytes[line..line + width])
-            .map(Some).map_err(|_| "Could not locate the native configuration value.".into())
+            .map(Some)
+            .map_err(|_| "Could not locate the native configuration value.".into())
     }
 
     pub(crate) fn newline(&self) -> &'static str {
-        if self.original_bytes.windows(2).any(|pair| pair == b"\r\n") { "\r\n" } else { "\n" }
+        if self.original_bytes.windows(2).any(|pair| pair == b"\r\n") {
+            "\r\n"
+        } else {
+            "\n"
+        }
     }
 
     // The strict native parser has already validated the complete document. Borrowed
@@ -78,14 +97,18 @@ impl NativeConfig {
         let body = text.strip_prefix('\u{feff}').unwrap_or(text);
         let properties: HashMap<String, &RawValue> = serde_json::from_str(body)
             .map_err(|_| "Could not locate the native configuration value.")?;
-        let Some(original) = properties.iter()
-            .find_map(|(key, original)| key.eq_ignore_ascii_case(name).then_some(*original)) else {
+        let Some(original) = properties
+            .iter()
+            .find_map(|(key, original)| key.eq_ignore_ascii_case(name).then_some(*original))
+        else {
             return Ok((None, !properties.is_empty()));
         };
         let raw = original.get().as_bytes();
-        let start = (raw.as_ptr() as usize).checked_sub(bytes.as_ptr() as usize)
+        let start = (raw.as_ptr() as usize)
+            .checked_sub(bytes.as_ptr() as usize)
             .ok_or("Could not locate the native configuration value.")?;
-        let end = start.checked_add(raw.len())
+        let end = start
+            .checked_add(raw.len())
             .ok_or("Could not locate the native configuration value.")?;
         if bytes.get(start..end) != Some(raw) {
             return Err("Could not locate the native configuration value.".into());
@@ -104,17 +127,24 @@ impl NativeConfig {
                     .map_err(|_| "Could not locate the native configuration value.")?;
                 let body = text.strip_prefix('\u{feff}').unwrap_or(text);
                 let object = body.trim_end_matches([' ', '\t', '\r', '\n']);
-                let before_close = object.strip_suffix('}')
+                let before_close = object
+                    .strip_suffix('}')
                     .ok_or("Could not locate the end of the native configuration.")?;
                 let insertion = text.len() - body.len()
                     + before_close.trim_end_matches([' ', '\t', '\r', '\n']).len();
                 let separator = if has_properties { "," } else { "" };
-                (insertion..insertion, format!("{separator}\"{name}\":{value}"))
+                (
+                    insertion..insertion,
+                    format!("{separator}\"{name}\":{value}"),
+                )
             }
         };
         let length = bytes.len() - range.len() + replacement.len();
         if length > MAX_CONFIG_BYTES {
-            return Err("The settings change would make dedicatedserver.cfg exceed the 64 KiB limit.".into());
+            return Err(
+                "The settings change would make dedicatedserver.cfg exceed the 64 KiB limit."
+                    .into(),
+            );
         }
         let mut changed = Vec::with_capacity(length);
         changed.extend_from_slice(&bytes[..range.start]);
@@ -151,7 +181,9 @@ impl<'de> Deserialize<'de> for ConfigProperties {
                 let mut properties = HashMap::new();
                 while let Some(key) = map.next_key::<String>()? {
                     if !key.is_ascii() {
-                        return Err(de::Error::custom("native top-level property names must be ASCII"));
+                        return Err(de::Error::custom(
+                            "native top-level property names must be ASCII",
+                        ));
                     }
                     let key = key.to_ascii_lowercase();
                     if properties.contains_key(&key) {
@@ -174,7 +206,8 @@ pub(crate) fn read(data_directory: &Path) -> Result<NativeConfig, String> {
     }
     let file = File::open(data_directory.join(CONFIG_FILE))
         .map_err(|error| format!("Could not read dedicatedserver.cfg: {error}"))?;
-    let metadata = file.metadata()
+    let metadata = file
+        .metadata()
         .map_err(|error| format!("Could not inspect dedicatedserver.cfg: {error}"))?;
     if !metadata.is_file() {
         return Err("dedicatedserver.cfg must be an ordinary file.".into());
@@ -183,7 +216,8 @@ pub(crate) fn read(data_directory: &Path) -> Result<NativeConfig, String> {
         return Err("dedicatedserver.cfg exceeds the 64 KiB limit.".into());
     }
     let mut bytes = Vec::new();
-    file.take((MAX_CONFIG_BYTES + 1) as u64).read_to_end(&mut bytes)
+    file.take((MAX_CONFIG_BYTES + 1) as u64)
+        .read_to_end(&mut bytes)
         .map_err(|error| format!("Could not read dedicatedserver.cfg: {error}"))?;
     parse(bytes)
 }
@@ -236,8 +270,11 @@ fn positive_integer(
     label: &str,
     default: u32,
 ) -> Result<u32, String> {
-    let Some(value) = properties.get(key) else { return Ok(default); };
-    value.as_u64()
+    let Some(value) = properties.get(key) else {
+        return Ok(default);
+    };
+    value
+        .as_u64()
         .and_then(|number| u32::try_from(number).ok())
         .filter(|number| *number > 0)
         .ok_or_else(|| format!("dedicatedserver.cfg {label} must be a positive 32-bit integer."))

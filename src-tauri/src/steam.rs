@@ -39,10 +39,15 @@ pub async fn get_steam_path() -> Option<String> {
     for path in steam_paths {
         let manifest = path.join(format!(r"appmanifest_{}.acf", SOTF_APP_ID));
         // One unreadable library must not hide the game in another.
-        let Ok(file) = File::open(manifest) else { continue };
+        let Ok(file) = File::open(manifest) else {
+            continue;
+        };
         for text in BufReader::new(file).lines().map_while(Result::ok) {
             if let Some(cap) = install_re.captures(&text) {
-                let file_path = path.join("common").join(&cap[1]).join("SonsOfTheForest.exe");
+                let file_path = path
+                    .join("common")
+                    .join(&cap[1])
+                    .join("SonsOfTheForest.exe");
                 if let (true, Some(found)) = (file_path.exists(), file_path.to_str()) {
                     return Some(found.to_string());
                 }
@@ -54,21 +59,39 @@ pub async fn get_steam_path() -> Option<String> {
 }
 
 pub fn steam_executable() -> Result<PathBuf, String> {
-    let current = RegKey::predef(HKEY_CURRENT_USER).open_subkey_with_flags(r"Software\Valve\Steam", KEY_READ);
-    let executable = current.as_ref().ok().and_then(|key| key.get_value::<String, _>("SteamExe").ok())
+    let current =
+        RegKey::predef(HKEY_CURRENT_USER).open_subkey_with_flags(r"Software\Valve\Steam", KEY_READ);
+    let executable = current
+        .as_ref()
+        .ok()
+        .and_then(|key| key.get_value::<String, _>("SteamExe").ok())
         .map(PathBuf::from)
-        .or_else(|| current.as_ref().ok().and_then(|key| key.get_value::<String, _>("SteamPath").ok())
-            .map(|path| Path::new(&path).join("steam.exe")))
+        .or_else(|| {
+            current
+                .as_ref()
+                .ok()
+                .and_then(|key| key.get_value::<String, _>("SteamPath").ok())
+                .map(|path| Path::new(&path).join("steam.exe"))
+        })
         .or_else(|| {
             let machine = RegKey::predef(HKEY_LOCAL_MACHINE);
-            [r"SOFTWARE\WOW6432Node\Valve\Steam", r"SOFTWARE\Valve\Steam"].iter().find_map(|path| {
-                machine.open_subkey_with_flags(path, KEY_READ).ok()
-                    .and_then(|key| key.get_value::<String, _>("InstallPath").ok())
-                    .map(|path| Path::new(&path).join("steam.exe"))
-            })
-        }).ok_or("Steam could not be located. Open Steam and try again.")?;
-    if !executable.is_absolute() || !executable.is_file()
-        || !executable.file_name().is_some_and(|name| name.to_string_lossy().eq_ignore_ascii_case("steam.exe")) {
+            [r"SOFTWARE\WOW6432Node\Valve\Steam", r"SOFTWARE\Valve\Steam"]
+                .iter()
+                .find_map(|path| {
+                    machine
+                        .open_subkey_with_flags(path, KEY_READ)
+                        .ok()
+                        .and_then(|key| key.get_value::<String, _>("InstallPath").ok())
+                        .map(|path| Path::new(&path).join("steam.exe"))
+                })
+        })
+        .ok_or("Steam could not be located. Open Steam and try again.")?;
+    if !executable.is_absolute()
+        || !executable.is_file()
+        || !executable
+            .file_name()
+            .is_some_and(|name| name.to_string_lossy().eq_ignore_ascii_case("steam.exe"))
+    {
         return Err("The registered Steam executable is unavailable.".into());
     }
     Ok(executable)

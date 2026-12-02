@@ -89,12 +89,30 @@ Manager 0.3.0 was built this way, so the app, the uninstaller, the installer's p
 
 ```json
 {
-  "bundle": { "windows": { "signCommand": {
-    "cmd": "C:\\Program Files (x86)\\Windows Kits\\10\\bin\\10.0.26100.0\\x64\\signtool.exe",
-    "args": ["sign", "/v", "/fd", "SHA256", "/tr", "http://timestamp.acs.microsoft.com", "/td", "SHA256",
-             "/d", "Modstoke Manager by OpenACAI", "/dlib", "<path to Azure.CodeSigning.Dlib.dll>",
-             "/dmdf", "<path to the metadata JSON>", "%1"]
-  } } }
+    "bundle": {
+        "windows": {
+            "signCommand": {
+                "cmd": "C:\\Program Files (x86)\\Windows Kits\\10\\bin\\10.0.26100.0\\x64\\signtool.exe",
+                "args": [
+                    "sign",
+                    "/v",
+                    "/fd",
+                    "SHA256",
+                    "/tr",
+                    "http://timestamp.acs.microsoft.com",
+                    "/td",
+                    "SHA256",
+                    "/d",
+                    "Modstoke Manager by OpenACAI",
+                    "/dlib",
+                    "<path to Azure.CodeSigning.Dlib.dll>",
+                    "/dmdf",
+                    "<path to the metadata JSON>",
+                    "%1"
+                ]
+            }
+        }
+    }
 }
 ```
 

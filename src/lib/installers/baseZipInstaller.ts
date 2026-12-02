@@ -2,7 +2,6 @@ import { BaseInstaller } from "./baseInstaller";
 import { unzip } from "../utils";
 
 export class BaseZipInstaller extends BaseInstaller {
-
     constructor(name: string) {
         super(name);
     }

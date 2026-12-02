@@ -49,7 +49,10 @@ async function readRegistry(): Promise<InstallationRegistryState> {
     return invoke("read_installation_profiles");
 }
 
-async function writeRegistry(state: InstallationRegistryState, registry: InstallationRegistry): Promise<InstallationRegistryState> {
+async function writeRegistry(
+    state: InstallationRegistryState,
+    registry: InstallationRegistry
+): Promise<InstallationRegistryState> {
     return invoke("write_installation_profiles", { expectedRevision: state.revision, registry });
 }
 
@@ -81,19 +84,24 @@ export async function initializeInstallationProfiles(): Promise<void> {
     }
 }
 
-async function changeProfile(change: (state: InstallationRegistryState) => Promise<InstallationRegistryState>): Promise<void> {
+async function changeProfile(
+    change: (state: InstallationRegistryState) => Promise<InstallationRegistryState>
+): Promise<void> {
     if (get(processing)) throw new Error("Wait for the current operation before changing installation profiles.");
     processing.set(true);
     processName.set("Updating installation profiles...");
     try {
-        const state = get(installationProfiles) ?? await readRegistry();
+        const state = get(installationProfiles) ?? (await readRegistry());
         publish(await change(state));
         installationProfileError.set("");
     } catch (error) {
         // A write may have reached disk before its reply failed. Reload before
         // exposing an installation to other operations; never reuse a stale revision.
-        try { publish(await readRegistry()); }
-        catch { publish(null); }
+        try {
+            publish(await readRegistry());
+        } catch {
+            publish(null);
+        }
         installationProfileError.set(String(error));
         throw error;
     } finally {
@@ -111,19 +119,26 @@ export async function refreshInstallationProfiles(): Promise<void> {
     await changeProfile(async () => readRegistry());
 }
 
-export async function addInstallationProfile(executable: string, expectedKind?: InstallationTarget["kind"]): Promise<void> {
+export async function addInstallationProfile(
+    executable: string,
+    expectedKind?: InstallationTarget["kind"]
+): Promise<void> {
     await changeProfile(async state => {
         const inspected = await invoke<InspectedInstallation>("inspect_installation_target", { executable });
         if (!inspected.available) throw new Error(inspected.problem ?? "The selected installation is unavailable.");
         if (expectedKind && inspected.target.kind !== expectedKind) {
-            throw new Error(expectedKind === "server"
-                ? "Choose SonsOfTheForestDS.exe for a dedicated server."
-                : "Choose SonsOfTheForest.exe for a player installation.");
+            throw new Error(
+                expectedKind === "server"
+                    ? "Choose SonsOfTheForestDS.exe for a dedicated server."
+                    : "Choose SonsOfTheForest.exe for a player installation."
+            );
         }
         const registry = copyRegistry(state);
         const existing = registry.targets.find(target => target.id === inspected.target.id);
         if (existing && existing.kind !== inspected.target.kind) {
-            throw new Error("This folder already has a profile of another type. Keep player and dedicated-server installations in separate folders.");
+            throw new Error(
+                "This folder already has a profile of another type. Keep player and dedicated-server installations in separate folders."
+            );
         }
         if (!existing) registry.targets.push(inspected.target);
         registry.selectedId = inspected.target.id;
@@ -133,7 +148,8 @@ export async function addInstallationProfile(executable: string, expectedKind?: 
 
 export async function selectInstallationProfile(id: string): Promise<void> {
     await changeProfile(async state => {
-        if (!state.registry.targets.some(target => target.id === id)) throw new Error("This profile is no longer available. Refresh the profile list.");
+        if (!state.registry.targets.some(target => target.id === id))
+            throw new Error("This profile is no longer available. Refresh the profile list.");
         const registry = copyRegistry(state);
         registry.selectedId = id;
         return writeRegistry(state, registry);

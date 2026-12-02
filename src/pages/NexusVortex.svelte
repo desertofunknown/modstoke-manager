@@ -84,8 +84,8 @@
     import { gameExePath, getDirectoryPath, isPathValid } from "../lib/store";
     import { clampNumber, cssPixels, errorMessage, formatCount } from "../lib/format";
     import type { SourceSummary } from "../lib/mods/sourceSummary";
-    import * as dialog from "@tauri-apps/plugin-dialog"
-    import * as shell from "@tauri-apps/plugin-shell"
+    import * as dialog from "@tauri-apps/plugin-dialog";
+    import * as shell from "@tauri-apps/plugin-shell";
     import { dirname } from "@tauri-apps/api/path";
     import { openFolder } from "../lib/utils";
 
@@ -99,8 +99,21 @@
     const dispatch = createEventDispatcher<{ searchChange: string; summaryChange: SourceSummary }>();
 
     type CatalogMode = "online" | "installed";
-    type InstallFilter = "all" | "attention" | "installed" | "missing" | "updates" | "disabled" | "vortex" | "native" | "manual" | "tracked" | "endorsements" | "conflicts";
-    type ModTypeFilter = "all" | "bepinex-plugin" | "redloader-mod" | "redloader-library" | "vortex" | "native" | "manual";
+    type InstallFilter =
+        | "all"
+        | "attention"
+        | "installed"
+        | "missing"
+        | "updates"
+        | "disabled"
+        | "vortex"
+        | "native"
+        | "manual"
+        | "tracked"
+        | "endorsements"
+        | "conflicts";
+    type ModTypeFilter =
+        "all" | "bepinex-plugin" | "redloader-mod" | "redloader-library" | "vortex" | "native" | "manual";
     type NexusSortMode = "attention" | "updated" | "downloads" | "endorsements" | "name" | "version";
     type InstalledSortMode = "attention" | "name" | "source" | "location" | "state" | "version";
     type DependencyStatus = "installed" | "missing" | "version-mismatch" | "review";
@@ -335,22 +348,55 @@
     const NEXUS_MANUAL_REFRESH_COOLDOWN_MS = 60_000;
     const NEXUS_PLACEHOLDER_IMAGE = fallbackPreviewUrl;
     const NEXUS_DETAIL_PLACEHOLDER_IMAGE = fallbackPreviewUrl;
-    const NEXUS_DESCRIPTION_FALLBACK = "No directions or description are available through the Nexus API for this mod. Open the Nexus page to review author instructions before installing.";
+    const NEXUS_DESCRIPTION_FALLBACK =
+        "No directions or description are available through the Nexus API for this mod. Open the Nexus page to review author instructions before installing.";
     const CATALOG_MODES: CatalogMode[] = ["online", "installed"];
-    const INSTALL_FILTERS: InstallFilter[] = ["all", "attention", "installed", "missing", "updates", "disabled", "vortex", "native", "manual", "tracked", "endorsements", "conflicts"];
-    const MOD_TYPE_FILTERS: ModTypeFilter[] = ["all", "bepinex-plugin", "redloader-mod", "redloader-library", "vortex", "native", "manual"];
-    const INSTALL_PLACEMENTS: InstallPlacement[] = ["auto", "bepinex-plugin", "redloader-mod", "redloader-library", "manual-review"];
+    const INSTALL_FILTERS: InstallFilter[] = [
+        "all",
+        "attention",
+        "installed",
+        "missing",
+        "updates",
+        "disabled",
+        "vortex",
+        "native",
+        "manual",
+        "tracked",
+        "endorsements",
+        "conflicts"
+    ];
+    const MOD_TYPE_FILTERS: ModTypeFilter[] = [
+        "all",
+        "bepinex-plugin",
+        "redloader-mod",
+        "redloader-library",
+        "vortex",
+        "native",
+        "manual"
+    ];
+    const INSTALL_PLACEMENTS: InstallPlacement[] = [
+        "auto",
+        "bepinex-plugin",
+        "redloader-mod",
+        "redloader-library",
+        "manual-review"
+    ];
     const NEXUS_SORT_MODES: NexusSortMode[] = ["attention", "updated", "downloads", "endorsements", "name", "version"];
     const INSTALLED_SORT_MODES: InstalledSortMode[] = ["attention", "name", "source", "location", "state", "version"];
     let nextManualRefreshAt = 0;
     $: isDetailLoading = detailLoadingSections.length > 0;
     $: manualRefreshButtonLabel = refreshCooldownSeconds > 0 ? `Refresh ${refreshCooldownSeconds}s` : "Refresh";
-    $: manualRefreshButtonTitle = refreshCooldownSeconds > 0
-        ? `Manual Nexus refresh available in ${refreshCooldownSeconds}s`
-        : "Refresh Nexus data";
+    $: manualRefreshButtonTitle =
+        refreshCooldownSeconds > 0
+            ? `Manual Nexus refresh available in ${refreshCooldownSeconds}s`
+            : "Refresh Nexus data";
 
     $: nexusCategoryOptions = buildNexusCategoryOptions(nexusCategories, mods);
-    $: if (selectedNexusCategory !== "all" && nexusCategoryOptions.length > 0 && !nexusCategoryOptions.includes(selectedNexusCategory)) {
+    $: if (
+        selectedNexusCategory !== "all" &&
+        nexusCategoryOptions.length > 0 &&
+        !nexusCategoryOptions.includes(selectedNexusCategory)
+    ) {
         selectedNexusCategory = "all";
     }
     $: installedCount = inventory.length;
@@ -363,9 +409,7 @@
     $: recommendedNexusFileId = pickRecommendedNexusFile(selectedModFiles)?.file_id ?? null;
     $: recommendedNexusFile = selectedModFiles.find(file => file.file_id === recommendedNexusFileId) ?? null;
     $: selectedFileCanUseRecommended = Boolean(
-        selectedNexusFile
-        && recommendedNexusFile
-        && selectedNexusFile.file_id !== recommendedNexusFile.file_id
+        selectedNexusFile && recommendedNexusFile && selectedNexusFile.file_id !== recommendedNexusFile.file_id
     );
     $: selectedFileRecommendedActionTitle = recommendedNexusFile
         ? `Switch back to the recommended Nexus file: ${recommendedNexusFile.name}.`
@@ -404,7 +448,10 @@
         detailLoadingSections;
         selectedDetailDescription = selectedDetailDescriptionText();
         selectedDetailDescriptionHtml = selectedDetailDescriptionMarkup();
-        selectedDetailDescriptionCanToggle = shouldOfferDetailDescriptionToggle(selectedDetailDescription, selectedDetailDescriptionSource());
+        selectedDetailDescriptionCanToggle = shouldOfferDetailDescriptionToggle(
+            selectedDetailDescription,
+            selectedDetailDescriptionSource()
+        );
         const authorSources = selectedAuthorRequirementSources();
         selectedAuthorRequirements = extractAuthorRequirements(
             authorSources,
@@ -452,14 +499,15 @@
         trackedMods;
         trackedMissingCount = trackedMods.filter(tracked => !inventoryHasNexusModId(tracked.mod_id)).length;
     }
-    $: showFullActionQueue = !endorsementsLoaded
-        || !trackedModsLoaded
-        || endorsementQueueCount > 0
-        || trackedMissingCount > 0
-        || updateCount > 0
-        || disabledCount > 0
-        || conflictCount > 0
-        || isActionQueueFilter(selectedInstallFilter);
+    $: showFullActionQueue =
+        !endorsementsLoaded ||
+        !trackedModsLoaded ||
+        endorsementQueueCount > 0 ||
+        trackedMissingCount > 0 ||
+        updateCount > 0 ||
+        disabledCount > 0 ||
+        conflictCount > 0 ||
+        isActionQueueFilter(selectedInstallFilter);
     $: {
         nexusSearchTerm;
         selectedNexusCategory;
@@ -481,20 +529,27 @@
         localConflictEntryKeys;
         visibleInstalledEntries = sortInstalledEntries(inventory.filter(matchesInstalledFilters));
     }
-    $: hasActiveNexusFilters = nexusSearchTerm.trim().length > 0
-        || (catalogMode === "online" && selectedNexusCategory !== "all")
-        || selectedInstallFilter !== "all"
-        || selectedModTypeFilter !== "all";
+    $: hasActiveNexusFilters =
+        nexusSearchTerm.trim().length > 0 ||
+        (catalogMode === "online" && selectedNexusCategory !== "all") ||
+        selectedInstallFilter !== "all" ||
+        selectedModTypeFilter !== "all";
     $: dispatch("summaryChange", {
         visible: catalogMode === "online" ? visibleNexusMods.length : visibleInstalledEntries.length,
         total: catalogMode === "online" ? mods.length : installedCount,
         mode: catalogMode === "online" ? viewLabel(selectedView) : "Installed",
-        note: catalogMode === "online" && catalogError
-            ? mods.length > 0 ? "Showing retained results" : "Catalog unavailable"
-            : catalogMode === "online" && isCatalogLoading ? "Loading catalog" : nexusSummaryNote(),
-        activeFilters: (catalogMode === "online" && selectedNexusCategory !== "all")
-            || selectedInstallFilter !== "all"
-            || selectedModTypeFilter !== "all",
+        note:
+            catalogMode === "online" && catalogError
+                ? mods.length > 0
+                    ? "Showing retained results"
+                    : "Catalog unavailable"
+                : catalogMode === "online" && isCatalogLoading
+                  ? "Loading catalog"
+                  : nexusSummaryNote(),
+        activeFilters:
+            (catalogMode === "online" && selectedNexusCategory !== "all") ||
+            selectedInstallFilter !== "all" ||
+            selectedModTypeFilter !== "all",
         attention: catalogMode === "online" ? onlineAttentionCount : installedAttentionCount
     });
     $: {
@@ -545,22 +600,25 @@
     }
     $: nestedDependencySources = nestedDependencyTraversal?.sources ?? [];
     $: selectedDependencyLookupState = installPlanDependencyLookupState(selectedDependencyMessage);
-    $: apiDependencyNeedsReview = selectedDependencyLookupState === "checking" || selectedDependencyLookupState === "failed";
-    $: nestedDependencyCheckPending = isResolvingNestedDependencies
-        || (resolvedDependencies.some(canCheckNestedDependency)
-            && nestedDependencyTraversal?.status !== "complete");
+    $: apiDependencyNeedsReview =
+        selectedDependencyLookupState === "checking" || selectedDependencyLookupState === "failed";
+    $: nestedDependencyCheckPending =
+        isResolvingNestedDependencies ||
+        (resolvedDependencies.some(canCheckNestedDependency) && nestedDependencyTraversal?.status !== "complete");
     $: nestedDependencySummary = isResolvingNestedDependencies
         ? `Checking up to ${NESTED_DEPENDENCY_BATCH_SIZE} remaining dependency files...`
         : describeNestedDependencyTraversal(nestedDependencyTraversal);
     $: nestedDependencyProgressLabel = isResolvingNestedDependencies
         ? "Checking nested files"
         : nestedDependencyTraversal?.status === "failed"
-            ? "Check stopped"
-            : nestedDependencyTraversal?.status === "partial"
-                ? `${nestedDependencyTraversal.pending.length} file${nestedDependencyTraversal.pending.length === 1 ? "" : "s"} remaining`
-                : nestedDependencyTraversal?.status === "complete"
-                    ? "Check complete"
-                    : nestedDependencyCheckPending ? "Not checked" : "No nested file IDs";
+          ? "Check stopped"
+          : nestedDependencyTraversal?.status === "partial"
+            ? `${nestedDependencyTraversal.pending.length} file${nestedDependencyTraversal.pending.length === 1 ? "" : "s"} remaining`
+            : nestedDependencyTraversal?.status === "complete"
+              ? "Check complete"
+              : nestedDependencyCheckPending
+                ? "Not checked"
+                : "No nested file IDs";
     $: {
         inventory;
         nestedDependencySources;
@@ -569,25 +627,45 @@
             dependency: resolveDependencyStatus(source.dependency)
         }));
     }
-    $: dependencyIssueCount = resolvedDependencies.filter(dependency =>
-        dependency.status === "missing" || dependency.status === "version-mismatch"
+    $: dependencyIssueCount = resolvedDependencies.filter(
+        dependency => dependency.status === "missing" || dependency.status === "version-mismatch"
     ).length;
     $: dependencyReviewCount = resolvedDependencies.filter(dependency => dependency.status === "review").length;
     $: dependencyInstalledCount = resolvedDependencies.filter(dependency => dependency.status === "installed").length;
     $: dependencyMissingCount = resolvedDependencies.filter(dependency => dependency.status === "missing").length;
-    $: dependencyMismatchCount = resolvedDependencies.filter(dependency => dependency.status === "version-mismatch").length;
-    $: nestedDependencyIssueCount = resolvedNestedDependencies.filter(source =>
-        source.dependency.status === "missing" || source.dependency.status === "version-mismatch"
+    $: dependencyMismatchCount = resolvedDependencies.filter(
+        dependency => dependency.status === "version-mismatch"
     ).length;
-    $: nestedDependencyReviewCount = resolvedNestedDependencies.filter(source => source.dependency.status === "review").length;
-    $: nestedDependencyInstalledCount = resolvedNestedDependencies.filter(source => source.dependency.status === "installed").length;
-    $: nestedDependencyMissingCount = resolvedNestedDependencies.filter(source => source.dependency.status === "missing").length;
-    $: nestedDependencyMismatchCount = resolvedNestedDependencies.filter(source => source.dependency.status === "version-mismatch").length;
-    $: authorRequirementReviewCount = selectedAuthorRequirements.filter(requirement => requirement.status === "review").length;
-    $: authorRequirementDetectedCount = selectedAuthorRequirements.filter(requirement => requirement.status === "detected").length;
-    $: authorRequirementWarningCount = selectedAuthorRequirements.filter(requirement => requirement.status === "warning").length;
+    $: nestedDependencyIssueCount = resolvedNestedDependencies.filter(
+        source => source.dependency.status === "missing" || source.dependency.status === "version-mismatch"
+    ).length;
+    $: nestedDependencyReviewCount = resolvedNestedDependencies.filter(
+        source => source.dependency.status === "review"
+    ).length;
+    $: nestedDependencyInstalledCount = resolvedNestedDependencies.filter(
+        source => source.dependency.status === "installed"
+    ).length;
+    $: nestedDependencyMissingCount = resolvedNestedDependencies.filter(
+        source => source.dependency.status === "missing"
+    ).length;
+    $: nestedDependencyMismatchCount = resolvedNestedDependencies.filter(
+        source => source.dependency.status === "version-mismatch"
+    ).length;
+    $: authorRequirementReviewCount = selectedAuthorRequirements.filter(
+        requirement => requirement.status === "review"
+    ).length;
+    $: authorRequirementDetectedCount = selectedAuthorRequirements.filter(
+        requirement => requirement.status === "detected"
+    ).length;
+    $: authorRequirementWarningCount = selectedAuthorRequirements.filter(
+        requirement => requirement.status === "warning"
+    ).length;
     $: totalDependencyIssueCount = dependencyIssueCount + nestedDependencyIssueCount;
-    $: totalDependencyReviewCount = dependencyReviewCount + nestedDependencyReviewCount + authorRequirementReviewCount + authorRequirementWarningCount;
+    $: totalDependencyReviewCount =
+        dependencyReviewCount +
+        nestedDependencyReviewCount +
+        authorRequirementReviewCount +
+        authorRequirementWarningCount;
     $: {
         selectedDependencyMessage;
         resolvedDependencies;
@@ -617,12 +695,13 @@
         dependencyFooterReviewText = dependencyFooterReviewLabel();
         dependencyFooterReviewTooltip = dependencyFooterReviewTitle();
     }
-    $: detailDependenciesFirst = totalDependencyIssueCount > 0
-        || totalDependencyReviewCount > 0
-        || resolvedDependencies.length > 0
-        || resolvedNestedDependencies.length > 0
-        || selectedAuthorRequirements.length > 0
-        || isResolvingNestedDependencies;
+    $: detailDependenciesFirst =
+        totalDependencyIssueCount > 0 ||
+        totalDependencyReviewCount > 0 ||
+        resolvedDependencies.length > 0 ||
+        resolvedNestedDependencies.length > 0 ||
+        selectedAuthorRequirements.length > 0 ||
+        isResolvingNestedDependencies;
     $: detailDependencyNavText = describeDetailDependencyNav(
         totalDependencyIssueCount,
         totalDependencyReviewCount,
@@ -630,13 +709,15 @@
         resolvedNestedDependencies.length,
         selectedAuthorRequirements.length,
         authorRequirementWarningCount,
-        selectedDependencyLookupState === "failed" ? "Lookup failed"
-            : selectedDependencyLookupState === "checking" ? "Checking API rows"
-            : nestedDependencyCheckPending ? nestedDependencyProgressLabel : ""
+        selectedDependencyLookupState === "failed"
+            ? "Lookup failed"
+            : selectedDependencyLookupState === "checking"
+              ? "Checking API rows"
+              : nestedDependencyCheckPending
+                ? nestedDependencyProgressLabel
+                : ""
     );
-    $: selectedInstallMatch = selectedMod
-        ? findMatchingInstall(inventory, selectedMod.name, selectedMod.mod_id)
-        : null;
+    $: selectedInstallMatch = selectedMod ? findMatchingInstall(inventory, selectedMod.name, selectedMod.mod_id) : null;
     $: {
         localConflicts;
         selectedInstallConflict = conflictForEntry(selectedInstallMatch);
@@ -656,11 +737,12 @@
         vortexStagingPath,
         selectedInstallPlacement
     );
-    $: selectedInstallActionButtonLabel = selectedInstallPlan.tone === "blocked"
-        ? "Choose File"
-        : selectedInstallPlan.tone === "review"
-            ? `${selectedInstallPlan.action} Anyway`
-            : selectedInstallPlan.action;
+    $: selectedInstallActionButtonLabel =
+        selectedInstallPlan.tone === "blocked"
+            ? "Choose File"
+            : selectedInstallPlan.tone === "review"
+              ? `${selectedInstallPlan.action} Anyway`
+              : selectedInstallPlan.action;
     $: selectedInstallFileLabel = selectedNexusFile
         ? `${fileChoiceCategoryLabel(selectedNexusFile)} - ${selectedNexusFile.name}`
         : "No file selected";
@@ -670,16 +752,27 @@
         : "-";
     $: selectedFileSizeLabel = selectedNexusFile ? formatSizeKb(selectedNexusFile.size) : "-";
     $: selectedFileReviewCount = selectedModFiles.filter(isReviewNexusFile).length;
-    $: selectedFileRecommendedCount = selectedModFiles.filter(file => isMainNexusFileChoice(file, recommendedNexusFileId)).length;
+    $: selectedFileRecommendedCount = selectedModFiles.filter(file =>
+        isMainNexusFileChoice(file, recommendedNexusFileId)
+    ).length;
     $: fileChoiceReadinessText = detailErrors.files
         ? "Files unavailable"
-        : describeFileChoiceReadiness(selectedModFiles.length, selectedFileRecommendedCount, selectedFileReviewCount, detailLoadingSections.includes("files"));
-    $: selectedFileReadinessText = describeSelectedFileReadiness(selectedNexusFile, recommendedNexusFileId, selectedModFiles.length);
+        : describeFileChoiceReadiness(
+              selectedModFiles.length,
+              selectedFileRecommendedCount,
+              selectedFileReviewCount,
+              detailLoadingSections.includes("files")
+          );
+    $: selectedFileReadinessText = describeSelectedFileReadiness(
+        selectedNexusFile,
+        recommendedNexusFileId,
+        selectedModFiles.length
+    );
     $: fileReviewReadinessText = detailErrors.files
         ? "Files need a retry"
         : detailLoadingSections.includes("files")
-            ? "Loading files"
-            : describeFileReviewReadiness(selectedModFiles.length, selectedFileReviewCount);
+          ? "Loading files"
+          : describeFileReviewReadiness(selectedModFiles.length, selectedFileReviewCount);
     $: {
         selectedNexusFile;
         recommendedNexusFileId;
@@ -871,17 +964,25 @@
         const pageRect = page.getBoundingClientRect();
         const catalogRect = catalogPanel.getBoundingClientRect();
         const pageStyle = getComputedStyle(page);
-        const bottomGuard = cssPixels(pageStyle.getPropertyValue("--nexus-scroll-bottom-guard"))
-            || cssPixels(getComputedStyle(document.documentElement).getPropertyValue("--app-bottom-safe-area"))
-            || 42;
+        const bottomGuard =
+            cssPixels(pageStyle.getPropertyValue("--nexus-scroll-bottom-guard")) ||
+            cssPixels(getComputedStyle(document.documentElement).getPropertyValue("--app-bottom-safe-area")) ||
+            42;
         const catalogStyle = getComputedStyle(catalogPanel);
         const catalogGap = cssPixels(catalogStyle.rowGap || catalogStyle.gap);
-        const catalogChrome = Array.from(catalogPanel.children)
-            .filter((child): child is HTMLElement => child instanceof HTMLElement && child !== scroller && getComputedStyle(child).display !== "none");
+        const catalogChrome = Array.from(catalogPanel.children).filter(
+            (child): child is HTMLElement =>
+                child instanceof HTMLElement && child !== scroller && getComputedStyle(child).display !== "none"
+        );
 
-        const chromeHeight = catalogChrome.reduce((sum, child) => sum + child.getBoundingClientRect().height, 0)
-            + Math.max(0, catalogChrome.length) * catalogGap;
-        const availableCatalogHeight = clampNumber(pageRect.bottom - catalogRect.top - bottomGuard, 320, Math.max(320, pageRect.height - bottomGuard));
+        const chromeHeight =
+            catalogChrome.reduce((sum, child) => sum + child.getBoundingClientRect().height, 0) +
+            Math.max(0, catalogChrome.length) * catalogGap;
+        const availableCatalogHeight = clampNumber(
+            pageRect.bottom - catalogRect.top - bottomGuard,
+            320,
+            Math.max(320, pageRect.height - bottomGuard)
+        );
         const targetScrollerHeight = clampNumber(availableCatalogHeight - chromeHeight, 260, availableCatalogHeight);
         const shouldTightenCatalog = pageRect.height < 920 || targetScrollerHeight < 430;
         const shouldVeryTightenCatalog = pageRect.height < 760 || targetScrollerHeight < 340;
@@ -890,7 +991,11 @@
         const cardMax = shouldTightenCatalog ? 156 : 190;
         const thumbWidthRatio = shouldTightenCatalog ? 0.11 : 0.16;
         const targetCardHeight = clampNumber(targetScrollerHeight / desiredVisibleRows, cardMin, cardMax);
-        const targetThumbWidth = clampNumber(pageRect.width * thumbWidthRatio, shouldTightenCatalog ? 96 : 126, shouldTightenCatalog ? 164 : 230);
+        const targetThumbWidth = clampNumber(
+            pageRect.width * thumbWidthRatio,
+            shouldTightenCatalog ? 96 : 126,
+            shouldTightenCatalog ? 164 : 230
+        );
 
         page.style.setProperty("--nexus-catalog-target-height", `${Math.round(availableCatalogHeight)}px`);
         page.style.setProperty("--nexus-scroller-target-height", `${Math.round(targetScrollerHeight)}px`);
@@ -921,8 +1026,10 @@
         try {
             const nextSession = await getNexusSession();
             if (isDestroyed || generation !== nexusSessionGeneration) return;
-            if (nextSession.is_connected && !nexusAccountId(nextSession)) throw new Error("Nexus did not return a valid account identity. Reconnect to continue.");
-            if (nexusAccountId(session) !== nexusAccountId(nextSession) && session.is_connected) clearNexusAccountState();
+            if (nextSession.is_connected && !nexusAccountId(nextSession))
+                throw new Error("Nexus did not return a valid account identity. Reconnect to continue.");
+            if (nexusAccountId(session) !== nexusAccountId(nextSession) && session.is_connected)
+                clearNexusAccountState();
             session = nextSession;
             if (!nexusAccountId()) clearNexusAccountState();
             else readNexusLocalCatalog();
@@ -947,20 +1054,37 @@
 
     function nexusRequestError(error: unknown): string {
         const message = errorMessage(error).replace(/\s+/g, " ").trim();
-        return message.length > 280 ? `${message.slice(0, 277)}...` : message || "The request could not be completed. Try again.";
+        return message.length > 280
+            ? `${message.slice(0, 277)}...`
+            : message || "The request could not be completed. Try again.";
     }
 
     function loadNexusUiPreferences() {
         try {
-            const parsed = JSON.parse(localStorage.getItem(NEXUS_UI_PREFERENCES_KEY) ?? "null") as Partial<NexusUiPreferences> | null;
+            const parsed = JSON.parse(
+                localStorage.getItem(NEXUS_UI_PREFERENCES_KEY) ?? "null"
+            ) as Partial<NexusUiPreferences> | null;
             if (parsed && typeof parsed === "object") {
                 catalogMode = validOption(parsed.catalogMode, CATALOG_MODES, catalogMode);
                 nexusSearchTerm = typeof parsed.nexusSearchTerm === "string" ? parsed.nexusSearchTerm : "";
-                selectedNexusCategory = typeof parsed.selectedNexusCategory === "string" ? parsed.selectedNexusCategory : "all";
-                selectedInstallFilter = validOption(parsed.selectedInstallFilter, INSTALL_FILTERS, selectedInstallFilter);
-                selectedModTypeFilter = validOption(parsed.selectedModTypeFilter, MOD_TYPE_FILTERS, selectedModTypeFilter);
+                selectedNexusCategory =
+                    typeof parsed.selectedNexusCategory === "string" ? parsed.selectedNexusCategory : "all";
+                selectedInstallFilter = validOption(
+                    parsed.selectedInstallFilter,
+                    INSTALL_FILTERS,
+                    selectedInstallFilter
+                );
+                selectedModTypeFilter = validOption(
+                    parsed.selectedModTypeFilter,
+                    MOD_TYPE_FILTERS,
+                    selectedModTypeFilter
+                );
                 selectedNexusSort = validOption(parsed.selectedNexusSort, NEXUS_SORT_MODES, selectedNexusSort);
-                selectedInstalledSort = validOption(parsed.selectedInstalledSort, INSTALLED_SORT_MODES, selectedInstalledSort);
+                selectedInstalledSort = validOption(
+                    parsed.selectedInstalledSort,
+                    INSTALLED_SORT_MODES,
+                    selectedInstalledSort
+                );
             }
         } catch {
             localStorage.removeItem(NEXUS_UI_PREFERENCES_KEY);
@@ -983,7 +1107,7 @@
     }
 
     function validOption<T extends string>(value: unknown, options: T[], fallback: T): T {
-        return typeof value === "string" && options.includes(value as T) ? value as T : fallback;
+        return typeof value === "string" && options.includes(value as T) ? (value as T) : fallback;
     }
 
     function nexusAccountId(account = session): number | null {
@@ -999,15 +1123,27 @@
 
     function readNexusLocalCatalog(): NexusLocalCatalogCache | null {
         try {
-            const parsed = JSON.parse(localStorage.getItem(NEXUS_LOCAL_CATALOG_KEY) ?? "null") as Partial<NexusLocalCatalogCache> | null;
+            const parsed = JSON.parse(
+                localStorage.getItem(NEXUS_LOCAL_CATALOG_KEY) ?? "null"
+            ) as Partial<NexusLocalCatalogCache> | null;
             const ownerId = nexusAccountId();
             const now = Date.now();
-            if (!ownerId || !parsed || parsed.schema !== NEXUS_LOCAL_CATALOG_SCHEMA || parsed.ownerId !== ownerId
-                || typeof parsed.updatedAt !== "number" || !Number.isFinite(parsed.updatedAt)
-                || parsed.updatedAt > now || now - parsed.updatedAt >= NEXUS_LOCAL_CATALOG_MAX_AGE_MS
-                || !Array.isArray(parsed.mods) || parsed.mods.length > NEXUS_LOCAL_CATALOG_MAX_MODS
-                || parsed.mods.some(mod => !mod || !Number.isSafeInteger(mod.mod_id) || mod.mod_id <= 0 || typeof mod.name !== "string")
-                || new Set(parsed.mods.map(mod => mod.mod_id)).size !== parsed.mods.length) {
+            if (
+                !ownerId ||
+                !parsed ||
+                parsed.schema !== NEXUS_LOCAL_CATALOG_SCHEMA ||
+                parsed.ownerId !== ownerId ||
+                typeof parsed.updatedAt !== "number" ||
+                !Number.isFinite(parsed.updatedAt) ||
+                parsed.updatedAt > now ||
+                now - parsed.updatedAt >= NEXUS_LOCAL_CATALOG_MAX_AGE_MS ||
+                !Array.isArray(parsed.mods) ||
+                parsed.mods.length > NEXUS_LOCAL_CATALOG_MAX_MODS ||
+                parsed.mods.some(
+                    mod => !mod || !Number.isSafeInteger(mod.mod_id) || mod.mod_id <= 0 || typeof mod.name !== "string"
+                ) ||
+                new Set(parsed.mods.map(mod => mod.mod_id)).size !== parsed.mods.length
+            ) {
                 discardNexusLocalCatalog();
                 return null;
             }
@@ -1084,10 +1220,7 @@
     }
 
     function cacheableNexusCatalogMod(mod: NexusMod): NexusMod {
-        const imageUrls = uniquePreviewUrls([
-            ...(mod.image_urls ?? []),
-            mod.picture_url
-        ]).slice(0, 12);
+        const imageUrls = uniquePreviewUrls([...(mod.image_urls ?? []), mod.picture_url]).slice(0, 12);
 
         return {
             mod_id: Number(mod.mod_id) || 0,
@@ -1135,10 +1268,7 @@
         }
 
         const gameRoot = await getDirectoryPath();
-        const [entries, vortex] = await Promise.all([
-            scanInstalledInventory(gameRoot),
-            readVortexDeployment(gameRoot)
-        ]);
+        const [entries, vortex] = await Promise.all([scanInstalledInventory(gameRoot), readVortexDeployment(gameRoot)]);
         if (isDestroyed || requestId !== inventoryRequestId || exePath !== $gameExePath || !$isPathValid) {
             return;
         }
@@ -1248,16 +1378,20 @@
 
     function noteStaleSignIn() {
         if (isDestroyed || !signInPending || signInFinishing) return;
-        status = "Nexus Mods sent back an earlier sign-in. Approve on the Nexus Mods page that opened last, or start again.";
+        status =
+            "Nexus Mods sent back an earlier sign-in. Approve on the Nexus Mods page that opened last, or start again.";
     }
 
     async function copySignInLink() {
         try {
             await navigator.clipboard.writeText(signInLink);
             signInLinkCopied = true;
-            window.setTimeout(() => signInLinkCopied = false, 2000);
+            window.setTimeout(() => (signInLinkCopied = false), 2000);
         } catch (error) {
-            await dialog.message(`Select the link and copy it with Ctrl+C. ${error}`, { title: "Nexus sign-in", kind: "warning" });
+            await dialog.message(`Select the link and copy it with Ctrl+C. ${error}`, {
+                title: "Nexus sign-in",
+                kind: "warning"
+            });
         }
     }
 
@@ -1267,7 +1401,10 @@
         catalogRequestId += 1;
         closeModDetails();
         clearNexusAccountState();
-        session = { is_connected: false, error: "Nexus Mods ended the sign-in. Sign in again to keep using your account." };
+        session = {
+            is_connected: false,
+            error: "Nexus Mods ended the sign-in. Sign in again to keep using your account."
+        };
     }
 
     async function finishNexusSignIn(error: string | null, attempt: number) {
@@ -1293,7 +1430,8 @@
         try {
             const nextSession = await reloadNexusSessionAfterSignIn();
             if (isDestroyed || generation !== nexusSessionGeneration) return;
-            if (!nexusAccountId(nextSession)) throw new Error(nextSession.error ?? "Nexus did not return a valid account identity.");
+            if (!nexusAccountId(nextSession))
+                throw new Error(nextSession.error ?? "Nexus did not return a valid account identity.");
             clearNexusAccountState();
             session = nextSession;
             // A sign-in finished while the page was hidden loads the catalog when it is shown again.
@@ -1387,7 +1525,11 @@
     }
 
     async function loadMods(view: NexusView = selectedView, forceRefresh = false) {
-        if (!isActive || !isCurrentNexusSession(nexusSessionGeneration) || (isCatalogLoading && view === selectedView)) {
+        if (
+            !isActive ||
+            !isCurrentNexusSession(nexusSessionGeneration) ||
+            (isCatalogLoading && view === selectedView)
+        ) {
             return;
         }
 
@@ -1406,7 +1548,8 @@
 
         const requestId = ++catalogRequestId;
         const generation = nexusSessionGeneration;
-        const isCurrent = () => isCurrentNexusSession(generation) && requestId === catalogRequestId && view === selectedView;
+        const isCurrent = () =>
+            isCurrentNexusSession(generation) && requestId === catalogRequestId && view === selectedView;
         if (view !== selectedView) {
             mods = [];
             nexusCatalogLoadedAt = null;
@@ -1421,8 +1564,8 @@
         catalogLoadingMessage = forceRefresh
             ? "Refreshing Nexus catalog..."
             : localCache !== null
-                ? "Syncing Nexus catalog..."
-                : "Loading Nexus catalog...";
+              ? "Syncing Nexus catalog..."
+              : "Loading Nexus catalog...";
 
         try {
             await refreshInventory();
@@ -1469,8 +1612,9 @@
         try {
             const response = await fetchNexusUserEndorsements({ force: forceRefresh });
             if (!isCurrentNexusSession(generation)) return;
-            endorsements = response.endorsements.filter(endorsement =>
-                !endorsement.game_domain_name || endorsement.game_domain_name.toLowerCase() === "sonsoftheforest"
+            endorsements = response.endorsements.filter(
+                endorsement =>
+                    !endorsement.game_domain_name || endorsement.game_domain_name.toLowerCase() === "sonsoftheforest"
             );
             endorsementsLoaded = true;
             session = {
@@ -1495,8 +1639,8 @@
         try {
             const response = await fetchNexusUserTrackedMods({ force: forceRefresh });
             if (!isCurrentNexusSession(generation)) return;
-            trackedMods = response.tracked_mods.filter(tracked =>
-                !tracked.game_domain_name || tracked.game_domain_name.toLowerCase() === "sonsoftheforest"
+            trackedMods = response.tracked_mods.filter(
+                tracked => !tracked.game_domain_name || tracked.game_domain_name.toLowerCase() === "sonsoftheforest"
             );
             trackedModsLoaded = true;
             session = {
@@ -1547,9 +1691,7 @@
         let keepStatus = false;
 
         try {
-            const response = shouldTrack
-                ? await trackNexusSotfMod(modId)
-                : await untrackNexusSotfMod(modId);
+            const response = shouldTrack ? await trackNexusSotfMod(modId) : await untrackNexusSotfMod(modId);
             if (!isCurrentNexusSession(generation)) return;
             session = {
                 ...session,
@@ -1559,7 +1701,10 @@
             status = `${shouldTrack ? "Tracking" : "Stopped tracking"} ${label}.`;
             keepStatus = true;
             window.setTimeout(() => {
-                if (isCurrentNexusSession(generation) && status === `${shouldTrack ? "Tracking" : "Stopped tracking"} ${label}.`) {
+                if (
+                    isCurrentNexusSession(generation) &&
+                    status === `${shouldTrack ? "Tracking" : "Stopped tracking"} ${label}.`
+                ) {
                     status = "";
                 }
             }, 4500);
@@ -1580,10 +1725,13 @@
     async function endorseNexusMod(mod: NexusMod) {
         const match = installedMatch(mod);
         if (!match) {
-            await dialog.message("Nexus generally only accepts endorsements for mods your account downloaded. Install or deploy the mod before endorsing it.", {
-                title: "Nexus endorsement",
-                kind: "info"
-            });
+            await dialog.message(
+                "Nexus generally only accepts endorsements for mods your account downloaded. Install or deploy the mod before endorsing it.",
+                {
+                    title: "Nexus endorsement",
+                    kind: "info"
+                }
+            );
             return;
         }
 
@@ -1639,10 +1787,13 @@
             }, 4500);
         } catch (error) {
             if (!isCurrentNexusSession(generation)) return;
-            await dialog.message(`Nexus did not accept this endorsement yet. Nexus may require the mod to be downloaded through your account, may enforce a waiting period, or may reject already-endorsed mods.\n\n${error}`, {
-                title: "Nexus endorsement",
-                kind: "error"
-            });
+            await dialog.message(
+                `Nexus did not accept this endorsement yet. Nexus may require the mod to be downloaded through your account, may enforce a waiting period, or may reject already-endorsed mods.\n\n${error}`,
+                {
+                    title: "Nexus endorsement",
+                    kind: "error"
+                }
+            );
         } finally {
             if (isCurrentNexusSession(generation)) {
                 activeNexusEndorseId = null;
@@ -1651,7 +1802,12 @@
         }
     }
 
-    async function confirmNexusWrite(options: { action: string; label: string; detail: string; okLabel: string }): Promise<boolean> {
+    async function confirmNexusWrite(options: {
+        action: string;
+        label: string;
+        detail: string;
+        okLabel: string;
+    }): Promise<boolean> {
         return await dialog.confirm(`${options.action} ${options.label}?\n\n${options.detail}`, {
             title: "Nexus account action",
             kind: "warning",
@@ -1664,16 +1820,25 @@
         const wasEndorsed = isNexusModEndorsed(modId);
         endorsements = [
             ...endorsements.filter(endorsement => endorsement.mod_id !== modId),
-            { mod_id: modId, game_domain_name: "sonsoftheforest", status: "endorsed", endorsed_at: new Date().toISOString() }
+            {
+                mod_id: modId,
+                game_domain_name: "sonsoftheforest",
+                status: "endorsed",
+                endorsed_at: new Date().toISOString()
+            }
         ];
 
         if (!wasEndorsed) {
-            mods = mods.map(mod => mod.mod_id === modId
-                ? {
-                    ...mod,
-                    endorsement_count: typeof mod.endorsement_count === "number" ? mod.endorsement_count + 1 : mod.endorsement_count
-                }
-                : mod
+            mods = mods.map(mod =>
+                mod.mod_id === modId
+                    ? {
+                          ...mod,
+                          endorsement_count:
+                              typeof mod.endorsement_count === "number"
+                                  ? mod.endorsement_count + 1
+                                  : mod.endorsement_count
+                      }
+                    : mod
             );
 
             if (selectedModDetails?.mod_id === modId && typeof selectedModDetails.endorsement_count === "number") {
@@ -1783,9 +1948,7 @@
             closeModDetails();
         }
 
-        const message = conflict
-            ? `Showing conflict review for ${conflict.label}.`
-            : "Showing local conflict review.";
+        const message = conflict ? `Showing conflict review for ${conflict.label}.` : "Showing local conflict review.";
         status = message;
         window.setTimeout(() => {
             if (status === message) {
@@ -1811,11 +1974,13 @@
     }
 
     function isActionQueueFilter(filter: InstallFilter): boolean {
-        return filter === "endorsements"
-            || filter === "tracked"
-            || filter === "updates"
-            || filter === "disabled"
-            || filter === "conflicts";
+        return (
+            filter === "endorsements" ||
+            filter === "tracked" ||
+            filter === "updates" ||
+            filter === "disabled" ||
+            filter === "conflicts"
+        );
     }
 
     function clearNexusFilters() {
@@ -1973,7 +2138,11 @@
         const sources = [
             { key: "description", label: "Description", value: selectedDetailDescriptionSource() },
             { key: "selected-file-notes", label: "Selected file notes", value: selectedNexusFile?.description },
-            { key: "selected-file-changelog", label: "Selected file changelog", value: selectedNexusFile?.changelog_html },
+            {
+                key: "selected-file-changelog",
+                label: "Selected file changelog",
+                value: selectedNexusFile?.changelog_html
+            },
             ...selectedChangelogs.map((changelog, index) => ({
                 key: `mod-changelog-${changelog.version ?? index}`,
                 label: changelog.version ? `Mod changelog ${changelog.version}` : `Mod changelog ${index + 1}`,
@@ -1996,9 +2165,14 @@
     }
 
     function selectedDetailDescriptionText(): string {
-        return plainText(selectedDetailDescriptionSource()) || (detailErrors.description
-            ? "Retry the description or open the Nexus page to review the author's instructions."
-            : detailLoadingSections.includes("description") ? "Loading the mod description..." : NEXUS_DESCRIPTION_FALLBACK);
+        return (
+            plainText(selectedDetailDescriptionSource()) ||
+            (detailErrors.description
+                ? "Retry the description or open the Nexus page to review the author's instructions."
+                : detailLoadingSections.includes("description")
+                  ? "Loading the mod description..."
+                  : NEXUS_DESCRIPTION_FALLBACK)
+        );
     }
 
     function selectedDetailDescriptionMarkup(): string {
@@ -2007,8 +2181,12 @@
 
     function shouldOfferDetailDescriptionToggle(description: string, source?: string): boolean {
         const normalized = normalizeNexusMarkup(source);
-        const structuralWeight = (normalized.match(/\[\*\]/g)?.length ?? 0)
-            + (normalized.match(/\[(?:img|quote|code|spoiler|heading|h[1-6]|hr|youtube|video|table|tr|olist|indent|columns|cols|tabs|note|info|warning|important|tip)\b/gi)?.length ?? 0) * 2;
+        const structuralWeight =
+            (normalized.match(/\[\*\]/g)?.length ?? 0) +
+            (normalized.match(
+                /\[(?:img|quote|code|spoiler|heading|h[1-6]|hr|youtube|video|table|tr|olist|indent|columns|cols|tabs|note|info|warning|important|tip)\b/gi
+            )?.length ?? 0) *
+                2;
         return description.length > 900 || description.split("\n").length > 12 || structuralWeight >= 8;
     }
 
@@ -2076,8 +2254,11 @@
     async function openInventoryLocation(entry: InstalledInventoryEntry) {
         const location = entry.packagePath ?? entry.assemblyPath;
         try {
-            const target = !location ? await getDirectoryPath()
-                : location === entry.assemblyPath ? await dirname(location) : location;
+            const target = !location
+                ? await getDirectoryPath()
+                : location === entry.assemblyPath
+                  ? await dirname(location)
+                  : location;
             await openFolder(target);
         } catch (error) {
             status = `Could not open the folder for ${entry.name}: ${error}`;
@@ -2133,7 +2314,8 @@
 
         const generation = detailGeneration;
         const sessionGeneration = nexusSessionGeneration;
-        const isCurrent = () => isCurrentNexusSession(sessionGeneration) && generation === detailGeneration && selectedMod === mod;
+        const isCurrent = () =>
+            isCurrentNexusSession(sessionGeneration) && generation === detailGeneration && selectedMod === mod;
         detailLoadingSections = [...detailLoadingSections, section];
 
         try {
@@ -2150,10 +2332,11 @@
                 if (!isCurrent()) return;
                 const previousFileId = selectedFileId;
                 selectedModFiles = response.files;
-                const preferredFile = response.files.find(file => file.file_id === previousFileId)
-                    ?? pickRecommendedNexusFile(response.files)
-                    ?? response.files[0]
-                    ?? null;
+                const preferredFile =
+                    response.files.find(file => file.file_id === previousFileId) ??
+                    pickRecommendedNexusFile(response.files) ??
+                    response.files[0] ??
+                    null;
                 selectedFileId = preferredFile?.file_id ?? null;
                 const fileVersion = preferredNexusFileVersion(response.files);
                 if (fileVersion && selectedModDetails) {
@@ -2194,8 +2377,13 @@
         const retryButton = document.activeElement;
         await loadDetailSection(section, true);
         await tick();
-        if (isDestroyed || generation !== detailGeneration || document.activeElement !== document.body
-            || !(retryButton instanceof HTMLButtonElement)) return;
+        if (
+            isDestroyed ||
+            generation !== detailGeneration ||
+            document.activeElement !== document.body ||
+            !(retryButton instanceof HTMLButtonElement)
+        )
+            return;
 
         const sectionElement = {
             description: detailDescriptionSectionElement,
@@ -2219,7 +2407,15 @@
         element?.scrollIntoView({ block: "start", behavior: "smooth" });
     }
 
-    function describeDetailDependencyNav(issueCount: number, reviewCount: number, apiCount: number, nestedCount: number, authorCount: number, authorWarningCount: number, pendingCheckLabel: string): string {
+    function describeDetailDependencyNav(
+        issueCount: number,
+        reviewCount: number,
+        apiCount: number,
+        nestedCount: number,
+        authorCount: number,
+        authorWarningCount: number,
+        pendingCheckLabel: string
+    ): string {
         if (issueCount > 0) {
             return `${issueCount} issue${issueCount === 1 ? "" : "s"}`;
         }
@@ -2257,7 +2453,7 @@
             [details.mod_id]: mergedDetails
         };
 
-        mods = mods.map(mod => mod.mod_id === details.mod_id ? { ...mod, ...mergedDetails } : mod);
+        mods = mods.map(mod => (mod.mod_id === details.mod_id ? { ...mod, ...mergedDetails } : mod));
     }
 
     function rememberNexusPreviewUrls(modId: number | undefined, urls: string[]) {
@@ -2265,10 +2461,7 @@
             return;
         }
 
-        const merged = uniquePreviewUrls([
-            ...(knownNexusPreviewUrls[modId] ?? []),
-            ...urls
-        ]);
+        const merged = uniquePreviewUrls([...(knownNexusPreviewUrls[modId] ?? []), ...urls]);
         if (previewUrlListsEqual(knownNexusPreviewUrls[modId] ?? [], merged)) {
             return;
         }
@@ -2280,7 +2473,11 @@
         catalogPreviewCacheVersion += 1;
     }
 
-    function catalogPreviewUrlsFromLoadedDetails(details: NexusMod, file: NexusModFile | null, changelogs: NexusModChangelog[]): string[] {
+    function catalogPreviewUrlsFromLoadedDetails(
+        details: NexusMod,
+        file: NexusModFile | null,
+        changelogs: NexusModChangelog[]
+    ): string[] {
         const richTextSources = [
             details.description,
             file?.description,
@@ -2364,8 +2561,11 @@
         const generation = detailGeneration;
         const requestId = ++dependencyRequestId;
         const mod = selectedMod;
-        const isCurrent = () => generation === detailGeneration && requestId === dependencyRequestId
-            && selectedMod === mod && selectedFileId === fileId;
+        const isCurrent = () =>
+            generation === detailGeneration &&
+            requestId === dependencyRequestId &&
+            selectedMod === mod &&
+            selectedFileId === fileId;
         selectedDependencies = [];
         selectedDependencyMessage = "Checking Nexus dependency metadata...";
         clearNestedDependencyCheck();
@@ -2378,9 +2578,10 @@
                 return;
             }
             selectedDependencies = response.dependencies;
-            selectedDependencyMessage = response.dependencies.length > 0
-                ? `${response.dependencies.length} API-listed ${response.dependencies.length === 1 ? "dependency" : "dependencies"} returned for this file.`
-                : "Nexus returned no API dependency rows for this file.";
+            selectedDependencyMessage =
+                response.dependencies.length > 0
+                    ? `${response.dependencies.length} API-listed ${response.dependencies.length === 1 ? "dependency" : "dependencies"} returned for this file.`
+                    : "Nexus returned no API dependency rows for this file.";
             session = {
                 ...session,
                 rate_limit: response.rate_limit
@@ -2409,19 +2610,23 @@
     }
 
     function nestedDependencyChoices(): string {
-        return JSON.stringify([
-            ...selectedDependencies,
-            ...nestedDependencySources.map(source => source.dependency)
-        ].filter(dependency => dependency.candidates).map(dependency => {
-            const selected = resolveDependencyStatus(dependency).selectedCandidate;
-            return [dependency.id, selected?.file_id, selected?.nexus_file_id];
-        }));
+        return JSON.stringify(
+            [...selectedDependencies, ...nestedDependencySources.map(source => source.dependency)]
+                .filter(dependency => dependency.candidates)
+                .map(dependency => {
+                    const selected = resolveDependencyStatus(dependency).selectedCandidate;
+                    return [dependency.id, selected?.file_id, selected?.nexus_file_id];
+                })
+        );
     }
 
     function canCheckNestedDependency(dependency: NexusModDependency): boolean {
         const selected = dependencyForNestedCheck(dependency);
-        return !selected.candidates && !(selected.version_requirement && !selected.version)
-            && typeof selected.file_id === "number";
+        return (
+            !selected.candidates &&
+            !(selected.version_requirement && !selected.version) &&
+            typeof selected.file_id === "number"
+        );
     }
 
     function nestedDependencyStatusLabel(source: ResolvedNestedDependency): string {
@@ -2448,12 +2653,19 @@
     }
 
     async function resolveNestedDependencies() {
-        if (!isActive || !isCurrentNexusSession(nexusSessionGeneration) || isResolvingNestedDependencies || !nestedDependencyCheckAvailable()
-            || nestedDependencyTraversal?.status === "complete") {
+        if (
+            !isActive ||
+            !isCurrentNexusSession(nexusSessionGeneration) ||
+            isResolvingNestedDependencies ||
+            !nestedDependencyCheckAvailable() ||
+            nestedDependencyTraversal?.status === "complete"
+        ) {
             return;
         }
 
-        const traversal = nestedDependencyTraversal ?? createNestedDependencyTraversal(resolvedDependencies.map(dependencyForNestedCheck));
+        const traversal =
+            nestedDependencyTraversal ??
+            createNestedDependencyTraversal(resolvedDependencies.map(dependencyForNestedCheck));
         const requestId = ++nestedDependencyRequestId;
         isResolvingNestedDependencies = true;
         try {
@@ -2517,17 +2729,19 @@
                 key: "files",
                 label: "Files",
                 status: fileCount > 0 ? `${fileCount} file${fileCount === 1 ? "" : "s"}` : "Nexus",
-                title: fileCount > 0
-                    ? `Open Nexus Files. The manager is showing ${fileCount} API-returned file choice${fileCount === 1 ? "" : "s"} here.`
-                    : "Open Nexus Files. No file choices were returned to the manager yet."
+                title:
+                    fileCount > 0
+                        ? `Open Nexus Files. The manager is showing ${fileCount} API-returned file choice${fileCount === 1 ? "" : "s"} here.`
+                        : "Open Nexus Files. No file choices were returned to the manager yet."
             },
             {
                 key: "images",
                 label: "Images",
                 status: previewCount > 0 ? `${previewCount} preview${previewCount === 1 ? "" : "s"}` : "Nexus",
-                title: previewCount > 0
-                    ? `Open the Nexus Images tab. The manager currently has ${previewCount} API-returned preview image${previewCount === 1 ? "" : "s"}; the full gallery stays on Nexus.`
-                    : "Open the Nexus Images tab. The current API payload did not include preview images for the drawer."
+                title:
+                    previewCount > 0
+                        ? `Open the Nexus Images tab. The manager currently has ${previewCount} API-returned preview image${previewCount === 1 ? "" : "s"}; the full gallery stays on Nexus.`
+                        : "Open the Nexus Images tab. The current API payload did not include preview images for the drawer."
             },
             {
                 key: "posts",
@@ -2559,10 +2773,13 @@
             };
             const file = pickRecommendedNexusFile(response.files);
             if (!file) {
-                await dialog.message("Nexus did not return an installable file for this mod. Open the details page and review the files manually.", {
-                    title: "Vortex install",
-                    kind: "info"
-                });
+                await dialog.message(
+                    "Nexus did not return an installable file for this mod. Open the details page and review the files manually.",
+                    {
+                        title: "Vortex install",
+                        kind: "info"
+                    }
+                );
                 return;
             }
 
@@ -2782,30 +2999,29 @@
 
     function buildDeploymentChecklistItems(): DeploymentChecklistItem[] {
         const dependencyLookupState = installPlanDependencyLookupState(selectedDependencyMessage);
-        const hasDependencyReview = totalDependencyIssueCount > 0
-            || totalDependencyReviewCount > 0
-            || dependencyLookupState === "checking"
-            || dependencyLookupState === "failed"
-            || nestedDependencyCheckPending;
-        const hasPlacementReview = selectedInstallPlacement === "manual-review"
-            || selectedInstallPlan.notes.some(note => /placement override|manual placement/i.test(note));
-        const hasDeploymentReview = !vortexStagingPath
-            || !!selectedInstallConflict
-            || !!(selectedInstallMatch && !selectedInstallMatch.enabled);
+        const hasDependencyReview =
+            totalDependencyIssueCount > 0 ||
+            totalDependencyReviewCount > 0 ||
+            dependencyLookupState === "checking" ||
+            dependencyLookupState === "failed" ||
+            nestedDependencyCheckPending;
+        const hasPlacementReview =
+            selectedInstallPlacement === "manual-review" ||
+            selectedInstallPlan.notes.some(note => /placement override|manual placement/i.test(note));
+        const hasDeploymentReview =
+            !vortexStagingPath ||
+            !!selectedInstallConflict ||
+            !!(selectedInstallMatch && !selectedInstallMatch.enabled);
 
         return [
             {
                 key: "file",
                 label: "File",
-                value: selectedNexusFile
-                    ? isReviewNexusFile(selectedNexusFile) ? "Review" : "Ready"
-                    : "Choose",
+                value: selectedNexusFile ? (isReviewNexusFile(selectedNexusFile) ? "Review" : "Ready") : "Choose",
                 detail: selectedNexusFile
                     ? `${selectedInstallFileLabel}. ${selectedFileReadinessText}`
                     : "Choose a Nexus file before handing it to Vortex.",
-                tone: selectedNexusFile
-                    ? isReviewNexusFile(selectedNexusFile) ? "review" : "ready"
-                    : "blocked",
+                tone: selectedNexusFile ? (isReviewNexusFile(selectedNexusFile) ? "review" : "ready") : "blocked",
                 target: "files"
             },
             {
@@ -2821,22 +3037,18 @@
                 label: "Target",
                 value: selectedInstallPlan.placement,
                 detail: `Target ${selectedInstallPlan.target}. Action ${selectedInstallPlan.action}.`,
-                tone: selectedInstallPlan.tone === "blocked"
-                    ? "blocked"
-                    : hasPlacementReview ? "review" : "ready",
+                tone: selectedInstallPlan.tone === "blocked" ? "blocked" : hasPlacementReview ? "review" : "ready",
                 target: "plan"
             },
             {
                 key: "deploy",
                 label: "Deploy",
-                value: selectedInstallConflict
-                    ? "Conflict"
-                    : vortexStagingPath ? "Vortex" : "Review",
+                value: selectedInstallConflict ? "Conflict" : vortexStagingPath ? "Vortex" : "Review",
                 detail: selectedInstallConflict
                     ? `Local conflict across ${selectedInstallConflict.entries.length} matching installs.`
                     : vortexStagingPath
-                        ? `Vortex staging detected at ${vortexStagingPath}.`
-                        : "Vortex deployment metadata was not detected in this game folder yet.",
+                      ? `Vortex staging detected at ${vortexStagingPath}.`
+                      : "Vortex deployment metadata was not detected in this game folder yet.",
                 tone: hasDeploymentReview ? "review" : "ready",
                 target: selectedInstallConflict ? "deployment" : "plan"
             }
@@ -2871,7 +3083,11 @@
             return lookupState === "checking" ? "Checking" : "Failed";
         }
 
-        if (resolvedDependencies.length > 0 || resolvedNestedDependencies.length > 0 || authorRequirementDetectedCount > 0) {
+        if (
+            resolvedDependencies.length > 0 ||
+            resolvedNestedDependencies.length > 0 ||
+            authorRequirementDetectedCount > 0
+        ) {
             return "Ready";
         }
 
@@ -2959,10 +3175,12 @@
     }
 
     function shouldShowDependencyFooterReviewAction(): boolean {
-        return totalDependencyIssueCount > 0
-            || totalDependencyReviewCount > 0
-            || selectedAuthorRequirements.length > 0
-            || nestedDependencyCheckPending;
+        return (
+            totalDependencyIssueCount > 0 ||
+            totalDependencyReviewCount > 0 ||
+            selectedAuthorRequirements.length > 0 ||
+            nestedDependencyCheckPending
+        );
     }
 
     function dependencyFooterReviewLabel(): string {
@@ -3002,7 +3220,7 @@
     }
 
     function dependencyRequirementLabel(dependency: NexusModDependency): string {
-        return dependency.version ? `v${dependency.version}` : dependency.version_requirement ?? "";
+        return dependency.version ? `v${dependency.version}` : (dependency.version_requirement ?? "");
     }
 
     function buildInstallPlan(
@@ -3018,7 +3236,8 @@
         nestedCheckSummary: string,
         isCheckingNestedDependencies: boolean,
         stagingPath: string | null,
-        placement: InstallPlacement): InstallPlan {
+        placement: InstallPlacement
+    ): InstallPlan {
         if (!mod || !file) {
             return {
                 action: "Choose a file",
@@ -3038,7 +3257,9 @@
         const mismatchCount = dependencies.filter(dependency => dependency.status === "version-mismatch").length;
         const reviewCount = dependencies.filter(dependency => dependency.status === "review").length;
         const nestedMissingCount = nestedDependencies.filter(source => source.dependency.status === "missing").length;
-        const nestedMismatchCount = nestedDependencies.filter(source => source.dependency.status === "version-mismatch").length;
+        const nestedMismatchCount = nestedDependencies.filter(
+            source => source.dependency.status === "version-mismatch"
+        ).length;
         const nestedReviewCount = nestedDependencies.filter(source => source.dependency.status === "review").length;
         const dependencyLookupState = installPlanDependencyLookupState(dependencyMessage);
 
@@ -3047,7 +3268,9 @@
         }
 
         if (isReviewNexusFile(file)) {
-            reviewNotes.push(`The selected file is marked ${fileChoiceCategoryLabel(file)} and should be reviewed before Vortex handoff.`);
+            reviewNotes.push(
+                `The selected file is marked ${fileChoiceCategoryLabel(file)} and should be reviewed before Vortex handoff.`
+            );
         }
 
         if (dependencyLookupState === "checking") {
@@ -3055,7 +3278,9 @@
         } else if (dependencyLookupState === "failed") {
             reviewNotes.push("Dependency lookup failed; review requirements manually before Vortex handoff.");
         } else if (dependencies.length === 0 && dependencyLookupState === "empty") {
-            infoNotes.push("Nexus returned no API dependency rows for this file; still review the author's directions.");
+            infoNotes.push(
+                "Nexus returned no API dependency rows for this file; still review the author's directions."
+            );
         }
 
         if (missingCount > 0) {
@@ -3067,50 +3292,76 @@
         }
 
         if (reviewCount > 0) {
-            reviewNotes.push(`${reviewCount} installed dependency ${reviewCount === 1 ? "needs" : "need"} a version review.`);
+            reviewNotes.push(
+                `${reviewCount} installed dependency ${reviewCount === 1 ? "needs" : "need"} a version review.`
+            );
         }
 
         if (dependencies.length > 0 && missingCount === 0 && mismatchCount === 0 && reviewCount === 0) {
-            infoNotes.push(`${dependencies.length} API dependency ${dependencies.length === 1 ? "row looks" : "rows look"} clear locally.`);
+            infoNotes.push(
+                `${dependencies.length} API dependency ${dependencies.length === 1 ? "row looks" : "rows look"} clear locally.`
+            );
         }
 
         if (isCheckingNestedDependencies) {
             reviewNotes.push("Nested dependency check is still running.");
         } else if (nestedCheckPending) {
-            reviewNotes.push(nestedCheckSummary || "Nested dependency files have not been checked. Check them before handing this file to Vortex.");
+            reviewNotes.push(
+                nestedCheckSummary ||
+                    "Nested dependency files have not been checked. Check them before handing this file to Vortex."
+            );
         } else if (nestedCheckSummary) {
             infoNotes.push(nestedCheckSummary);
         }
 
         if (nestedMissingCount > 0) {
-            reviewNotes.push(`${nestedMissingCount} nested dependency ${nestedMissingCount === 1 ? "is" : "are"} missing locally.`);
+            reviewNotes.push(
+                `${nestedMissingCount} nested dependency ${nestedMissingCount === 1 ? "is" : "are"} missing locally.`
+            );
         }
 
         if (nestedMismatchCount > 0) {
-            reviewNotes.push(`${nestedMismatchCount} nested dependency ${nestedMismatchCount === 1 ? "has" : "have"} a version mismatch.`);
+            reviewNotes.push(
+                `${nestedMismatchCount} nested dependency ${nestedMismatchCount === 1 ? "has" : "have"} a version mismatch.`
+            );
         }
 
         if (nestedReviewCount > 0) {
-            reviewNotes.push(`${nestedReviewCount} nested installed dependency ${nestedReviewCount === 1 ? "needs" : "need"} a version review.`);
+            reviewNotes.push(
+                `${nestedReviewCount} nested installed dependency ${nestedReviewCount === 1 ? "needs" : "need"} a version review.`
+            );
         }
 
-        if (nestedDependencies.length > 0 && nestedMissingCount === 0 && nestedMismatchCount === 0 && nestedReviewCount === 0) {
-            infoNotes.push(`${nestedDependencies.length} nested dependency ${nestedDependencies.length === 1 ? "row looks" : "rows look"} clear locally.`);
+        if (
+            nestedDependencies.length > 0 &&
+            nestedMissingCount === 0 &&
+            nestedMismatchCount === 0 &&
+            nestedReviewCount === 0
+        ) {
+            infoNotes.push(
+                `${nestedDependencies.length} nested dependency ${nestedDependencies.length === 1 ? "row looks" : "rows look"} clear locally.`
+            );
         }
 
         const authorWarningCount = authorRequirements.filter(requirement => requirement.status === "warning").length;
         const authorReviewCount = authorRequirements.filter(requirement => requirement.status === "review").length;
         const authorDetectedCount = authorRequirements.filter(requirement => requirement.status === "detected").length;
         if (authorWarningCount > 0) {
-            reviewNotes.push(`${authorWarningCount} author compatibility ${authorWarningCount === 1 ? "warning needs" : "warnings need"} review.`);
+            reviewNotes.push(
+                `${authorWarningCount} author compatibility ${authorWarningCount === 1 ? "warning needs" : "warnings need"} review.`
+            );
         }
 
         if (authorReviewCount > 0) {
-            reviewNotes.push(`${authorReviewCount} author requirement ${authorReviewCount === 1 ? "needs" : "need"} manual review.`);
+            reviewNotes.push(
+                `${authorReviewCount} author requirement ${authorReviewCount === 1 ? "needs" : "need"} manual review.`
+            );
         }
 
         if (authorDetectedCount > 0) {
-            infoNotes.push(`${authorDetectedCount} author runtime/library ${authorDetectedCount === 1 ? "hint was" : "hints were"} detected locally.`);
+            infoNotes.push(
+                `${authorDetectedCount} author runtime/library ${authorDetectedCount === 1 ? "hint was" : "hints were"} detected locally.`
+            );
         }
 
         if (conflict) {
@@ -3118,11 +3369,15 @@
         }
 
         if (placement === "manual-review") {
-            reviewNotes.push("Manual placement review selected; confirm the author's directions before Vortex handoff.");
+            reviewNotes.push(
+                "Manual placement review selected; confirm the author's directions before Vortex handoff."
+            );
         }
 
         if (explicitTarget && match && match.expectedLocation !== explicitTarget) {
-            reviewNotes.push(`Placement override differs from the detected local install target ${match.expectedLocation}.`);
+            reviewNotes.push(
+                `Placement override differs from the detected local install target ${match.expectedLocation}.`
+            );
         }
 
         if (match && !match.enabled) {
@@ -3207,14 +3462,10 @@
     }
 
     function inferNexusInstallTarget(mod: NexusMod, file: NexusModFile): string {
-        const text = [
-            mod.loader_type,
-            mod.category_name,
-            mod.name,
-            file.category_name,
-            file.name,
-            file.description
-        ].filter(Boolean).join(" ").toLowerCase();
+        const text = [mod.loader_type, mod.category_name, mod.name, file.category_name, file.name, file.description]
+            .filter(Boolean)
+            .join(" ")
+            .toLowerCase();
 
         if (/\b(bepinex|plugin|plugins)\b/.test(text)) {
             return "BepInEx/plugins";
@@ -3228,10 +3479,11 @@
     }
 
     function sortNexusFilesForDisplay(files: NexusModFile[], recommendedFileId: number | null): NexusModFile[] {
-        return [...files].sort((a, b) =>
-            nexusFileDisplayRank(a, recommendedFileId) - nexusFileDisplayRank(b, recommendedFileId)
-            || (b.uploaded_timestamp ?? 0) - (a.uploaded_timestamp ?? 0)
-            || a.name.localeCompare(b.name)
+        return [...files].sort(
+            (a, b) =>
+                nexusFileDisplayRank(a, recommendedFileId) - nexusFileDisplayRank(b, recommendedFileId) ||
+                (b.uploaded_timestamp ?? 0) - (a.uploaded_timestamp ?? 0) ||
+                a.name.localeCompare(b.name)
         );
     }
 
@@ -3256,7 +3508,10 @@
     }
 
     function isMainNexusFileChoice(file: NexusModFile, recommendedFileId: number | null): boolean {
-        return !isReviewNexusFile(file) && (file.file_id === recommendedFileId || file.is_primary || normalizedNexusFileCategory(file) === "main");
+        return (
+            !isReviewNexusFile(file) &&
+            (file.file_id === recommendedFileId || file.is_primary || normalizedNexusFileCategory(file) === "main")
+        );
     }
 
     function describeFileListFilter(filter: NexusFileListFilter): string {
@@ -3322,7 +3577,12 @@
         return "";
     }
 
-    function describeFileChoiceReadiness(fileCount: number, recommendedCount: number, reviewCount: number, loading: boolean): string {
+    function describeFileChoiceReadiness(
+        fileCount: number,
+        recommendedCount: number,
+        reviewCount: number,
+        loading: boolean
+    ): string {
         if (fileCount === 0) {
             return loading ? "Loading files" : "No files returned";
         }
@@ -3339,20 +3599,20 @@
         return parts.join(" · ");
     }
 
-    function describeSelectedFileReadiness(file: NexusModFile | null, recommendedFileId: number | null, fileCount: number): string {
+    function describeSelectedFileReadiness(
+        file: NexusModFile | null,
+        recommendedFileId: number | null,
+        fileCount: number
+    ): string {
         if (!file) {
             return fileCount > 0 ? "Choose a file" : "No file selected";
         }
 
         const badge = fileChoiceBadge(file, recommendedFileId);
         const review = isReviewNexusFile(file) ? "Review" : "Ready";
-        return [
-            badge,
-            fileChoiceCategoryLabel(file),
-            `v${fileVersionLabel(file)}`,
-            formatSizeKb(file.size),
-            review
-        ].filter(Boolean).join(" · ");
+        return [badge, fileChoiceCategoryLabel(file), `v${fileVersionLabel(file)}`, formatSizeKb(file.size), review]
+            .filter(Boolean)
+            .join(" · ");
     }
 
     function describeFileReviewReadiness(fileCount: number, reviewCount: number): string {
@@ -3397,9 +3657,8 @@
 
     async function openAuthorRequirement(requirement: AuthorRequirementLink) {
         if (requirement.mod_id) {
-            const linkedMod = mods.find(mod => mod.mod_id === requirement.mod_id)
-                ?? knownNexusDetails[requirement.mod_id]
-                ?? {
+            const linkedMod = mods.find(mod => mod.mod_id === requirement.mod_id) ??
+                knownNexusDetails[requirement.mod_id] ?? {
                     mod_id: requirement.mod_id,
                     name: requirement.label,
                     summary: "Requirement linked from the author's Nexus description.",
@@ -3443,7 +3702,9 @@
             dependency.file_name,
             dependency.group_name,
             dependency.version ? `Requires ${dependency.version}` : ""
-        ].filter(Boolean).join(" · ");
+        ]
+            .filter(Boolean)
+            .join(" · ");
 
         return {
             mod_id: dependency.mod_id,
@@ -3555,9 +3816,10 @@
     }
 
     function conflictLabel(key: string, entries: InstalledInventoryEntry[]): string {
-        const displayName = entries
-            .map(entry => entry.name)
-            .sort((left, right) => left.length - right.length || left.localeCompare(right))[0] ?? "Duplicate mod";
+        const displayName =
+            entries
+                .map(entry => entry.name)
+                .sort((left, right) => left.length - right.length || left.localeCompare(right))[0] ?? "Duplicate mod";
 
         if (key.startsWith("nexus:")) {
             return `${displayName} (${key.replace("nexus:", "Nexus #")})`;
@@ -3598,9 +3860,11 @@
         }
 
         const key = inventoryEntryKey(entry);
-        return localConflicts.find(conflict =>
-            conflict.entries.some(conflictEntry => inventoryEntryKey(conflictEntry) === key)
-        ) ?? null;
+        return (
+            localConflicts.find(conflict =>
+                conflict.entries.some(conflictEntry => inventoryEntryKey(conflictEntry) === key)
+            ) ?? null
+        );
     }
 
     function hasNexusUpdate(mod: NexusMod): boolean {
@@ -3613,16 +3877,16 @@
 
     function nexusNeedsAttention(mod: NexusMod): boolean {
         const match = installedMatch(mod);
-        return hasNexusUpdate(mod)
-            || isConflictedEntry(match)
-            || (!!match && !match.enabled)
-            || (!match && isNexusModTracked(mod.mod_id));
+        return (
+            hasNexusUpdate(mod) ||
+            isConflictedEntry(match) ||
+            (!!match && !match.enabled) ||
+            (!match && isNexusModTracked(mod.mod_id))
+        );
     }
 
     function inventoryNeedsAttention(entry: InstalledInventoryEntry): boolean {
-        return hasInventoryUpdate(entry)
-            || isConflictedEntry(entry)
-            || !entry.enabled;
+        return hasInventoryUpdate(entry) || isConflictedEntry(entry) || !entry.enabled;
     }
 
     function inventoryEntryNeedsEndorsement(entry: InstalledInventoryEntry): boolean {
@@ -3648,19 +3912,29 @@
         return [...items].sort((left, right) => {
             switch (selectedNexusSort) {
                 case "updated":
-                    return compareNumbers(modUpdatedValue(right), modUpdatedValue(left)) || compareText(left.name, right.name);
+                    return (
+                        compareNumbers(modUpdatedValue(right), modUpdatedValue(left)) ||
+                        compareText(left.name, right.name)
+                    );
                 case "downloads":
-                    return compareNumbers(right.mod_downloads, left.mod_downloads) || compareText(left.name, right.name);
+                    return (
+                        compareNumbers(right.mod_downloads, left.mod_downloads) || compareText(left.name, right.name)
+                    );
                 case "endorsements":
-                    return compareNumbers(right.endorsement_count, left.endorsement_count) || compareText(left.name, right.name);
+                    return (
+                        compareNumbers(right.endorsement_count, left.endorsement_count) ||
+                        compareText(left.name, right.name)
+                    );
                 case "name":
                     return compareText(left.name, right.name);
                 case "version":
                     return compareText(left.version ?? "", right.version ?? "") || compareText(left.name, right.name);
                 default:
-                    return compareNumbers(nexusAttentionRank(left), nexusAttentionRank(right))
-                        || compareNumbers(modUpdatedValue(right), modUpdatedValue(left))
-                        || compareText(left.name, right.name);
+                    return (
+                        compareNumbers(nexusAttentionRank(left), nexusAttentionRank(right)) ||
+                        compareNumbers(modUpdatedValue(right), modUpdatedValue(left)) ||
+                        compareText(left.name, right.name)
+                    );
             }
         });
     }
@@ -3673,14 +3947,21 @@
                 case "source":
                     return compareText(left.installSource, right.installSource) || compareText(left.name, right.name);
                 case "location":
-                    return compareText(left.expectedLocation, right.expectedLocation) || compareText(left.name, right.name);
+                    return (
+                        compareText(left.expectedLocation, right.expectedLocation) || compareText(left.name, right.name)
+                    );
                 case "state":
-                    return compareNumbers(Number(right.enabled), Number(left.enabled)) || compareText(left.name, right.name);
+                    return (
+                        compareNumbers(Number(right.enabled), Number(left.enabled)) ||
+                        compareText(left.name, right.name)
+                    );
                 case "version":
                     return compareText(left.version ?? "", right.version ?? "") || compareText(left.name, right.name);
                 default:
-                    return compareNumbers(installedAttentionRank(left), installedAttentionRank(right))
-                        || compareText(left.name, right.name);
+                    return (
+                        compareNumbers(installedAttentionRank(left), installedAttentionRank(right)) ||
+                        compareText(left.name, right.name)
+                    );
             }
         });
     }
@@ -3742,12 +4023,19 @@
     function buildNexusCategoryOptions(categories: NexusCategory[], loadedMods: NexusMod[]): string[] {
         const ordered = categories
             .map(category => category.name)
-            .filter((name, index, names) => name && names.findIndex(candidate => nexusCategoryKey(candidate) === nexusCategoryKey(name)) === index);
+            .filter(
+                (name, index, names) =>
+                    name &&
+                    names.findIndex(candidate => nexusCategoryKey(candidate) === nexusCategoryKey(name)) === index
+            );
         const orderedNames = new Set(ordered.map(name => nexusCategoryKey(name)));
-        const extra = Array.from(new Set(loadedMods
-            .map(mod => mod.category_name)
-            .filter((name): name is string => !!name && !orderedNames.has(nexusCategoryKey(name)))))
-            .sort((left, right) => left.localeCompare(right));
+        const extra = Array.from(
+            new Set(
+                loadedMods
+                    .map(mod => mod.category_name)
+                    .filter((name): name is string => !!name && !orderedNames.has(nexusCategoryKey(name)))
+            )
+        ).sort((left, right) => left.localeCompare(right));
 
         return [...ordered, ...extra];
     }
@@ -3755,15 +4043,20 @@
     function buildNexusCategoryFilterOptions(): FilterCountOption[] {
         const baseMods = mods.filter(mod => {
             const match = installedMatch(mod);
-            return matchesNexusSearch(mod)
-                && nexusModMatchesInstallFilter(mod, match, selectedInstallFilter)
-                && nexusModMatchesTypeFilterValue(mod, match, selectedModTypeFilter);
+            return (
+                matchesNexusSearch(mod) &&
+                nexusModMatchesInstallFilter(mod, match, selectedInstallFilter) &&
+                nexusModMatchesTypeFilterValue(mod, match, selectedModTypeFilter)
+            );
         });
 
         return [
             {
                 count: baseMods.length,
-                label: filterCountLabel(catalogMode === "installed" ? "All categories (online)" : "All categories", baseMods.length),
+                label: filterCountLabel(
+                    catalogMode === "installed" ? "All categories (online)" : "All categories",
+                    baseMods.length
+                ),
                 value: "all"
             },
             ...nexusCategoryOptions.map(category => {
@@ -3779,9 +4072,9 @@
 
     function buildInstallFilterOptions(): FilterCountOption<InstallFilter>[] {
         if (catalogMode === "installed") {
-            const baseEntries = inventory.filter(entry =>
-                matchesInstalledSearch(entry)
-                && installedEntryMatchesTypeFilterValue(entry, selectedModTypeFilter)
+            const baseEntries = inventory.filter(
+                entry =>
+                    matchesInstalledSearch(entry) && installedEntryMatchesTypeFilterValue(entry, selectedModTypeFilter)
             );
             return INSTALL_FILTERS.map(filter => {
                 const count = baseEntries.filter(entry => installedEntryMatchesInstallFilter(entry, filter)).length;
@@ -3795,9 +4088,11 @@
 
         const baseMods = mods.filter(mod => {
             const match = installedMatch(mod);
-            return matchesNexusSearch(mod)
-                && nexusModMatchesCategoryFilter(mod, selectedNexusCategory)
-                && nexusModMatchesTypeFilterValue(mod, match, selectedModTypeFilter);
+            return (
+                matchesNexusSearch(mod) &&
+                nexusModMatchesCategoryFilter(mod, selectedNexusCategory) &&
+                nexusModMatchesTypeFilterValue(mod, match, selectedModTypeFilter)
+            );
         });
 
         return INSTALL_FILTERS.map(filter => {
@@ -3812,9 +4107,9 @@
 
     function buildModTypeFilterOptions(): FilterCountOption<ModTypeFilter>[] {
         if (catalogMode === "installed") {
-            const baseEntries = inventory.filter(entry =>
-                matchesInstalledSearch(entry)
-                && installedEntryMatchesInstallFilter(entry, selectedInstallFilter)
+            const baseEntries = inventory.filter(
+                entry =>
+                    matchesInstalledSearch(entry) && installedEntryMatchesInstallFilter(entry, selectedInstallFilter)
             );
             return MOD_TYPE_FILTERS.map(filter => {
                 const count = baseEntries.filter(entry => installedEntryMatchesTypeFilterValue(entry, filter)).length;
@@ -3828,13 +4123,17 @@
 
         const baseMods = mods.filter(mod => {
             const match = installedMatch(mod);
-            return matchesNexusSearch(mod)
-                && nexusModMatchesCategoryFilter(mod, selectedNexusCategory)
-                && nexusModMatchesInstallFilter(mod, match, selectedInstallFilter);
+            return (
+                matchesNexusSearch(mod) &&
+                nexusModMatchesCategoryFilter(mod, selectedNexusCategory) &&
+                nexusModMatchesInstallFilter(mod, match, selectedInstallFilter)
+            );
         });
 
         return MOD_TYPE_FILTERS.map(filter => {
-            const count = baseMods.filter(mod => nexusModMatchesTypeFilterValue(mod, installedMatch(mod), filter)).length;
+            const count = baseMods.filter(mod =>
+                nexusModMatchesTypeFilterValue(mod, installedMatch(mod), filter)
+            ).length;
             return {
                 count,
                 label: filterCountLabel(modTypeFilterLabel(filter), count),
@@ -3966,9 +4265,10 @@
 
         return {
             title: "No Nexus catalog rows loaded",
-            detail: selectedView === "all"
-                ? "The official Nexus catalog sync and local cache do not have visible Sons Of The Forest rows yet. Refresh the catalog after connecting Nexus, or choose a narrower feed."
-                : `The ${viewLabel(selectedView)} feed for ${modeLabel} did not return visible rows yet. Refresh the catalog or choose another feed.`,
+            detail:
+                selectedView === "all"
+                    ? "The official Nexus catalog sync and local cache do not have visible Sons Of The Forest rows yet. Refresh the catalog after connecting Nexus, or choose a narrower feed."
+                    : `The ${viewLabel(selectedView)} feed for ${modeLabel} did not return visible rows yet. Refresh the catalog or choose another feed.`,
             chips
         };
     }
@@ -4003,7 +4303,9 @@
     }
 
     function nexusCatalogCacheSummary(): string {
-        const parts = [`Official metadata cached for ${NEXUS_CACHE_TTL_MINUTES} minutes. Account snapshots expire after 24 hours; use Refresh to sync.`];
+        const parts = [
+            `Official metadata cached for ${NEXUS_CACHE_TTL_MINUTES} minutes. Account snapshots expire after 24 hours; use Refresh to sync.`
+        ];
 
         if (nexusLocalCatalogCount > 0) {
             parts.push(`${formatCount(nexusLocalCatalogCount)} saved for this account.`);
@@ -4020,16 +4322,16 @@
         if (nexusCatalogLoadedAt) {
             parts.push(formatCatalogLoadedAt(nexusCatalogLoadedAt));
         } else if (nexusLocalCatalogLoadedAt) {
-            parts.push(`Remembered ${new Date(nexusLocalCatalogLoadedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.`);
+            parts.push(
+                `Remembered ${new Date(nexusLocalCatalogLoadedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.`
+            );
         }
 
         return parts.join(" ");
     }
 
     function buildNexusEmptyChips(): string[] {
-        const chips: string[] = [
-            catalogMode === "online" ? "Mode: Online Nexus" : "Mode: Installed inventory"
-        ];
+        const chips: string[] = [catalogMode === "online" ? "Mode: Online Nexus" : "Mode: Installed inventory"];
 
         if (catalogMode === "online") {
             chips.push(`Feed: ${viewLabel(selectedView)}`);
@@ -4052,9 +4354,11 @@
             chips.push(`Type: ${modTypeFilterLabel(selectedModTypeFilter)}`);
         }
 
-        chips.push(catalogMode === "online"
-            ? `Sort: ${nexusSortLabel(selectedNexusSort)}`
-            : `Sort: ${installedSortLabel(selectedInstalledSort)}`);
+        chips.push(
+            catalogMode === "online"
+                ? `Sort: ${nexusSortLabel(selectedNexusSort)}`
+                : `Sort: ${installedSortLabel(selectedInstalledSort)}`
+        );
 
         return chips;
     }
@@ -4095,42 +4399,51 @@
     function matchesNexusSearch(mod: NexusMod): boolean {
         const search = nexusSearchTerm.trim().toLowerCase();
 
-        return !search || [
-            mod.name,
-            mod.summary ?? "",
-            mod.author ?? "",
-            mod.uploaded_by ?? ""
-        ].some(value => value.toLowerCase().includes(search));
+        return (
+            !search ||
+            [mod.name, mod.summary ?? "", mod.author ?? "", mod.uploaded_by ?? ""].some(value =>
+                value.toLowerCase().includes(search)
+            )
+        );
     }
 
     function matchesInstalledSearch(entry: InstalledInventoryEntry): boolean {
         const search = nexusSearchTerm.trim().toLowerCase();
 
-        return !search || [
-            entry.name,
-            entry.author ?? "",
-            entry.version ?? "",
-            entry.vortexPackage ?? "",
-            entry.expectedLocation,
-            entry.loaderType,
-            loaderTypeLabel(entry),
-            describeInstallSource(entry)
-        ].some(value => value.toLowerCase().includes(search));
+        return (
+            !search ||
+            [
+                entry.name,
+                entry.author ?? "",
+                entry.version ?? "",
+                entry.vortexPackage ?? "",
+                entry.expectedLocation,
+                entry.loaderType,
+                loaderTypeLabel(entry),
+                describeInstallSource(entry)
+            ].some(value => value.toLowerCase().includes(search))
+        );
     }
 
     function matchesNexusFilters(mod: NexusMod): boolean {
         const match = installedMatch(mod);
-        return matchesNexusSearch(mod)
-            && nexusModMatchesCategoryFilter(mod, selectedNexusCategory)
-            && nexusModMatchesTypeFilterValue(mod, match, selectedModTypeFilter)
-            && nexusModMatchesInstallFilter(mod, match, selectedInstallFilter);
+        return (
+            matchesNexusSearch(mod) &&
+            nexusModMatchesCategoryFilter(mod, selectedNexusCategory) &&
+            nexusModMatchesTypeFilterValue(mod, match, selectedModTypeFilter) &&
+            nexusModMatchesInstallFilter(mod, match, selectedInstallFilter)
+        );
     }
 
     function nexusModMatchesCategoryFilter(mod: NexusMod, category: string): boolean {
         return category === "all" || nexusCategoryKey(mod.category_name) === nexusCategoryKey(category);
     }
 
-    function nexusModMatchesInstallFilter(mod: NexusMod, match: InstalledInventoryEntry | null, filter: InstallFilter): boolean {
+    function nexusModMatchesInstallFilter(
+        mod: NexusMod,
+        match: InstalledInventoryEntry | null,
+        filter: InstallFilter
+    ): boolean {
         if (filter === "installed" && !match) {
             return false;
         }
@@ -4179,9 +4492,11 @@
     }
 
     function matchesInstalledFilters(entry: InstalledInventoryEntry): boolean {
-        return matchesInstalledSearch(entry)
-            && installedEntryMatchesTypeFilterValue(entry, selectedModTypeFilter)
-            && installedEntryMatchesInstallFilter(entry, selectedInstallFilter);
+        return (
+            matchesInstalledSearch(entry) &&
+            installedEntryMatchesTypeFilterValue(entry, selectedModTypeFilter) &&
+            installedEntryMatchesInstallFilter(entry, selectedInstallFilter)
+        );
     }
 
     function installedEntryMatchesInstallFilter(entry: InstalledInventoryEntry, filter: InstallFilter): boolean {
@@ -4228,7 +4543,11 @@
         return true;
     }
 
-    function nexusModMatchesTypeFilterValue(mod: NexusMod, match: InstalledInventoryEntry | null, filter: ModTypeFilter): boolean {
+    function nexusModMatchesTypeFilterValue(
+        mod: NexusMod,
+        match: InstalledInventoryEntry | null,
+        filter: ModTypeFilter
+    ): boolean {
         if (filter === "all") {
             return true;
         }
@@ -4241,13 +4560,10 @@
             return match.loaderType === filter;
         }
 
-        const text = [
-            mod.loader_type,
-            mod.category_name,
-            mod.name,
-            mod.summary,
-            mod.description
-        ].filter(Boolean).join(" ").toLowerCase();
+        const text = [mod.loader_type, mod.category_name, mod.name, mod.summary, mod.description]
+            .filter(Boolean)
+            .join(" ")
+            .toLowerCase();
 
         switch (filter) {
             case "bepinex-plugin":
@@ -4287,15 +4603,11 @@
 
     function nexusMembershipLabel(): string {
         if (session.user?.is_premium) {
-            return session.user.membership_tier
-                ? `Premium ${titleCase(session.user.membership_tier)}`
-                : "Premium";
+            return session.user.membership_tier ? `Premium ${titleCase(session.user.membership_tier)}` : "Premium";
         }
 
         if (session.user?.is_supporter) {
-            return session.user.membership_tier
-                ? `Supporter ${titleCase(session.user.membership_tier)}`
-                : "Supporter";
+            return session.user.membership_tier ? `Supporter ${titleCase(session.user.membership_tier)}` : "Supporter";
         }
 
         if (session.user?.membership_tier) {
@@ -4369,23 +4681,26 @@
         return "Get Vortex File";
     }
 
-    function nexusUpdateVerdict(mod: NexusMod, match: InstalledInventoryEntry | null = installedMatch(mod)): UpdateVerdict {
+    function nexusUpdateVerdict(
+        mod: NexusMod,
+        match: InstalledInventoryEntry | null = installedMatch(mod)
+    ): UpdateVerdict {
         if (!match) {
             return isNexusModTracked(mod.mod_id)
                 ? {
-                    label: "Tracked",
-                    tone: "tracked",
-                    isUpdate: false,
-                    needsReview: false,
-                    reason: "Tracked on Nexus but not installed in this game folder."
-                }
+                      label: "Tracked",
+                      tone: "tracked",
+                      isUpdate: false,
+                      needsReview: false,
+                      reason: "Tracked on Nexus but not installed in this game folder."
+                  }
                 : {
-                    label: "Not installed",
-                    tone: "neutral",
-                    isUpdate: false,
-                    needsReview: false,
-                    reason: "No matching local install was detected."
-                };
+                      label: "Not installed",
+                      tone: "neutral",
+                      isUpdate: false,
+                      needsReview: false,
+                      reason: "No matching local install was detected."
+                  };
         }
 
         return updateVerdictForVersions(match.version, mod.version);
@@ -4411,12 +4726,12 @@
         return selectedMod
             ? nexusUpdateVerdict(selectedModDetails ?? selectedMod)
             : {
-                label: "-",
-                tone: "neutral",
-                isUpdate: false,
-                needsReview: false,
-                reason: "No Nexus mod is selected."
-            };
+                  label: "-",
+                  tone: "neutral",
+                  isUpdate: false,
+                  needsReview: false,
+                  reason: "No Nexus mod is selected."
+              };
     }
 
     function inventoryUpdateVerdict(entry: InstalledInventoryEntry): UpdateVerdict {
@@ -4424,19 +4739,19 @@
         if (!onlineMod) {
             return entry.installSource === "vortex"
                 ? {
-                    label: "Refresh Nexus",
-                    tone: "review",
-                    isUpdate: false,
-                    needsReview: true,
-                    reason: "This Vortex-managed install has no loaded Nexus catalog match yet."
-                }
+                      label: "Refresh Nexus",
+                      tone: "review",
+                      isUpdate: false,
+                      needsReview: true,
+                      reason: "This Vortex-managed install has no loaded Nexus catalog match yet."
+                  }
                 : {
-                    label: "Local only",
-                    tone: "neutral",
-                    isUpdate: false,
-                    needsReview: false,
-                    reason: "No Nexus catalog match was found for this local package."
-                };
+                      label: "Local only",
+                      tone: "neutral",
+                      isUpdate: false,
+                      needsReview: false,
+                      reason: "No Nexus catalog match was found for this local package."
+                  };
         }
 
         return updateVerdictForVersions(entry.version, onlineMod.version);
@@ -4449,14 +4764,10 @@
     function findOnlineModForEntry(entry: InstalledInventoryEntry): NexusMod | null {
         const entryNexusId = numericNexusId(entry.nexusModId);
         if (entryNexusId) {
-            return knownNexusDetails[entryNexusId]
-                ?? mods.find(mod => mod.mod_id === entryNexusId)
-                ?? null;
+            return knownNexusDetails[entryNexusId] ?? mods.find(mod => mod.mod_id === entryNexusId) ?? null;
         }
 
-        return mods.find(mod =>
-            findMatchingInstall([entry], mod.name, mod.mod_id) !== null
-        ) ?? null;
+        return mods.find(mod => findMatchingInstall([entry], mod.name, mod.mod_id) !== null) ?? null;
     }
 
     function nexusModForInstalledEntry(entry: InstalledInventoryEntry): NexusMod | null {
@@ -4465,15 +4776,17 @@
             return null;
         }
 
-        return findOnlineModForEntry(entry) ?? {
-            mod_id: modId,
-            name: entry.name,
-            version: entry.version,
-            author: entry.author,
-            category_name: "Installed",
-            loader_type: loaderTypeLabel(entry),
-            summary: `${describeInstallSource(entry)} package detected in ${entry.expectedLocation}.`
-        };
+        return (
+            findOnlineModForEntry(entry) ?? {
+                mod_id: modId,
+                name: entry.name,
+                version: entry.version,
+                author: entry.author,
+                category_name: "Installed",
+                loader_type: loaderTypeLabel(entry),
+                summary: `${describeInstallSource(entry)} package detected in ${entry.expectedLocation}.`
+            }
+        );
     }
 
     function versionsDiffer(left?: string, right?: string): boolean {
@@ -4586,7 +4899,9 @@
     }
 
     function normalizedVersionToken(value?: string): string | null {
-        const normalized = value?.trim().toLowerCase()
+        const normalized = value
+            ?.trim()
+            .toLowerCase()
             .replace(/^[vV]\s*/, "")
             .replace(/[_\s]+/g, "")
             .replace(/[^a-z0-9.+-]/g, "");
@@ -4680,46 +4995,86 @@
         <div class="account-copy">
             <span class="panel-title nexus-heading"><LucideCompass aria-hidden="true" /> Nexus Mods</span>
             {#if session.is_connected}
-                <span class="panel-subtitle">Connected as {session.user?.name ?? "Nexus user"} · {nexusMembershipLabel()}</span>
+                <span class="panel-subtitle">
+                    Connected as {session.user?.name ?? "Nexus user"} · {nexusMembershipLabel()}
+                </span>
                 <span class="panel-subtitle">Signed in with Nexus Mods · Catalog requests use this account.</span>
             {:else}
                 <span class="panel-subtitle">Discover Sons Of The Forest mods and manage your Vortex deployments.</span>
-                <span class="panel-subtitle">Public Nexus website results without sign-in do not apply your blocked categories or authors.</span>
+                <span class="panel-subtitle">
+                    Public Nexus website results without sign-in do not apply your blocked categories or authors.
+                </span>
             {/if}
         </div>
 
         {#if session.is_connected}
             <details class="account-menu">
-                <summary><LucideUserRound aria-hidden="true" /> Account & deployment <LucideChevronDown aria-hidden="true" /></summary>
+                <summary>
+                    <LucideUserRound aria-hidden="true" /> Account & deployment <LucideChevronDown aria-hidden="true" />
+                </summary>
                 <div class="account-menu-content">
                     <div class="account-actions">
                         <button on:click={openNexusGame}>Open Nexus</button>
                         {#if vortexStagingPath}
                             <button on:click={openVortexStaging}>Open Vortex Staging</button>
                         {/if}
-                        <button class="inventory-refresh-btn" disabled={isRefreshingInventory} title="Rescan local and Vortex-managed mod inventory" on:click={refreshLocalInventoryFromUi}>
+                        <button
+                            class="inventory-refresh-btn"
+                            disabled={isRefreshingInventory}
+                            title="Rescan local and Vortex-managed mod inventory"
+                            on:click={refreshLocalInventoryFromUi}
+                        >
                             {isRefreshingInventory ? "Scanning..." : "Refresh Inventory"}
                         </button>
-                        <button class="uninstall" disabled={isDisconnecting} on:click={disconnect}>{isDisconnecting ? "Disconnecting..." : "Disconnect"}</button>
+                        <button class="uninstall" disabled={isDisconnecting} on:click={disconnect}>
+                            {isDisconnecting ? "Disconnecting..." : "Disconnect"}
+                        </button>
                     </div>
                     {#if session.rate_limit}
                         <div class="rate-row">
                             <div
                                 class="rate-meter"
-                                class:rate-meter-warning={isRateLimitWarning(session.rate_limit.hourly_remaining, session.rate_limit.hourly_limit)}
-                                class:rate-meter-low={isRateLimitLow(session.rate_limit.hourly_remaining, session.rate_limit.hourly_limit)}
-                                style={rateLimitStyle(session.rate_limit.hourly_remaining, session.rate_limit.hourly_limit)}
+                                class:rate-meter-warning={isRateLimitWarning(
+                                    session.rate_limit.hourly_remaining,
+                                    session.rate_limit.hourly_limit
+                                )}
+                                class:rate-meter-low={isRateLimitLow(
+                                    session.rate_limit.hourly_remaining,
+                                    session.rate_limit.hourly_limit
+                                )}
+                                style={rateLimitStyle(
+                                    session.rate_limit.hourly_remaining,
+                                    session.rate_limit.hourly_limit
+                                )}
                             >
-                                <span><b>Hourly</b> {rateLimitLabel(session.rate_limit.hourly_remaining, session.rate_limit.hourly_limit)}</span>
+                                <span>
+                                    <b>Hourly</b>
+                                    {rateLimitLabel(
+                                        session.rate_limit.hourly_remaining,
+                                        session.rate_limit.hourly_limit
+                                    )}
+                                </span>
                                 <div class="rate-track"><span></span></div>
                             </div>
                             <div
                                 class="rate-meter"
-                                class:rate-meter-warning={isRateLimitWarning(session.rate_limit.daily_remaining, session.rate_limit.daily_limit)}
-                                class:rate-meter-low={isRateLimitLow(session.rate_limit.daily_remaining, session.rate_limit.daily_limit)}
-                                style={rateLimitStyle(session.rate_limit.daily_remaining, session.rate_limit.daily_limit)}
+                                class:rate-meter-warning={isRateLimitWarning(
+                                    session.rate_limit.daily_remaining,
+                                    session.rate_limit.daily_limit
+                                )}
+                                class:rate-meter-low={isRateLimitLow(
+                                    session.rate_limit.daily_remaining,
+                                    session.rate_limit.daily_limit
+                                )}
+                                style={rateLimitStyle(
+                                    session.rate_limit.daily_remaining,
+                                    session.rate_limit.daily_limit
+                                )}
                             >
-                                <span><b>Daily</b> {rateLimitLabel(session.rate_limit.daily_remaining, session.rate_limit.daily_limit)}</span>
+                                <span>
+                                    <b>Daily</b>
+                                    {rateLimitLabel(session.rate_limit.daily_remaining, session.rate_limit.daily_limit)}
+                                </span>
                                 <div class="rate-track"><span></span></div>
                             </div>
                         </div>
@@ -4740,28 +5095,62 @@
                             <span class="summary-label">Vortex Deployment</span>
                             <span class="summary-value">{vortexStagingPath ? "Detected" : "Not detected"}</span>
                         </div>
-                        <button type="button" class="summary-card summary-action" class:summary-card-selected={catalogMode === "installed" && selectedInstallFilter === "all"} on:click={showInstalledInventory}>
+                        <button
+                            type="button"
+                            class="summary-card summary-action"
+                            class:summary-card-selected={catalogMode === "installed" && selectedInstallFilter === "all"}
+                            on:click={showInstalledInventory}
+                        >
                             <span class="summary-label">Installed</span>
                             <span class="summary-value">{installedCount}</span>
                         </button>
-                        <button type="button" class="summary-card summary-action" class:summary-card-selected={selectedInstallFilter === "attention"} class:attention-summary={(catalogMode === "online" ? onlineAttentionCount : installedAttentionCount) > 0} on:click={showCurrentAttention}>
+                        <button
+                            type="button"
+                            class="summary-card summary-action"
+                            class:summary-card-selected={selectedInstallFilter === "attention"}
+                            class:attention-summary={(catalogMode === "online"
+                                ? onlineAttentionCount
+                                : installedAttentionCount) > 0}
+                            on:click={showCurrentAttention}
+                        >
                             <span class="summary-label">Attention</span>
-                            <span class="summary-value">{catalogMode === "online" ? onlineAttentionCount : installedAttentionCount}</span>
-                            <span class="summary-note">{catalogMode === "online" ? "Tracked missing, updates, conflicts" : "Updates, disabled, conflicts"}</span>
+                            <span class="summary-value">
+                                {catalogMode === "online" ? onlineAttentionCount : installedAttentionCount}
+                            </span>
+                            <span class="summary-note">
+                                {catalogMode === "online"
+                                    ? "Tracked missing, updates, conflicts"
+                                    : "Updates, disabled, conflicts"}
+                            </span>
                         </button>
                         <div class="summary-card">
                             <span class="summary-label">Vortex / Native / Manual</span>
                             <span class="summary-value">{vortexCount} / {nativeCount} / {manualCount}</span>
                         </div>
-                        <button type="button" class="summary-card summary-action" class:summary-card-selected={selectedInstallFilter === "updates" || selectedInstallFilter === "disabled"} class:update-summary={updateCount > 0 || disabledCount > 0} on:click={showUpdatesOrDisabled}>
+                        <button
+                            type="button"
+                            class="summary-card summary-action"
+                            class:summary-card-selected={selectedInstallFilter === "updates" ||
+                                selectedInstallFilter === "disabled"}
+                            class:update-summary={updateCount > 0 || disabledCount > 0}
+                            on:click={showUpdatesOrDisabled}
+                        >
                             <span class="summary-label">Updates / Disabled</span>
                             <span class="summary-value">{updateCount} / {disabledCount}</span>
                             <span class="summary-note">Local deployment state</span>
                         </button>
-                        <button type="button" class="summary-card summary-action" class:summary-card-selected={selectedInstallFilter === "conflicts"} class:conflict-summary={conflictCount > 0} on:click={showLocalConflicts}>
+                        <button
+                            type="button"
+                            class="summary-card summary-action"
+                            class:summary-card-selected={selectedInstallFilter === "conflicts"}
+                            class:conflict-summary={conflictCount > 0}
+                            on:click={showLocalConflicts}
+                        >
                             <span class="summary-label">Local Conflicts</span>
                             <span class="summary-value">{conflictCount}</span>
-                            <span class="summary-note">{conflictCount > 0 ? "Review duplicate deployments" : "No duplicate installs"}</span>
+                            <span class="summary-note">
+                                {conflictCount > 0 ? "Review duplicate deployments" : "No duplicate installs"}
+                            </span>
                         </button>
                     </div>
                 </div>
@@ -4769,7 +5158,13 @@
         {:else}
             <div class="connect-column">
                 <div class="connect-row">
-                    <button class="install login-button" disabled={isLoading || isDisconnecting} on:click={connectWithNexus}>{signInPending ? "Waiting for Nexus..." : "Sign in with Nexus"}</button>
+                    <button
+                        class="install login-button"
+                        disabled={isLoading || isDisconnecting}
+                        on:click={connectWithNexus}
+                    >
+                        {signInPending ? "Waiting for Nexus..." : "Sign in with Nexus"}
+                    </button>
                     {#if signInPending}
                         <button on:click={cancelSignIn}>Cancel</button>
                     {/if}
@@ -4778,15 +5173,36 @@
                 {#if signInLink}
                     <span class="manual-warning">Your browser did not open. Paste this link into it to sign in.</span>
                     <div class="connect-row manual-row">
-                        <input class="generic-input key-input" readonly value={signInLink} aria-label="Nexus Mods sign-in link" on:focus={(event) => event.currentTarget.select()} />
+                        <input
+                            class="generic-input key-input"
+                            readonly
+                            value={signInLink}
+                            aria-label="Nexus Mods sign-in link"
+                            on:focus={event => event.currentTarget.select()}
+                        />
                         <button on:click={copySignInLink}>{signInLinkCopied ? "Copied" : "Copy link"}</button>
                     </div>
                 {/if}
                 {#if signInPending && !signInFinishing}
-                    <span class="manual-warning">Browser didn't open the Manager? On the Nexus Mods page, select Having issues?, copy the code and paste it here.</span>
+                    <span class="manual-warning">
+                        Browser didn't open the Manager? On the Nexus Mods page, select Having issues?, copy the code
+                        and paste it here.
+                    </span>
                     <div class="connect-row manual-row">
-                        <input class="generic-input key-input" bind:value={signInCode} placeholder="Code from Nexus Mods" aria-label="Code from Nexus Mods" autocomplete="off" spellcheck="false" on:keydown={(event) => { if (event.key === "Enter") void submitSignInCode(); }} />
-                        <button disabled={!signInCode.trim() || signInCodeBusy} on:click={submitSignInCode}>Finish sign-in</button>
+                        <input
+                            class="generic-input key-input"
+                            bind:value={signInCode}
+                            placeholder="Code from Nexus Mods"
+                            aria-label="Code from Nexus Mods"
+                            autocomplete="off"
+                            spellcheck="false"
+                            on:keydown={event => {
+                                if (event.key === "Enter") void submitSignInCode();
+                            }}
+                        />
+                        <button disabled={!signInCode.trim() || signInCodeBusy} on:click={submitSignInCode}>
+                            Finish sign-in
+                        </button>
                     </div>
                 {/if}
             </div>
@@ -4805,27 +5221,79 @@
         <section class="catalog-panel" class:catalog-has-error={catalogMode === "online" && !!catalogError}>
             <div class="catalog-toolbar">
                 <div class="catalog-mode-buttons">
-                    <button class:cat-btn-selected={catalogMode === "online"} on:click={() => catalogMode = "online"}>Discover</button>
-                    <button class:cat-btn-selected={catalogMode === "installed"} on:click={() => catalogMode = "installed"}>Installed ({installedCount})</button>
+                    <button class:cat-btn-selected={catalogMode === "online"} on:click={() => (catalogMode = "online")}>
+                        Discover
+                    </button>
+                    <button
+                        class:cat-btn-selected={catalogMode === "installed"}
+                        on:click={() => (catalogMode = "installed")}
+                    >
+                        Installed ({installedCount})
+                    </button>
                 </div>
                 <div class="view-buttons" class:feed-hidden={catalogMode === "installed"}>
-                    <button class="btn-left cat-btn" class:cat-btn-selected={selectedView === "all"} on:click={() => loadMods("all")}>{viewLabel("all")}</button>
-                    <button class="cat-btn middle-btn" class:cat-btn-selected={selectedView === "trending"} on:click={() => loadMods("trending")}>{viewLabel("trending")}</button>
-                    <button class="cat-btn middle-btn" class:cat-btn-selected={selectedView === "latest_added"} on:click={() => loadMods("latest_added")}>{viewLabel("latest_added")}</button>
-                    <button class="btn-right cat-btn" class:cat-btn-selected={selectedView === "latest_updated"} on:click={() => loadMods("latest_updated")}>{viewLabel("latest_updated")}</button>
+                    <button
+                        class="btn-left cat-btn"
+                        class:cat-btn-selected={selectedView === "all"}
+                        on:click={() => loadMods("all")}
+                    >
+                        {viewLabel("all")}
+                    </button>
+                    <button
+                        class="cat-btn middle-btn"
+                        class:cat-btn-selected={selectedView === "trending"}
+                        on:click={() => loadMods("trending")}
+                    >
+                        {viewLabel("trending")}
+                    </button>
+                    <button
+                        class="cat-btn middle-btn"
+                        class:cat-btn-selected={selectedView === "latest_added"}
+                        on:click={() => loadMods("latest_added")}
+                    >
+                        {viewLabel("latest_added")}
+                    </button>
+                    <button
+                        class="btn-right cat-btn"
+                        class:cat-btn-selected={selectedView === "latest_updated"}
+                        on:click={() => loadMods("latest_updated")}
+                    >
+                        {viewLabel("latest_updated")}
+                    </button>
                 </div>
-                <button class="cat-btn refresh-btn" disabled={isLoading || isCatalogLoading || isDisconnecting || refreshCooldownSeconds > 0} title={manualRefreshButtonTitle} on:click={() => loadMods(selectedView, true)}><LucideRefreshCw aria-hidden="true" /> {manualRefreshButtonLabel}</button>
+                <button
+                    class="cat-btn refresh-btn"
+                    disabled={isLoading || isCatalogLoading || isDisconnecting || refreshCooldownSeconds > 0}
+                    title={manualRefreshButtonTitle}
+                    on:click={() => loadMods(selectedView, true)}
+                >
+                    <LucideRefreshCw aria-hidden="true" />
+                    {manualRefreshButtonLabel}
+                </button>
             </div>
 
             {#if catalogMode === "online" && catalogError}
                 <div class="notice request-error catalog-request-error" role="status">
                     <div class="request-error-copy">
                         <strong>{mods.length > 0 ? "Nexus refresh failed" : "Nexus catalog unavailable"}</strong>
-                        <span>{mods.length > 0 ? `${formatCount(mods.length)} cached mods remain available. These results may predate changes to your Nexus preferences.` : "No results are available for this feed yet."}</span>
+                        <span>
+                            {mods.length > 0
+                                ? `${formatCount(mods.length)} cached mods remain available. These results may predate changes to your Nexus preferences.`
+                                : "No results are available for this feed yet."}
+                        </span>
                         <small>{catalogError}</small>
                     </div>
-                    <button type="button" disabled={isCatalogLoading || isDisconnecting || refreshCooldownSeconds > 0} title={manualRefreshButtonTitle} on:click={() => loadMods(selectedView, true)}>
-                        {isCatalogLoading ? "Retrying..." : refreshCooldownSeconds > 0 ? `Retry in ${refreshCooldownSeconds}s` : "Retry catalog"}
+                    <button
+                        type="button"
+                        disabled={isCatalogLoading || isDisconnecting || refreshCooldownSeconds > 0}
+                        title={manualRefreshButtonTitle}
+                        on:click={() => loadMods(selectedView, true)}
+                    >
+                        {isCatalogLoading
+                            ? "Retrying..."
+                            : refreshCooldownSeconds > 0
+                              ? `Retry in ${refreshCooldownSeconds}s`
+                              : "Retry catalog"}
                     </button>
                 </div>
             {/if}
@@ -4833,41 +5301,80 @@
             {#if catalogMode === "online" && isCatalogLoading}
                 <div class="loading-line catalog-loading" role="status">
                     <SvgSpinnersBlocksWave />
-                    <span>{catalogLoadingMessage}{mods.length > 0 ? " Showing previously available results." : ""}</span>
+                    <span>
+                        {catalogLoadingMessage}{mods.length > 0 ? " Showing previously available results." : ""}
+                    </span>
                 </div>
             {/if}
 
             {#if showFullActionQueue}
                 <div class="action-queue" aria-label="Nexus action queue">
-                    <button type="button" class="queue-chip" class:queue-chip-hot={endorsementQueueCount > 0} class:queue-chip-selected={catalogMode === "installed" && selectedInstallFilter === "endorsements"} on:click={showEndorsementQueue}>
+                    <button
+                        type="button"
+                        class="queue-chip"
+                        class:queue-chip-hot={endorsementQueueCount > 0}
+                        class:queue-chip-selected={catalogMode === "installed" &&
+                            selectedInstallFilter === "endorsements"}
+                        on:click={showEndorsementQueue}
+                    >
                         <b>{endorsementQueueCount}</b>
                         <span>
                             <span>Endorse</span>
                             <small>{endorsementsLoaded ? "Installed Nexus mods" : "Loading state"}</small>
                         </span>
                     </button>
-                    <button type="button" class="queue-chip" class:queue-chip-hot={trackedMissingCount > 0} class:queue-chip-selected={catalogMode === "online" && selectedInstallFilter === "tracked"} on:click={showTrackedQueue}>
+                    <button
+                        type="button"
+                        class="queue-chip"
+                        class:queue-chip-hot={trackedMissingCount > 0}
+                        class:queue-chip-selected={catalogMode === "online" && selectedInstallFilter === "tracked"}
+                        on:click={showTrackedQueue}
+                    >
                         <b>{trackedMissingCount}</b>
                         <span>
                             <span>Tracked Missing</span>
                             <small>{trackedModsLoaded ? "Watch list gaps" : "Loading tracked"}</small>
                         </span>
                     </button>
-                    <button type="button" class="queue-chip" class:queue-chip-hot={updateCount > 0} class:queue-chip-selected={selectedInstallFilter === "updates"} on:click={() => { catalogMode = "installed"; selectedInstallFilter = "updates"; }}>
+                    <button
+                        type="button"
+                        class="queue-chip"
+                        class:queue-chip-hot={updateCount > 0}
+                        class:queue-chip-selected={selectedInstallFilter === "updates"}
+                        on:click={() => {
+                            catalogMode = "installed";
+                            selectedInstallFilter = "updates";
+                        }}
+                    >
                         <b>{updateCount}</b>
                         <span>
                             <span>Updates</span>
                             <small>Version review</small>
                         </span>
                     </button>
-                    <button type="button" class="queue-chip" class:queue-chip-hot={disabledCount > 0} class:queue-chip-selected={catalogMode === "installed" && selectedInstallFilter === "disabled"} on:click={() => { catalogMode = "installed"; selectedInstallFilter = "disabled"; }}>
+                    <button
+                        type="button"
+                        class="queue-chip"
+                        class:queue-chip-hot={disabledCount > 0}
+                        class:queue-chip-selected={catalogMode === "installed" && selectedInstallFilter === "disabled"}
+                        on:click={() => {
+                            catalogMode = "installed";
+                            selectedInstallFilter = "disabled";
+                        }}
+                    >
                         <b>{disabledCount}</b>
                         <span>
                             <span>Disabled</span>
                             <small>Local state</small>
                         </span>
                     </button>
-                    <button type="button" class="queue-chip" class:queue-chip-hot={conflictCount > 0} class:queue-chip-selected={selectedInstallFilter === "conflicts"} on:click={showLocalConflicts}>
+                    <button
+                        type="button"
+                        class="queue-chip"
+                        class:queue-chip-hot={conflictCount > 0}
+                        class:queue-chip-selected={selectedInstallFilter === "conflicts"}
+                        on:click={showLocalConflicts}
+                    >
                         <b>{conflictCount}</b>
                         <span>
                             <span>Conflicts</span>
@@ -4884,12 +5391,20 @@
 
             <div class="nexus-filter-row" class:compact-filter-row={!showEmbeddedSearch}>
                 {#if showEmbeddedSearch}
-                    <input class="generic-input key-input" value={nexusSearchTerm} on:input={(event) => handleNexusSearchInput((event.currentTarget as HTMLInputElement).value)} placeholder="Search Nexus mods…" aria-label="Search Nexus mods" />
+                    <input
+                        class="generic-input key-input"
+                        value={nexusSearchTerm}
+                        on:input={event => handleNexusSearchInput((event.currentTarget as HTMLInputElement).value)}
+                        placeholder="Search Nexus mods…"
+                        aria-label="Search Nexus mods"
+                    />
                 {/if}
                 <select
                     bind:value={selectedNexusCategory}
                     disabled={catalogMode === "installed"}
-                    title={catalogMode === "installed" ? "Category filters apply to the online Nexus catalog." : "Filter online Nexus mods by category."}
+                    title={catalogMode === "installed"
+                        ? "Category filters apply to the online Nexus catalog."
+                        : "Filter online Nexus mods by category."}
                     aria-label="Filter by Nexus category"
                 >
                     {#each nexusCategoryFilterOptions as option (option.value)}
@@ -4925,15 +5440,30 @@
                         <option value="version">Sort: version</option>
                     </select>
                 {/if}
-                <button class="cat-btn filter-reset-btn" disabled={!hasActiveNexusFilters} on:click={clearNexusFilters}>Clear</button>
+                <button class="cat-btn filter-reset-btn" disabled={!hasActiveNexusFilters} on:click={clearNexusFilters}>
+                    Clear
+                </button>
             </div>
 
             <div class="notice api-note">
                 <span>{nexusCatalogCacheSummary()}</span>
                 {#if catalogMode === "online"}
-                    <span>{visibleNexusMods.length} shown from {mods.length} known. {onlineAttentionCount > 0 ? `${onlineAttentionCount} need attention.` : ""} {trackedModsLoaded ? `${trackedCount} tracked.` : ""} {conflictCount > 0 ? `${conflictCount} in conflicts.` : ""}</span>
+                    <span>
+                        {visibleNexusMods.length} shown from {mods.length} known. {onlineAttentionCount > 0
+                            ? `${onlineAttentionCount} need attention.`
+                            : ""}
+                        {trackedModsLoaded ? `${trackedCount} tracked.` : ""}
+                        {conflictCount > 0 ? `${conflictCount} in conflicts.` : ""}
+                    </span>
                 {:else}
-                    <span>{visibleInstalledEntries.length} shown from {installedCount} installed. {installedAttentionCount > 0 ? `${installedAttentionCount} need attention.` : ""} {trackedModsLoaded ? `${trackedCount} tracked.` : ""} {conflictCount > 0 ? `${conflictCount} in conflicts.` : ""}</span>
+                    <span>
+                        {visibleInstalledEntries.length} shown from {installedCount} installed. {installedAttentionCount >
+                        0
+                            ? `${installedAttentionCount} need attention.`
+                            : ""}
+                        {trackedModsLoaded ? `${trackedCount} tracked.` : ""}
+                        {conflictCount > 0 ? `${conflictCount} in conflicts.` : ""}
+                    </span>
                 {/if}
             </div>
 
@@ -4942,7 +5472,11 @@
                     <div class="conflict-review-head">
                         <div>
                             <span class="detail-section-title">Conflict Review</span>
-                            <p>{localConflicts.length} duplicate deployment {localConflicts.length === 1 ? "group" : "groups"} detected across {conflictCount} installed entries.</p>
+                            <p>
+                                {localConflicts.length} duplicate deployment {localConflicts.length === 1
+                                    ? "group"
+                                    : "groups"} detected across {conflictCount} installed entries.
+                            </p>
                         </div>
                         <button class="cat-btn" on:click={showInstalledInventory}>Show All Installed</button>
                     </div>
@@ -4959,20 +5493,26 @@
                                     <div class="conflict-entry">
                                         <div class="conflict-entry-main">
                                             <span>{entry.name}</span>
-                                            <small>{describeInstallSource(entry)} · {loaderTypeLabel(entry)} · {entry.expectedLocation} · {entry.enabled ? "Enabled" : "Disabled"}</small>
+                                            <small>
+                                                {describeInstallSource(entry)} · {loaderTypeLabel(entry)} · {entry.expectedLocation}
+                                                · {entry.enabled ? "Enabled" : "Disabled"}
+                                            </small>
                                             <small>{conflictEntryPath(entry)}</small>
                                         </div>
                                         <div class="conflict-entry-actions">
                                             <span>{entry.version ?? "-"}</span>
                                             <button
                                                 class:disable-action={entry.enabled}
-                                                disabled={entry.installSource === "vortex" || activeConflictEntryKey === inventoryEntryKey(entry)}
+                                                disabled={entry.installSource === "vortex" ||
+                                                    activeConflictEntryKey === inventoryEntryKey(entry)}
                                                 on:click={() => setConflictEntryState(entry, !entry.enabled)}
                                             >
                                                 {conflictEntryActionLabel(entry)}
                                             </button>
                                             {#if numericNexusId(entry.nexusModId)}
-                                                <button on:click={() => openConflictEntryDetails(entry)}>Details</button>
+                                                <button on:click={() => openConflictEntryDetails(entry)}>
+                                                    Details
+                                                </button>
                                             {/if}
                                             <button on:click={() => openInventoryLocation(entry)}>Open Folder</button>
                                         </div>
@@ -4999,9 +5539,13 @@
                             <div class="thumbnail-frame">
                                 <button
                                     class="thumbnail-button"
-                                    aria-label={previewUrls.length === 0 ? `Load preview image for ${mod.name}` : `Open ${mod.name} details`}
-                                    title={previewUrls.length === 0 ? "Load real preview from Nexus details" : `Open ${mod.name} details`}
-                                    on:click={(event) => handleCatalogThumbnailClick(mod, previewUrls, event)}
+                                    aria-label={previewUrls.length === 0
+                                        ? `Load preview image for ${mod.name}`
+                                        : `Open ${mod.name} details`}
+                                    title={previewUrls.length === 0
+                                        ? "Load real preview from Nexus details"
+                                        : `Open ${mod.name} details`}
+                                    on:click={event => handleCatalogThumbnailClick(mod, previewUrls, event)}
                                 >
                                     <img
                                         class="nexus-img"
@@ -5012,14 +5556,32 @@
                                 </button>
                                 {#if previewUrls.length > 1}
                                     <div class="thumbnail-nav" aria-label={`${mod.name} preview images`}>
-                                        <button type="button" aria-label="Previous preview image" title="Previous preview image" on:click={(event) => cycleCatalogPreview(mod, previewUrls, -1, event)}>
+                                        <button
+                                            type="button"
+                                            aria-label="Previous preview image"
+                                            title="Previous preview image"
+                                            on:click={event => cycleCatalogPreview(mod, previewUrls, -1, event)}
+                                        >
                                             <LucideChevronLeft class="thumbnail-icon" aria-hidden="true" />
                                         </button>
-                                        <span><LucideImages class="thumbnail-icon" aria-hidden="true" />{previewIndex + 1}/{previewUrls.length}</span>
-                                        <button type="button" aria-label="Next preview image" title="Next preview image" on:click={(event) => cycleCatalogPreview(mod, previewUrls, 1, event)}>
+                                        <span>
+                                            <LucideImages class="thumbnail-icon" aria-hidden="true" />{previewIndex +
+                                                1}/{previewUrls.length}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            aria-label="Next preview image"
+                                            title="Next preview image"
+                                            on:click={event => cycleCatalogPreview(mod, previewUrls, 1, event)}
+                                        >
                                             <LucideChevronRight class="thumbnail-icon" aria-hidden="true" />
                                         </button>
-                                        <button type="button" aria-label={`Open current preview image for ${mod.name}`} title="Open current preview image" on:click={(event) => openCatalogPreviewImage(mod, previewUrls, event)}>
+                                        <button
+                                            type="button"
+                                            aria-label={`Open current preview image for ${mod.name}`}
+                                            title="Open current preview image"
+                                            on:click={event => openCatalogPreviewImage(mod, previewUrls, event)}
+                                        >
                                             <LucideExternalLink class="thumbnail-icon" aria-hidden="true" />
                                         </button>
                                     </div>
@@ -5033,7 +5595,12 @@
                                             <LucideImages class="thumbnail-icon" aria-hidden="true" />
                                             <span>1</span>
                                         </span>
-                                        <button type="button" aria-label={`Open current preview image for ${mod.name}`} title="Open current preview image" on:click={(event) => openCatalogPreviewImage(mod, previewUrls, event)}>
+                                        <button
+                                            type="button"
+                                            aria-label={`Open current preview image for ${mod.name}`}
+                                            title="Open current preview image"
+                                            on:click={event => openCatalogPreviewImage(mod, previewUrls, event)}
+                                        >
                                             <LucideExternalLink class="thumbnail-icon" aria-hidden="true" />
                                         </button>
                                     </div>
@@ -5047,8 +5614,8 @@
                                         <button
                                             type="button"
                                             disabled={activeCatalogPreviewLoadId === mod.mod_id}
-                                            on:pointerdown={(event) => loadCatalogPreview(mod, event)}
-                                            on:click={(event) => loadCatalogPreview(mod, event)}
+                                            on:pointerdown={event => loadCatalogPreview(mod, event)}
+                                            on:click={event => loadCatalogPreview(mod, event)}
                                         >
                                             {#if activeCatalogPreviewLoadId === mod.mod_id}
                                                 <SvgSpinnersBlocksWave class="thumbnail-icon" aria-hidden="true" />
@@ -5068,7 +5635,12 @@
                                         <span class="mod-byline" title={nexusCategorySourceTitle(mod)}>
                                             {mod.category_name ?? "Nexus"}
                                             {#if categoryBadge}
-                                                <span class="category-source-badge" class:category-source-inferred={mod.category_source === "inferred"}>{categoryBadge}</span>
+                                                <span
+                                                    class="category-source-badge"
+                                                    class:category-source-inferred={mod.category_source === "inferred"}
+                                                >
+                                                    {categoryBadge}
+                                                </span>
                                             {/if}
                                             <span class="byline-divider">·</span>
                                             {mod.loader_type ?? "Unknown type"}
@@ -5080,69 +5652,127 @@
                                         {#if conflict}
                                             <span class="source-pill conflict-pill">Conflict</span>
                                         {/if}
-                                        <span class="source-pill" class:source-vortex={match?.installSource === "vortex"} class:source-native={match?.installSource === "native"} class:source-manual={match?.installSource === "manual"}>
+                                        <span
+                                            class="source-pill"
+                                            class:source-vortex={match?.installSource === "vortex"}
+                                            class:source-native={match?.installSource === "native"}
+                                            class:source-manual={match?.installSource === "manual"}
+                                        >
                                             {describeInstallSource(match)}
                                         </span>
                                     </div>
                                 </div>
 
-                                <button class="description-content description-button" on:click={() => openModDetails(mod)}>{mod.summary ?? "No summary is available from Nexus for this mod."}</button>
+                                <button
+                                    class="description-content description-button"
+                                    on:click={() => openModDetails(mod)}
+                                >
+                                    {mod.summary ?? "No summary is available from Nexus for this mod."}
+                                </button>
 
                                 <div class="facts">
                                     <span>Version <b>{mod.version ?? "-"}</b></span>
-                                    <span>State <b title={updateVerdict.reason} class:update-state-update={updateVerdict.tone === "update"} class:update-state-current={updateVerdict.tone === "current"} class:update-state-tracked={updateVerdict.tone === "tracked"} class:update-state-review={updateVerdict.tone === "review"}>{updateVerdict.label}</b></span>
-                                    <span>Updated <b>{formatTimestamp(mod.updated_timestamp, mod.updated_time)}</b></span>
+                                    <span>
+                                        State <b
+                                            title={updateVerdict.reason}
+                                            class:update-state-update={updateVerdict.tone === "update"}
+                                            class:update-state-current={updateVerdict.tone === "current"}
+                                            class:update-state-tracked={updateVerdict.tone === "tracked"}
+                                            class:update-state-review={updateVerdict.tone === "review"}
+                                        >
+                                            {updateVerdict.label}
+                                        </b>
+                                    </span>
+                                    <span>
+                                        Updated <b>{formatTimestamp(mod.updated_timestamp, mod.updated_time)}</b>
+                                    </span>
                                     <span>Downloads <b>{formatCount(mod.mod_downloads)}</b></span>
                                     <span>Endorsements <b>{formatCount(mod.endorsement_count)}</b></span>
                                 </div>
 
                                 <div class="nexus-card-footer">
                                     {#if match}
-                                        <label class="nexus-enable" class:vortex-disabled={match.installSource === "vortex"}>
+                                        <label
+                                            class="nexus-enable"
+                                            class:vortex-disabled={match.installSource === "vortex"}
+                                        >
                                             <input
                                                 type="checkbox"
                                                 checked={match.enabled}
                                                 disabled={match.installSource === "vortex"}
-                                                on:change={(event) => toggleMatchedMod(match, event)}
+                                                on:change={event => toggleMatchedMod(match, event)}
                                             />
                                             <span>{match.enabled ? "Enabled" : "Disabled"}</span>
                                         </label>
-                                        <span class="match-detail" class:conflict-detail={!!conflict}>{conflict ? `Conflict: ${conflict.entries.length} matching installs` : `${loaderTypeLabel(match)} in ${match.expectedLocation}`}</span>
+                                        <span class="match-detail" class:conflict-detail={!!conflict}>
+                                            {conflict
+                                                ? `Conflict: ${conflict.entries.length} matching installs`
+                                                : `${loaderTypeLabel(match)} in ${match.expectedLocation}`}
+                                        </span>
                                     {:else}
-                                        <span class="match-detail missing-match">Not installed in this game folder.</span>
+                                        <span class="match-detail missing-match">
+                                            Not installed in this game folder.
+                                        </span>
                                     {/if}
 
                                     <div class="button-row">
-                                        <button class="track-btn" disabled={activeNexusTrackId === mod.mod_id} on:click={() => toggleNexusTracking(mod)}>
-                                            {activeNexusTrackId === mod.mod_id ? "Saving..." : isNexusModTracked(mod.mod_id) ? "Tracked" : "Track"}
+                                        <button
+                                            class="track-btn"
+                                            disabled={activeNexusTrackId === mod.mod_id}
+                                            on:click={() => toggleNexusTracking(mod)}
+                                        >
+                                            {activeNexusTrackId === mod.mod_id
+                                                ? "Saving..."
+                                                : isNexusModTracked(mod.mod_id)
+                                                  ? "Tracked"
+                                                  : "Track"}
                                         </button>
                                         {#if match}
                                             {#if isNexusModEndorsed(mod.mod_id)}
                                                 <button class="endorsed-btn" disabled>Endorsed</button>
                                             {:else}
-                                                <button class="endorse-btn" disabled={activeNexusEndorseId === mod.mod_id} on:click={() => endorseNexusMod(mod)}>
+                                                <button
+                                                    class="endorse-btn"
+                                                    disabled={activeNexusEndorseId === mod.mod_id}
+                                                    on:click={() => endorseNexusMod(mod)}
+                                                >
                                                     {activeNexusEndorseId === mod.mod_id ? "Endorsing..." : "Endorse"}
                                                 </button>
                                             {/if}
                                         {/if}
-                                        <button class="vortex-install-btn" disabled={activeNexusActionId === mod.mod_id} on:click={() => installRecommendedWithVortex(mod)}>
-                                            {activeNexusActionId === mod.mod_id ? "Preparing..." : vortexActionLabel(mod)}
+                                        <button
+                                            class="vortex-install-btn"
+                                            disabled={activeNexusActionId === mod.mod_id}
+                                            on:click={() => installRecommendedWithVortex(mod)}
+                                        >
+                                            {activeNexusActionId === mod.mod_id
+                                                ? "Preparing..."
+                                                : vortexActionLabel(mod)}
                                         </button>
                                         {#if previewUrls.length === 0}
                                             <button
                                                 class="preview-load-btn"
                                                 disabled={activeCatalogPreviewLoadId === mod.mod_id}
                                                 title="Load real preview from cached Nexus details"
-                                                on:pointerdown={(event) => loadCatalogPreview(mod, event)}
-                                                on:click={(event) => loadCatalogPreview(mod, event)}
+                                                on:pointerdown={event => loadCatalogPreview(mod, event)}
+                                                on:click={event => loadCatalogPreview(mod, event)}
                                             >
-                                                {activeCatalogPreviewLoadId === mod.mod_id ? "Loading..." : previewNotice || "Preview"}
+                                                {activeCatalogPreviewLoadId === mod.mod_id
+                                                    ? "Loading..."
+                                                    : previewNotice || "Preview"}
                                             </button>
                                         {/if}
                                         {#if conflict}
-                                            <button class="conflict-review-btn" on:click={() => reviewLocalConflict(conflict)}>Review Conflict</button>
+                                            <button
+                                                class="conflict-review-btn"
+                                                on:click={() => reviewLocalConflict(conflict)}
+                                            >
+                                                Review Conflict
+                                            </button>
                                         {/if}
-                                        <button class="row-detail-btn" on:click={() => openModDetails(mod)}>Details</button>
+                                        <button class="row-detail-btn" on:click={() => openModDetails(mod)}>
+                                            Details
+                                        </button>
                                         <button on:click={() => openModPage(mod)}>Open Page</button>
                                     </div>
                                 </div>
@@ -5154,7 +5784,11 @@
                         {@const entryNexusModId = numericNexusId(entry.nexusModId)}
                         {@const inventoryVerdict = inventoryUpdateVerdict(entry)}
                         {@const conflict = conflictForEntry(entry)}
-                        <article class="nexus-card inventory-card" class:nexus-installed={entry.enabled} class:nexus-conflict={!!conflict}>
+                        <article
+                            class="nexus-card inventory-card"
+                            class:nexus-installed={entry.enabled}
+                            class:nexus-conflict={!!conflict}
+                        >
                             <div class="inventory-icon">
                                 <span>{entry.loaderType === "bepinex-plugin" ? "BEP" : "RED"}</span>
                             </div>
@@ -5163,13 +5797,20 @@
                                 <div class="card-head">
                                     <div class="title-stack">
                                         <span class="mod-title">{entry.name}</span>
-                                        <span class="mod-byline">{loaderTypeLabel(entry)} · {entry.author ?? "Unknown author"}</span>
+                                        <span class="mod-byline">
+                                            {loaderTypeLabel(entry)} · {entry.author ?? "Unknown author"}
+                                        </span>
                                     </div>
                                     <div class="card-pills">
                                         {#if conflict}
                                             <span class="source-pill conflict-pill">Conflict</span>
                                         {/if}
-                                        <span class="source-pill" class:source-vortex={entry.installSource === "vortex"} class:source-native={entry.installSource === "native"} class:source-manual={entry.installSource === "manual"}>
+                                        <span
+                                            class="source-pill"
+                                            class:source-vortex={entry.installSource === "vortex"}
+                                            class:source-native={entry.installSource === "native"}
+                                            class:source-manual={entry.installSource === "manual"}
+                                        >
                                             {describeInstallSource(entry)}
                                         </span>
                                     </div>
@@ -5177,7 +5818,16 @@
 
                                 <div class="facts inventory-facts">
                                     <span>Version <b>{entry.version ?? "-"}</b></span>
-                                    <span>Update <b title={inventoryVerdict.reason} class:update-state-update={inventoryVerdict.tone === "update"} class:update-state-current={inventoryVerdict.tone === "current"} class:update-state-review={inventoryVerdict.tone === "review"}>{inventoryVerdict.label}</b></span>
+                                    <span>
+                                        Update <b
+                                            title={inventoryVerdict.reason}
+                                            class:update-state-update={inventoryVerdict.tone === "update"}
+                                            class:update-state-current={inventoryVerdict.tone === "current"}
+                                            class:update-state-review={inventoryVerdict.tone === "review"}
+                                        >
+                                            {inventoryVerdict.label}
+                                        </b>
+                                    </span>
                                     <span>Location <b>{entry.expectedLocation}</b></span>
                                     <span>State <b>{entry.enabled ? "Enabled" : "Disabled"}</b></span>
                                     <span>Store <b>{entry.store}</b></span>
@@ -5188,39 +5838,81 @@
                                 {:else if entry.packagePath}
                                     <span class="description-content">{entry.packagePath}</span>
                                 {:else}
-                                    <span class="description-content">{entry.assemblyPath ?? "No package path was detected."}</span>
+                                    <span class="description-content">
+                                        {entry.assemblyPath ?? "No package path was detected."}
+                                    </span>
                                 {/if}
 
                                 <div class="nexus-card-footer">
-                                    <label class="nexus-enable" class:vortex-disabled={entry.installSource === "vortex"}>
+                                    <label
+                                        class="nexus-enable"
+                                        class:vortex-disabled={entry.installSource === "vortex"}
+                                    >
                                         <input
                                             type="checkbox"
                                             checked={entry.enabled}
                                             disabled={entry.installSource === "vortex"}
-                                            on:change={(event) => toggleMatchedMod(entry, event)}
+                                            on:change={event => toggleMatchedMod(entry, event)}
                                         />
                                         <span>{entry.enabled ? "Enabled" : "Disabled"}</span>
                                     </label>
-                                    <span class="match-detail" class:conflict-detail={!!conflict}>{conflict ? `Conflict: ${conflict.entries.length} matching installs` : entry.installSource === "vortex" ? "Managed by Vortex deployment metadata" : "Managed by Modstoke Manager"}</span>
+                                    <span class="match-detail" class:conflict-detail={!!conflict}>
+                                        {conflict
+                                            ? `Conflict: ${conflict.entries.length} matching installs`
+                                            : entry.installSource === "vortex"
+                                              ? "Managed by Vortex deployment metadata"
+                                              : "Managed by Modstoke Manager"}
+                                    </span>
 
                                     <div class="button-row">
                                         <button on:click={() => openInventoryLocation(entry)}>Open Folder</button>
                                         {#if entryNexusModId}
-                                            <button class="track-btn" disabled={activeNexusTrackId === entryNexusModId} on:click={() => toggleInstalledTracking(entry)}>
-                                                {activeNexusTrackId === entryNexusModId ? "Saving..." : isNexusModTracked(entryNexusModId) ? "Tracked" : "Track"}
+                                            <button
+                                                class="track-btn"
+                                                disabled={activeNexusTrackId === entryNexusModId}
+                                                on:click={() => toggleInstalledTracking(entry)}
+                                            >
+                                                {activeNexusTrackId === entryNexusModId
+                                                    ? "Saving..."
+                                                    : isNexusModTracked(entryNexusModId)
+                                                      ? "Tracked"
+                                                      : "Track"}
                                             </button>
                                             {#if isNexusModEndorsed(entryNexusModId)}
                                                 <button class="endorsed-btn" disabled>Endorsed</button>
                                             {:else}
-                                                <button class="endorse-btn" disabled={activeNexusEndorseId === entryNexusModId} on:click={() => endorseInstalledEntry(entry)}>
-                                                    {activeNexusEndorseId === entryNexusModId ? "Endorsing..." : "Endorse"}
+                                                <button
+                                                    class="endorse-btn"
+                                                    disabled={activeNexusEndorseId === entryNexusModId}
+                                                    on:click={() => endorseInstalledEntry(entry)}
+                                                >
+                                                    {activeNexusEndorseId === entryNexusModId
+                                                        ? "Endorsing..."
+                                                        : "Endorse"}
                                                 </button>
                                             {/if}
-                                            <button class="row-detail-btn" on:click={() => openInstalledEntryDetails(entry)}>Details</button>
-                                            <button on:click={() => shell.open(`https://www.nexusmods.com/sonsoftheforest/mods/${entryNexusModId}`)}>Nexus Page</button>
+                                            <button
+                                                class="row-detail-btn"
+                                                on:click={() => openInstalledEntryDetails(entry)}
+                                            >
+                                                Details
+                                            </button>
+                                            <button
+                                                on:click={() =>
+                                                    shell.open(
+                                                        `https://www.nexusmods.com/sonsoftheforest/mods/${entryNexusModId}`
+                                                    )}
+                                            >
+                                                Nexus Page
+                                            </button>
                                         {/if}
                                         {#if conflict}
-                                            <button class="conflict-review-btn" on:click={() => reviewLocalConflict(conflict)}>Review Conflict</button>
+                                            <button
+                                                class="conflict-review-btn"
+                                                on:click={() => reviewLocalConflict(conflict)}
+                                            >
+                                                Review Conflict
+                                            </button>
                                         {/if}
                                     </div>
                                 </div>
@@ -5243,33 +5935,64 @@
                             </div>
                         {/if}
                         {#if hasActiveNexusFilters}
-                            <button type="button" class="cat-btn empty-nexus-clear" on:click={clearNexusFilters}>Clear filters</button>
+                            <button type="button" class="cat-btn empty-nexus-clear" on:click={clearNexusFilters}>
+                                Clear filters
+                            </button>
                         {/if}
                     </div>
                 {/if}
             </div>
         </section>
     {:else}
-        <div class="notice">Nexus login is required before this section can compare Vortex packages against native installs.</div>
+        <div class="notice">
+            Nexus login is required before this section can compare Vortex packages against native installs.
+        </div>
     {/if}
 </div>
 
 {#if selectedMod}
     <div class="detail-backdrop" role="presentation">
-        <button class="detail-backdrop-dismiss" type="button" tabindex="-1" aria-label="Close Nexus mod details" on:click={closeModDetails}></button>
-        <div class="detail-panel" role="dialog" aria-modal="true" aria-labelledby="nexus-detail-title" tabindex="-1" use:modalFocus={{ generation: detailGeneration, close: closeModDetails }}>
+        <button
+            class="detail-backdrop-dismiss"
+            type="button"
+            tabindex="-1"
+            aria-label="Close Nexus mod details"
+            on:click={closeModDetails}
+        ></button>
+        <div
+            class="detail-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="nexus-detail-title"
+            tabindex="-1"
+            use:modalFocus={{ generation: detailGeneration, close: closeModDetails }}
+        >
             <div class="detail-header">
                 <div class="detail-title">
-                    <span class="panel-title" id="nexus-detail-title">{selectedModDetails?.name ?? selectedMod.name}</span>
+                    <span class="panel-title" id="nexus-detail-title">
+                        {selectedModDetails?.name ?? selectedMod.name}
+                    </span>
                     <span class="panel-subtitle" title={nexusCategorySourceTitle(selectedModDetails ?? selectedMod)}>
                         {selectedModDetails?.category_name ?? selectedMod.category_name ?? "Nexus"}
                         {#if nexusCategorySourceBadge(selectedModDetails?.category_source ?? selectedMod.category_source)}
-                            <span class="category-source-badge" class:category-source-inferred={(selectedModDetails?.category_source ?? selectedMod.category_source) === "inferred"}>{nexusCategorySourceBadge(selectedModDetails?.category_source ?? selectedMod.category_source)}</span>
+                            <span
+                                class="category-source-badge"
+                                class:category-source-inferred={(selectedModDetails?.category_source ??
+                                    selectedMod.category_source) === "inferred"}
+                            >
+                                {nexusCategorySourceBadge(
+                                    selectedModDetails?.category_source ?? selectedMod.category_source
+                                )}
+                            </span>
                         {/if}
                         <span class="byline-divider">·</span>
                         {selectedModDetails?.loader_type ?? selectedMod.loader_type ?? "Unknown type"}
                         <span class="byline-divider">·</span>
-                        {selectedModDetails?.author ?? selectedModDetails?.uploaded_by ?? selectedMod.author ?? selectedMod.uploaded_by ?? "Unknown author"}
+                        {selectedModDetails?.author ??
+                            selectedModDetails?.uploaded_by ??
+                            selectedMod.author ??
+                            selectedMod.uploaded_by ??
+                            "Unknown author"}
                     </span>
                 </div>
                 <div class="detail-header-actions">
@@ -5283,7 +6006,10 @@
                             {#each nexusSurfaceLinks as surface (surface.key)}
                                 <button
                                     title={surface.title}
-                                    on:click={() => surface.key === "files" ? openSelectedDownloadPage() : openSelectedModTab(surface.key)}
+                                    on:click={() =>
+                                        surface.key === "files"
+                                            ? openSelectedDownloadPage()
+                                            : openSelectedModTab(surface.key)}
                                 >
                                     <span>{surface.label}</span>
                                     <small>{surface.status}</small>
@@ -5291,18 +6017,34 @@
                             {/each}
                         </div>
                     </details>
-                    <button class="close-detail" on:click={closeModDetails} aria-label="Close Nexus mod details"><LucideX aria-hidden="true" /> Close</button>
+                    <button class="close-detail" on:click={closeModDetails} aria-label="Close Nexus mod details">
+                        <LucideX aria-hidden="true" /> Close
+                    </button>
                 </div>
             </div>
 
             <div class="detail-section-nav" aria-label="Detail sections">
                 <button type="button" on:click={() => scrollDetailSection("description")}>
                     <span>Description</span>
-                    <b>{detailLoadingSections.includes("description") ? "Loading" : detailErrors.description ? "Unavailable" : selectedDetailDescriptionCanToggle ? "Long" : "Ready"}</b>
+                    <b>
+                        {detailLoadingSections.includes("description")
+                            ? "Loading"
+                            : detailErrors.description
+                              ? "Unavailable"
+                              : selectedDetailDescriptionCanToggle
+                                ? "Long"
+                                : "Ready"}
+                    </b>
                 </button>
                 <button type="button" on:click={() => scrollDetailSection("files")}>
                     <span>Files</span>
-                    <b>{detailLoadingSections.includes("files") ? "Loading" : detailErrors.files ? "Unavailable" : selectedModFiles.length}</b>
+                    <b>
+                        {detailLoadingSections.includes("files")
+                            ? "Loading"
+                            : detailErrors.files
+                              ? "Unavailable"
+                              : selectedModFiles.length}
+                    </b>
                 </button>
                 <button type="button" on:click={() => scrollDetailSection("dependencies")}>
                     <span>Dependencies</span>
@@ -5314,7 +6056,13 @@
                 </button>
                 <button type="button" on:click={() => scrollDetailSection("changelog")}>
                     <span>Changelog</span>
-                    <b>{detailLoadingSections.includes("changelog") ? "Loading" : detailErrors.changelog ? "Unavailable" : selectedChangelogs.length}</b>
+                    <b>
+                        {detailLoadingSections.includes("changelog")
+                            ? "Loading"
+                            : detailErrors.changelog
+                              ? "Unavailable"
+                              : selectedChangelogs.length}
+                    </b>
                 </button>
                 <button type="button" on:click={() => scrollDetailSection("deployment")}>
                     <span>Deploy</span>
@@ -5335,23 +6083,49 @@
                         <img
                             class="detail-img"
                             src={selectedDetailPreviewImage(currentDetailPreviewUrls)}
-                            on:error={(event) => handleNexusImageError(event, NEXUS_DETAIL_PLACEHOLDER_IMAGE)}
+                            on:error={event => handleNexusImageError(event, NEXUS_DETAIL_PLACEHOLDER_IMAGE)}
                             alt=""
                         />
                         {#if currentDetailPreviewUrls.length > 0}
-                            <div class="detail-media-nav" class:detail-media-nav-single={currentDetailPreviewUrls.length === 1} aria-label={`${selectedMod.name} preview images`}>
+                            <div
+                                class="detail-media-nav"
+                                class:detail-media-nav-single={currentDetailPreviewUrls.length === 1}
+                                aria-label={`${selectedMod.name} preview images`}
+                            >
                                 {#if currentDetailPreviewUrls.length > 1}
-                                    <button type="button" aria-label="Previous detail preview image" title="Previous preview image" on:click={(event) => cycleSelectedDetailPreview(currentDetailPreviewUrls, -1, event)}>
+                                    <button
+                                        type="button"
+                                        aria-label="Previous detail preview image"
+                                        title="Previous preview image"
+                                        on:click={event =>
+                                            cycleSelectedDetailPreview(currentDetailPreviewUrls, -1, event)}
+                                    >
                                         <LucideChevronLeft class="detail-media-icon" aria-hidden="true" />
                                     </button>
                                 {/if}
-                                <span><LucideImages class="detail-media-icon" aria-hidden="true" />{currentDetailPreviewIndex + 1}/{currentDetailPreviewUrls.length}</span>
+                                <span>
+                                    <LucideImages
+                                        class="detail-media-icon"
+                                        aria-hidden="true"
+                                    />{currentDetailPreviewIndex + 1}/{currentDetailPreviewUrls.length}
+                                </span>
                                 {#if currentDetailPreviewUrls.length > 1}
-                                    <button type="button" aria-label="Next detail preview image" title="Next preview image" on:click={(event) => cycleSelectedDetailPreview(currentDetailPreviewUrls, 1, event)}>
+                                    <button
+                                        type="button"
+                                        aria-label="Next detail preview image"
+                                        title="Next preview image"
+                                        on:click={event =>
+                                            cycleSelectedDetailPreview(currentDetailPreviewUrls, 1, event)}
+                                    >
                                         <LucideChevronRight class="detail-media-icon" aria-hidden="true" />
                                     </button>
                                 {/if}
-                                <button type="button" aria-label="Open current detail preview image" title="Open current preview image" on:click={openSelectedDetailPreviewImage}>
+                                <button
+                                    type="button"
+                                    aria-label="Open current detail preview image"
+                                    title="Open current preview image"
+                                    on:click={openSelectedDetailPreviewImage}
+                                >
                                     <LucideExternalLink class="detail-media-icon" aria-hidden="true" />
                                 </button>
                             </div>
@@ -5369,7 +6143,7 @@
                                 >
                                     <img
                                         src={previewUrl}
-                                        on:error={(event) => handleNexusImageError(event, NEXUS_PLACEHOLDER_IMAGE)}
+                                        on:error={event => handleNexusImageError(event, NEXUS_PLACEHOLDER_IMAGE)}
                                         alt=""
                                     />
                                     <span>{previewIndex + 1}</span>
@@ -5382,7 +6156,11 @@
                         <div class="detail-text-head">
                             <span class="detail-section-title">Directions / Description</span>
                             {#if selectedDetailDescriptionCanToggle}
-                                <button class="description-toggle" type="button" on:click={() => detailDescriptionExpanded = !detailDescriptionExpanded}>
+                                <button
+                                    class="description-toggle"
+                                    type="button"
+                                    on:click={() => (detailDescriptionExpanded = !detailDescriptionExpanded)}
+                                >
                                     {detailDescriptionExpanded ? "Show Less" : "Show More"}
                                 </button>
                             {/if}
@@ -5394,14 +6172,21 @@
                                     <span>Available mod information is kept below.</span>
                                     <small>{detailErrors.description}</small>
                                 </div>
-                                <button type="button" disabled={detailLoadingSections.includes("description")} on:click={() => retryDetailSection("description")}>
-                                    {detailLoadingSections.includes("description") ? "Retrying..." : "Retry description"}
+                                <button
+                                    type="button"
+                                    disabled={detailLoadingSections.includes("description")}
+                                    on:click={() => retryDetailSection("description")}
+                                >
+                                    {detailLoadingSections.includes("description")
+                                        ? "Retrying..."
+                                        : "Retry description"}
                                 </button>
                             </div>
                         {/if}
                         <div
                             class="nexus-rich-text"
-                            class:detail-description-collapsed={selectedDetailDescriptionCanToggle && !detailDescriptionExpanded}
+                            class:detail-description-collapsed={selectedDetailDescriptionCanToggle &&
+                                !detailDescriptionExpanded}
                         >
                             {@html selectedDetailDescriptionHtml}
                         </div>
@@ -5420,14 +6205,20 @@
                                     <strong>Changelog unavailable</strong>
                                     <small>{detailErrors.changelog}</small>
                                 </div>
-                                <button type="button" disabled={detailLoadingSections.includes("changelog")} on:click={() => retryDetailSection("changelog")}>
+                                <button
+                                    type="button"
+                                    disabled={detailLoadingSections.includes("changelog")}
+                                    on:click={() => retryDetailSection("changelog")}
+                                >
                                     {detailLoadingSections.includes("changelog") ? "Retrying..." : "Retry changelog"}
                                 </button>
                             </div>
                         {:else if detailLoadingSections.includes("changelog")}
                             <span class="dependency-empty">Loading changelog...</span>
                         {:else if selectedChangelogs.length === 0}
-                            <span class="dependency-empty">No API-listed changelog entries were returned for this mod.</span>
+                            <span class="dependency-empty">
+                                No API-listed changelog entries were returned for this mod.
+                            </span>
                         {/if}
                         {#each selectedChangelogs as changelog (`${changelog.version}:${changelog.updated_at ?? ""}`)}
                             <div class="changelog-row">
@@ -5444,12 +6235,46 @@
                     <div class="detail-facts">
                         <span>Version <b>{selectedModDetails?.version ?? "-"}</b></span>
                         <span>Type <b>{selectedModDetails?.loader_type ?? "Unknown"}</b></span>
-                        <span>Update <b title={selectedModUpdateReason()} class:update-state-update={selectedModUpdateTone() === "update"} class:update-state-current={selectedModUpdateTone() === "current"} class:update-state-tracked={selectedModUpdateTone() === "tracked"} class:update-state-review={selectedModUpdateTone() === "review"}>{selectedModUpdateLabel()}</b></span>
+                        <span>
+                            Update <b
+                                title={selectedModUpdateReason()}
+                                class:update-state-update={selectedModUpdateTone() === "update"}
+                                class:update-state-current={selectedModUpdateTone() === "current"}
+                                class:update-state-tracked={selectedModUpdateTone() === "tracked"}
+                                class:update-state-review={selectedModUpdateTone() === "review"}
+                            >
+                                {selectedModUpdateLabel()}
+                            </b>
+                        </span>
                         <span>Tracked <b>{isNexusModTracked(selectedMod.mod_id) ? "Yes" : "No"}</b></span>
-                        <span>Updated <b>{formatTimestamp(selectedModDetails?.updated_timestamp, selectedModDetails?.updated_time)}</b></span>
+                        <span>
+                            Updated <b>
+                                {formatTimestamp(
+                                    selectedModDetails?.updated_timestamp,
+                                    selectedModDetails?.updated_time
+                                )}
+                            </b>
+                        </span>
                         <span>Downloads <b>{formatCount(selectedModDetails?.mod_downloads)}</b></span>
                         <span>Installed <b>{describeInstallSource(installedMatch(selectedMod))}</b></span>
-                        <span>Dependencies <b class:update-state-update={totalDependencyIssueCount > 0} class:update-state-tracked={(totalDependencyReviewCount > 0 || nestedDependencyCheckPending || apiDependencyNeedsReview) && totalDependencyIssueCount === 0} class:update-state-current={(resolvedDependencies.length > 0 || resolvedNestedDependencies.length > 0 || authorRequirementDetectedCount > 0) && totalDependencyIssueCount === 0 && totalDependencyReviewCount === 0 && !nestedDependencyCheckPending && !apiDependencyNeedsReview}>{dependencySummaryText}</b></span>
+                        <span>
+                            Dependencies <b
+                                class:update-state-update={totalDependencyIssueCount > 0}
+                                class:update-state-tracked={(totalDependencyReviewCount > 0 ||
+                                    nestedDependencyCheckPending ||
+                                    apiDependencyNeedsReview) &&
+                                    totalDependencyIssueCount === 0}
+                                class:update-state-current={(resolvedDependencies.length > 0 ||
+                                    resolvedNestedDependencies.length > 0 ||
+                                    authorRequirementDetectedCount > 0) &&
+                                    totalDependencyIssueCount === 0 &&
+                                    totalDependencyReviewCount === 0 &&
+                                    !nestedDependencyCheckPending &&
+                                    !apiDependencyNeedsReview}
+                            >
+                                {dependencySummaryText}
+                            </b>
+                        </span>
                     </div>
 
                     <div
@@ -5466,7 +6291,11 @@
                         </div>
                         <label class="install-placement-control">
                             <span>Placement</span>
-                            <select bind:value={selectedInstallPlacement} aria-label="Install placement override" disabled={!selectedNexusFile}>
+                            <select
+                                bind:value={selectedInstallPlacement}
+                                aria-label="Install placement override"
+                                disabled={!selectedNexusFile}
+                            >
                                 {#each INSTALL_PLACEMENTS as placement (placement)}
                                     <option value={placement}>{installPlacementLabel(placement)}</option>
                                 {/each}
@@ -5481,10 +6310,24 @@
                             <span>File version <b>{selectedFileVersionLabel}</b></span>
                             <span>Uploaded <b>{selectedFileUploadedLabel}</b></span>
                             <span>Size <b>{selectedFileSizeLabel}</b></span>
-                            <span>API deps <b title={apiDependencyReadinessText}>{resolvedDependencies.length}</b></span>
-                            <span>Author hints <b title={authorRequirementReadinessText}>{authorRequirementReadinessText}</b></span>
-                            <span>Instructions <b>{selectedAuthorInstructions.length > 0 ? `${selectedAuthorInstructions.length} found` : "Review text"}</b></span>
-                            <span class="install-plan-file-fact">Nested <b title={nestedDependencyReadinessText}>{nestedDependencyReadinessText}</b></span>
+                            <span>
+                                API deps <b title={apiDependencyReadinessText}>{resolvedDependencies.length}</b>
+                            </span>
+                            <span>
+                                Author hints <b title={authorRequirementReadinessText}>
+                                    {authorRequirementReadinessText}
+                                </b>
+                            </span>
+                            <span>
+                                Instructions <b>
+                                    {selectedAuthorInstructions.length > 0
+                                        ? `${selectedAuthorInstructions.length} found`
+                                        : "Review text"}
+                                </b>
+                            </span>
+                            <span class="install-plan-file-fact">
+                                Nested <b title={nestedDependencyReadinessText}>{nestedDependencyReadinessText}</b>
+                            </span>
                         </div>
                         <div class="install-plan-notes">
                             {#each selectedInstallPlan.notes as note (note)}
@@ -5522,32 +6365,48 @@
                             <div class="detail-conflict-head">
                                 <div>
                                     <span class="detail-section-title">Local Conflict</span>
-                                    <small>Review the duplicate deployment group before handing this file to Vortex.</small>
+                                    <small>
+                                        Review the duplicate deployment group before handing this file to Vortex.
+                                    </small>
                                 </div>
-                                <button class="conflict-review-btn" type="button" on:click={() => reviewLocalConflict(selectedInstallConflict)}>Review Conflict</button>
+                                <button
+                                    class="conflict-review-btn"
+                                    type="button"
+                                    on:click={() => reviewLocalConflict(selectedInstallConflict)}
+                                >
+                                    Review Conflict
+                                </button>
                                 <b>{selectedInstallConflict.entries.length} installs</b>
                             </div>
-                            <span class="detail-conflict-note">{selectedInstallConflict.label} · {conflictGroupSummary(selectedInstallConflict)}</span>
+                            <span class="detail-conflict-note">
+                                {selectedInstallConflict.label} · {conflictGroupSummary(selectedInstallConflict)}
+                            </span>
 
                             <div class="detail-conflict-list">
                                 {#each selectedInstallConflict.entries as entry (inventoryEntryKey(entry))}
                                     <div class="conflict-entry">
                                         <div class="conflict-entry-main">
                                             <span>{entry.name}</span>
-                                            <small>{describeInstallSource(entry)} · {loaderTypeLabel(entry)} · {entry.expectedLocation} · {entry.enabled ? "Enabled" : "Disabled"}</small>
+                                            <small>
+                                                {describeInstallSource(entry)} · {loaderTypeLabel(entry)} · {entry.expectedLocation}
+                                                · {entry.enabled ? "Enabled" : "Disabled"}
+                                            </small>
                                             <small>{conflictEntryPath(entry)}</small>
                                         </div>
                                         <div class="conflict-entry-actions">
                                             <span>{entry.version ?? "-"}</span>
                                             <button
                                                 class:disable-action={entry.enabled}
-                                                disabled={entry.installSource === "vortex" || activeConflictEntryKey === inventoryEntryKey(entry)}
+                                                disabled={entry.installSource === "vortex" ||
+                                                    activeConflictEntryKey === inventoryEntryKey(entry)}
                                                 on:click={() => setConflictEntryState(entry, !entry.enabled)}
                                             >
                                                 {conflictEntryActionLabel(entry)}
                                             </button>
                                             {#if numericNexusId(entry.nexusModId)}
-                                                <button on:click={() => openConflictEntryDetails(entry)}>Details</button>
+                                                <button on:click={() => openConflictEntryDetails(entry)}>
+                                                    Details
+                                                </button>
                                             {/if}
                                             <button on:click={() => openInventoryLocation(entry)}>Open Folder</button>
                                         </div>
@@ -5578,7 +6437,11 @@
                                     <span>Retry to check which files Nexus offers for this mod.</span>
                                     <small>{detailErrors.files}</small>
                                 </div>
-                                <button type="button" disabled={detailLoadingSections.includes("files")} on:click={() => retryDetailSection("files")}>
+                                <button
+                                    type="button"
+                                    disabled={detailLoadingSections.includes("files")}
+                                    on:click={() => retryDetailSection("files")}
+                                >
                                     {detailLoadingSections.includes("files") ? "Retrying..." : "Retry files"}
                                 </button>
                             </div>
@@ -5592,13 +6455,19 @@
                                 title={fileChoiceReadinessText}
                             >
                                 <small>Files</small>
-                                <b>{selectedModFiles.length === 0 && (detailErrors.files || detailLoadingSections.includes("files")) ? "—" : selectedModFiles.length}</b>
+                                <b>
+                                    {selectedModFiles.length === 0 &&
+                                    (detailErrors.files || detailLoadingSections.includes("files"))
+                                        ? "—"
+                                        : selectedModFiles.length}
+                                </b>
                                 <span>{fileChoiceReadinessText}</span>
                             </span>
                             <span
                                 class="file-readiness-chip"
                                 class:file-readiness-ok={!!selectedNexusFile && !isReviewNexusFile(selectedNexusFile)}
-                                class:file-readiness-review={!!selectedNexusFile && isReviewNexusFile(selectedNexusFile)}
+                                class:file-readiness-review={!!selectedNexusFile &&
+                                    isReviewNexusFile(selectedNexusFile)}
                                 class:file-readiness-warn={!selectedNexusFile && selectedModFiles.length > 0}
                                 title={selectedFileReadinessText}
                             >
@@ -5623,7 +6492,7 @@
                                 class:file-filter-selected={selectedFileListFilter === "all"}
                                 aria-pressed={selectedFileListFilter === "all"}
                                 disabled={selectedModFiles.length === 0}
-                                on:click={() => selectedFileListFilter = "all"}
+                                on:click={() => (selectedFileListFilter = "all")}
                             >
                                 All <b>{selectedModFiles.length}</b>
                             </button>
@@ -5632,7 +6501,7 @@
                                 class:file-filter-selected={selectedFileListFilter === "main"}
                                 aria-pressed={selectedFileListFilter === "main"}
                                 disabled={selectedFileRecommendedCount === 0}
-                                on:click={() => selectedFileListFilter = "main"}
+                                on:click={() => (selectedFileListFilter = "main")}
                             >
                                 Main <b>{selectedFileRecommendedCount}</b>
                             </button>
@@ -5641,7 +6510,7 @@
                                 class:file-filter-selected={selectedFileListFilter === "review"}
                                 aria-pressed={selectedFileListFilter === "review"}
                                 disabled={selectedFileReviewCount === 0}
-                                on:click={() => selectedFileListFilter = "review"}
+                                on:click={() => (selectedFileListFilter = "review")}
                             >
                                 Review <b>{selectedFileReviewCount}</b>
                             </button>
@@ -5650,7 +6519,7 @@
                                 class:file-filter-selected={selectedFileListFilter === "selected"}
                                 aria-pressed={selectedFileListFilter === "selected"}
                                 disabled={!selectedNexusFile}
-                                on:click={() => selectedFileListFilter = "selected"}
+                                on:click={() => (selectedFileListFilter = "selected")}
                             >
                                 Selected <b>{selectedNexusFile ? 1 : 0}</b>
                             </button>
@@ -5658,7 +6527,9 @@
                         {#if selectedModFiles.length === 0 && !detailLoadingSections.includes("files") && !detailErrors.files}
                             <div class="notice empty-nexus">No downloadable files were returned by Nexus.</div>
                         {:else if selectedModFiles.length > 0 && displayedSelectedModFiles.length === 0 && !detailLoadingSections.includes("files")}
-                            <div class="notice empty-nexus">No {describeFileListFilter(selectedFileListFilter)} match this file set.</div>
+                            <div class="notice empty-nexus">
+                                No {describeFileListFilter(selectedFileListFilter)} match this file set.
+                            </div>
                         {/if}
 
                         {#if displayedSelectedModFiles.length > 0}
@@ -5677,7 +6548,11 @@
                                                 <b>{fileChoiceBadge(file, recommendedNexusFileId)}</b>
                                             {/if}
                                         </span>
-                                        <span class="file-meta">{fileChoiceCategoryLabel(file)} · v{fileVersionLabel(file)} · {formatSizeKb(file.size)}</span>
+                                        <span class="file-meta">
+                                            {fileChoiceCategoryLabel(file)} · v{fileVersionLabel(file)} · {formatSizeKb(
+                                                file.size
+                                            )}
+                                        </span>
                                     </button>
                                 {/each}
                             </div>
@@ -5691,7 +6566,9 @@
                                     <span class="detail-section-title">Selected File Notes</span>
                                     <b>{selectedFileVersionLabel}</b>
                                 </div>
-                                <span class="selected-file-notes-subtitle" title={selectedInstallFileLabel}>{selectedInstallFileLabel}</span>
+                                <span class="selected-file-notes-subtitle" title={selectedInstallFileLabel}>
+                                    {selectedInstallFileLabel}
+                                </span>
                                 {#if selectedFileDescriptionHtml}
                                     <div class="nexus-rich-text selected-file-rich-text">
                                         {@html selectedFileDescriptionHtml}
@@ -5721,12 +6598,22 @@
                                     >
                                         <div class="author-requirement-main">
                                             <span>{requirement.label}</span>
-                                            <small>{requirement.source}{requirement.mod_id ? ` · Mod ${requirement.mod_id}` : ""} · {requirement.status === "detected" ? "Detected locally" : requirement.status === "warning" ? "Compatibility warning" : "Review manually"}</small>
+                                            <small>
+                                                {requirement.source}{requirement.mod_id
+                                                    ? ` · Mod ${requirement.mod_id}`
+                                                    : ""} · {requirement.status === "detected"
+                                                    ? "Detected locally"
+                                                    : requirement.status === "warning"
+                                                      ? "Compatibility warning"
+                                                      : "Review manually"}
+                                            </small>
                                             {#if requirement.detail}
                                                 <small>{requirement.detail}</small>
                                             {/if}
                                             {#if requirement.excerpt}
-                                                <small class="author-requirement-excerpt">Matched: {requirement.excerpt}</small>
+                                                <small class="author-requirement-excerpt">
+                                                    Matched: {requirement.excerpt}
+                                                </small>
                                             {/if}
                                         </div>
                                         {#if requirement.mod_id || requirement.url || requirement.match}
@@ -5736,7 +6623,10 @@
                                         {/if}
                                     </div>
                                 {/each}
-                                <span class="dependency-empty">These came from Nexus author text, selected file notes, or changelog text and are not API dependency rows.</span>
+                                <span class="dependency-empty">
+                                    These came from Nexus author text, selected file notes, or changelog text and are
+                                    not API dependency rows.
+                                </span>
                             </div>
                         {/if}
                     {/snippet}
@@ -5747,9 +6637,22 @@
                                 <summary>Accepts one of {dependency.candidates.length} compatible files</summary>
                                 {#each dependency.candidates as candidate}
                                     <div class="dependency-alternative">
-                                        <span>{candidate.mod_name} · {candidate.file_name ?? candidate.group_name ?? "Candidate file"} {dependencyRequirementLabel(candidate) ? `· ${dependencyRequirementLabel(candidate)}` : ""}</span>
+                                        <span>
+                                            {candidate.mod_name} · {candidate.file_name ??
+                                                candidate.group_name ??
+                                                "Candidate file"}
+                                            {dependencyRequirementLabel(candidate)
+                                                ? `· ${dependencyRequirementLabel(candidate)}`
+                                                : ""}
+                                        </span>
                                         {#if candidate.mod_id}
-                                            <button type="button" on:click={() => openDependencyDetails(resolveDependencyStatus(candidate))}>Details</button>
+                                            <button
+                                                type="button"
+                                                on:click={() =>
+                                                    openDependencyDetails(resolveDependencyStatus(candidate))}
+                                            >
+                                                Details
+                                            </button>
                                         {/if}
                                     </div>
                                 {/each}
@@ -5762,7 +6665,13 @@
                             <div class="dependency-box-head">
                                 <span class="detail-section-title">Dependencies</span>
                                 {#if selectedDependencyLookupState === "failed" && selectedFileId !== null}
-                                    <button type="button" on:click={() => selectedFileId !== null && loadDependenciesForFile(selectedFileId)}>Retry Lookup</button>
+                                    <button
+                                        type="button"
+                                        on:click={() =>
+                                            selectedFileId !== null && loadDependenciesForFile(selectedFileId)}
+                                    >
+                                        Retry Lookup
+                                    </button>
                                 {/if}
                                 <button
                                     type="button"
@@ -5774,19 +6683,27 @@
                                         : "No dependency file IDs were returned for recursive checks"}
                                     on:click={resolveNestedDependencies}
                                 >
-                                    {isResolvingNestedDependencies ? "Checking..."
-                                        : nestedDependencyTraversal?.status === "failed" ? "Retry Check"
-                                        : nestedDependencyTraversal?.status === "partial" ? `Check Next ${NESTED_DEPENDENCY_BATCH_SIZE}`
-                                        : nestedDependencyTraversal?.status === "complete" ? "Checked"
-                                        : "Check Nested"}
+                                    {isResolvingNestedDependencies
+                                        ? "Checking..."
+                                        : nestedDependencyTraversal?.status === "failed"
+                                          ? "Retry Check"
+                                          : nestedDependencyTraversal?.status === "partial"
+                                            ? `Check Next ${NESTED_DEPENDENCY_BATCH_SIZE}`
+                                            : nestedDependencyTraversal?.status === "complete"
+                                              ? "Checked"
+                                              : "Check Nested"}
                                 </button>
                             </div>
                             <div class="dependency-readiness-grid" aria-label="Dependency readiness summary">
                                 <span
                                     class="dependency-readiness-chip"
-                                    class:dependency-readiness-ok={resolvedDependencies.length > 0 && dependencyIssueCount === 0 && dependencyReviewCount === 0}
+                                    class:dependency-readiness-ok={resolvedDependencies.length > 0 &&
+                                        dependencyIssueCount === 0 &&
+                                        dependencyReviewCount === 0}
                                     class:dependency-readiness-warn={dependencyIssueCount > 0}
-                                    class:dependency-readiness-review={(dependencyReviewCount > 0 || apiDependencyNeedsReview) && dependencyIssueCount === 0}
+                                    class:dependency-readiness-review={(dependencyReviewCount > 0 ||
+                                        apiDependencyNeedsReview) &&
+                                        dependencyIssueCount === 0}
                                     title={apiDependencyReadinessText}
                                 >
                                     <small>API</small>
@@ -5795,9 +6712,12 @@
                                 </span>
                                 <span
                                     class="dependency-readiness-chip"
-                                    class:dependency-readiness-ok={selectedAuthorRequirements.length > 0 && authorRequirementWarningCount === 0 && authorRequirementReviewCount === 0}
+                                    class:dependency-readiness-ok={selectedAuthorRequirements.length > 0 &&
+                                        authorRequirementWarningCount === 0 &&
+                                        authorRequirementReviewCount === 0}
                                     class:dependency-readiness-warn={authorRequirementWarningCount > 0}
-                                    class:dependency-readiness-review={authorRequirementReviewCount > 0 && authorRequirementWarningCount === 0}
+                                    class:dependency-readiness-review={authorRequirementReviewCount > 0 &&
+                                        authorRequirementWarningCount === 0}
                                     title={authorRequirementReadinessText}
                                 >
                                     <small>Author</small>
@@ -5806,9 +6726,13 @@
                                 </span>
                                 <span
                                     class="dependency-readiness-chip"
-                                    class:dependency-readiness-ok={nestedDependencyTraversal?.status === "complete" && nestedDependencyIssueCount === 0 && nestedDependencyReviewCount === 0}
+                                    class:dependency-readiness-ok={nestedDependencyTraversal?.status === "complete" &&
+                                        nestedDependencyIssueCount === 0 &&
+                                        nestedDependencyReviewCount === 0}
                                     class:dependency-readiness-warn={nestedDependencyIssueCount > 0}
-                                    class:dependency-readiness-review={(nestedDependencyCheckPending || nestedDependencyReviewCount > 0) && nestedDependencyIssueCount === 0}
+                                    class:dependency-readiness-review={(nestedDependencyCheckPending ||
+                                        nestedDependencyReviewCount > 0) &&
+                                        nestedDependencyIssueCount === 0}
                                     title={nestedDependencyReadinessText}
                                 >
                                     <small>Nested</small>
@@ -5826,7 +6750,11 @@
                                 <span class="dependency-empty">{selectedDependencyMessage}</span>
                             {/if}
                             {#if resolvedDependencies.length === 0}
-                                <span class="dependency-empty">{selectedDependencyMessage ? "Still review the author directions for manual requirements." : "No API-listed dependencies for the selected file. Still review the author directions for manual requirements."}</span>
+                                <span class="dependency-empty">
+                                    {selectedDependencyMessage
+                                        ? "Still review the author directions for manual requirements."
+                                        : "No API-listed dependencies for the selected file. Still review the author directions for manual requirements."}
+                                </span>
                             {:else}
                                 {#each resolvedDependencies as dependency (`${dependency.id}:${dependency.mod_id ?? ""}:${dependency.file_id ?? ""}:${dependency.nexus_file_id ?? ""}`)}
                                     <div
@@ -5837,17 +6765,35 @@
                                         class:dependency-review={dependency.status === "review"}
                                     >
                                         <div class="dependency-head">
-                                            <span>{dependency.candidates?.length && !dependency.selectedCandidate ? "Choose a compatible dependency" : dependency.mod_name}</span>
-                                            <b>{dependency.status === "installed" ? "Installed" : dependency.status === "missing" ? "Missing" : dependency.status === "version-mismatch" ? "Version" : "Review"}</b>
+                                            <span>
+                                                {dependency.candidates?.length && !dependency.selectedCandidate
+                                                    ? "Choose a compatible dependency"
+                                                    : dependency.mod_name}
+                                            </span>
+                                            <b>
+                                                {dependency.status === "installed"
+                                                    ? "Installed"
+                                                    : dependency.status === "missing"
+                                                      ? "Missing"
+                                                      : dependency.status === "version-mismatch"
+                                                        ? "Version"
+                                                        : "Review"}
+                                            </b>
                                         </div>
-                                        <small>{dependency.file_name ?? dependency.group_name ?? "Candidate file"} {dependencyRequirementLabel(dependency) ? `· ${dependencyRequirementLabel(dependency)}` : ""}</small>
+                                        <small>
+                                            {dependency.file_name ?? dependency.group_name ?? "Candidate file"}
+                                            {dependencyRequirementLabel(dependency)
+                                                ? `· ${dependencyRequirementLabel(dependency)}`
+                                                : ""}
+                                        </small>
                                         <small>{dependencyStatusLabel(dependency)}</small>
                                         {@render dependencyAlternativesBlock(dependency)}
                                         <div class="dependency-actions">
                                             {#if dependency.mod_id && (!dependency.candidates || dependency.selectedCandidate)}
                                                 <button
                                                     class="dependency-primary-action"
-                                                    class:dependency-primary-warn={dependency.status === "missing" || dependency.status === "version-mismatch"}
+                                                    class:dependency-primary-warn={dependency.status === "missing" ||
+                                                        dependency.status === "version-mismatch"}
                                                     title={dependencyPrimaryActionTitle(dependency)}
                                                     on:click={() => openDependencyDetails(dependency)}
                                                 >
@@ -5856,7 +6802,9 @@
                                                 <button on:click={() => openDependencyPage(dependency)}>Nexus</button>
                                             {/if}
                                             {#if dependency.match}
-                                                <button on:click={() => openDependencyLocation(dependency)}>Open Folder</button>
+                                                <button on:click={() => openDependencyLocation(dependency)}>
+                                                    Open Folder
+                                                </button>
                                             {/if}
                                         </div>
                                     </div>
@@ -5877,27 +6825,53 @@
                                             class:dependency-review={source.dependency.status === "review"}
                                         >
                                             <div class="dependency-head">
-                                                <span>{source.dependency.candidates?.length && !source.dependency.selectedCandidate ? "Choose a compatible dependency" : source.dependency.mod_name}</span>
-                                                <b>{source.dependency.status === "installed" ? "Installed" : source.dependency.status === "missing" ? "Missing" : source.dependency.status === "version-mismatch" ? "Version" : "Review"}</b>
+                                                <span>
+                                                    {source.dependency.candidates?.length &&
+                                                    !source.dependency.selectedCandidate
+                                                        ? "Choose a compatible dependency"
+                                                        : source.dependency.mod_name}
+                                                </span>
+                                                <b>
+                                                    {source.dependency.status === "installed"
+                                                        ? "Installed"
+                                                        : source.dependency.status === "missing"
+                                                          ? "Missing"
+                                                          : source.dependency.status === "version-mismatch"
+                                                            ? "Version"
+                                                            : "Review"}
+                                                </b>
                                             </div>
                                             <small>From {source.parentName} · depth {source.depth}</small>
-                                            <small>{source.dependency.file_name ?? source.dependency.group_name ?? "Candidate file"} {dependencyRequirementLabel(source.dependency) ? `· ${dependencyRequirementLabel(source.dependency)}` : ""}</small>
+                                            <small>
+                                                {source.dependency.file_name ??
+                                                    source.dependency.group_name ??
+                                                    "Candidate file"}
+                                                {dependencyRequirementLabel(source.dependency)
+                                                    ? `· ${dependencyRequirementLabel(source.dependency)}`
+                                                    : ""}
+                                            </small>
                                             <small>{nestedDependencyStatusLabel(source)}</small>
                                             {@render dependencyAlternativesBlock(source.dependency)}
                                             <div class="dependency-actions">
                                                 {#if source.dependency.mod_id && (!source.dependency.candidates || source.dependency.selectedCandidate)}
                                                     <button
                                                         class="dependency-primary-action"
-                                                        class:dependency-primary-warn={source.dependency.status === "missing" || source.dependency.status === "version-mismatch"}
+                                                        class:dependency-primary-warn={source.dependency.status ===
+                                                            "missing" ||
+                                                            source.dependency.status === "version-mismatch"}
                                                         title={dependencyPrimaryActionTitle(source.dependency)}
                                                         on:click={() => openDependencyDetails(source.dependency)}
                                                     >
                                                         {dependencyPrimaryActionLabel(source.dependency)}
                                                     </button>
-                                                    <button on:click={() => openDependencyPage(source.dependency)}>Nexus</button>
+                                                    <button on:click={() => openDependencyPage(source.dependency)}>
+                                                        Nexus
+                                                    </button>
                                                 {/if}
                                                 {#if source.dependency.match}
-                                                    <button on:click={() => openDependencyLocation(source.dependency)}>Open Folder</button>
+                                                    <button on:click={() => openDependencyLocation(source.dependency)}>
+                                                        Open Folder
+                                                    </button>
                                                 {/if}
                                             </div>
                                         </div>
@@ -5914,11 +6888,15 @@
                         {@render selectedFileNotesBlock()}
                         {@render dependencyBoxBlock()}
                     {/if}
-
                 </div>
             </div>
 
-            <div class="detail-footer" aria-label="Nexus deployment actions" tabindex="-1" bind:this={detailFooterElement}>
+            <div
+                class="detail-footer"
+                aria-label="Nexus deployment actions"
+                tabindex="-1"
+                bind:this={detailFooterElement}
+            >
                 <div class="detail-footer-copy">
                     <span class="detail-section-title">Deployment</span>
                     <small title={selectedInstallFileLabel}>{selectedInstallFileLabel}</small>
@@ -5963,23 +6941,47 @@
                             {dependencyFooterReviewText}
                         </button>
                     {/if}
-                    <button class="install" disabled={!selectedNexusFile} on:click={installSelectedFileWithVortex}>{selectedInstallActionButtonLabel}</button>
-                    <button class="track-btn" disabled={activeNexusTrackId === selectedMod.mod_id} on:click={toggleSelectedModTracking}>
-                        {activeNexusTrackId === selectedMod.mod_id ? "Saving..." : isNexusModTracked(selectedMod.mod_id) ? "Tracked" : "Track"}
+                    <button class="install" disabled={!selectedNexusFile} on:click={installSelectedFileWithVortex}>
+                        {selectedInstallActionButtonLabel}
+                    </button>
+                    <button
+                        class="track-btn"
+                        disabled={activeNexusTrackId === selectedMod.mod_id}
+                        on:click={toggleSelectedModTracking}
+                    >
+                        {activeNexusTrackId === selectedMod.mod_id
+                            ? "Saving..."
+                            : isNexusModTracked(selectedMod.mod_id)
+                              ? "Tracked"
+                              : "Track"}
                     </button>
                     {#if installedMatch(selectedMod)}
                         {#if isNexusModEndorsed(selectedMod.mod_id)}
                             <button class="endorsed-btn" disabled>Endorsed</button>
                         {:else}
-                            <button class="endorse-btn" disabled={activeNexusEndorseId === selectedMod.mod_id} on:click={endorseSelectedMod}>
+                            <button
+                                class="endorse-btn"
+                                disabled={activeNexusEndorseId === selectedMod.mod_id}
+                                on:click={endorseSelectedMod}
+                            >
                                 {activeNexusEndorseId === selectedMod.mod_id ? "Endorsing..." : "Endorse"}
                             </button>
                         {/if}
                     {/if}
                     {#if selectedInstallConflict}
-                        <button class="conflict-review-btn" on:click={() => reviewLocalConflict(selectedInstallConflict)}>Review Conflict</button>
+                        <button
+                            class="conflict-review-btn"
+                            on:click={() => reviewLocalConflict(selectedInstallConflict)}
+                        >
+                            Review Conflict
+                        </button>
                     {/if}
-                    <button class="inventory-refresh-btn" disabled={isRefreshingInventory} title="Rescan local and Vortex-managed mod inventory" on:click={refreshLocalInventoryFromUi}>
+                    <button
+                        class="inventory-refresh-btn"
+                        disabled={isRefreshingInventory}
+                        title="Rescan local and Vortex-managed mod inventory"
+                        on:click={refreshLocalInventoryFromUi}
+                    >
                         {isRefreshingInventory ? "Scanning..." : "Refresh Inventory"}
                     </button>
                     <button on:click={openSelectedModPage}>Open Page</button>
@@ -6027,7 +7029,10 @@
         min-width: 0;
         padding: 6px 10px;
         text-transform: none;
-        transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+        transition:
+            background 140ms ease,
+            border-color 140ms ease,
+            color 140ms ease;
     }
 
     .nexus-page button:not(:disabled):hover,
@@ -6305,8 +7310,12 @@
         width: var(--rate-percent, 0%);
     }
 
-    .rate-meter-warning .rate-track span { background: #eeb66b; }
-    .rate-meter-low .rate-track span { background: #df8987; }
+    .rate-meter-warning .rate-track span {
+        background: #eeb66b;
+    }
+    .rate-meter-low .rate-track span {
+        background: #df8987;
+    }
 
     .vortex-summary {
         border-top: 1px solid #303641;
@@ -6356,8 +7365,12 @@
     .supporter-summary .summary-value,
     .attention-summary .summary-value,
     .update-summary .summary-value,
-    .conflict-summary .summary-value { color: #eeb66b; }
-    .active-summary .summary-value { color: #9ccbb2; }
+    .conflict-summary .summary-value {
+        color: #eeb66b;
+    }
+    .active-summary .summary-value {
+        color: #9ccbb2;
+    }
 
     .notice {
         background: #1b1f27;
@@ -6371,8 +7384,12 @@
         text-align: left;
     }
 
-    .live-status { color: #a6cbb6; }
-    .warning { color: #eeb66b; }
+    .live-status {
+        color: #a6cbb6;
+    }
+    .warning {
+        color: #eeb66b;
+    }
 
     .request-error {
         align-items: center;
@@ -6385,7 +7402,9 @@
         min-width: 0;
     }
 
-    .catalog-request-error { margin: 0; }
+    .catalog-request-error {
+        margin: 0;
+    }
 
     .request-error-copy {
         display: grid;
@@ -6559,8 +7578,12 @@
     }
 
     .queue-chip-hot b,
-    .queue-chip-selected b { color: #eeb66b; }
-    .nexus-page .queue-chip-selected { border-color: #806441; }
+    .queue-chip-selected b {
+        color: #eeb66b;
+    }
+    .nexus-page .queue-chip-selected {
+        border-color: #806441;
+    }
 
     .action-queue-empty {
         align-items: center;
@@ -6596,7 +7619,9 @@
         width: 100%;
     }
 
-    .nexus-filter-row .key-input { grid-column: 1 / -1; }
+    .nexus-filter-row .key-input {
+        grid-column: 1 / -1;
+    }
 
     .nexus-filter-row select,
     .nexus-filter-row .key-input,
@@ -6660,7 +7685,9 @@
         margin: 4px 0 0;
     }
 
-    .conflict-review-head .cat-btn { flex: 0 0 auto; }
+    .conflict-review-head .cat-btn {
+        flex: 0 0 auto;
+    }
 
     .conflict-group-list {
         display: flex;
@@ -6725,7 +7752,9 @@
         font-size: 11px;
     }
 
-    .conflict-entry-actions .disable-action { color: #efa6a2; }
+    .conflict-entry-actions .disable-action {
+        color: #efa6a2;
+    }
 
     .nexus-scroller {
         display: flex;
@@ -6757,7 +7786,9 @@
         overflow: hidden;
         padding: 14px;
         scroll-margin-top: 8px;
-        transition: border-color 140ms ease, background 140ms ease;
+        transition:
+            border-color 140ms ease,
+            background 140ms ease;
     }
 
     .nexus-card:hover {
@@ -6765,8 +7796,12 @@
         border-color: #454d5b;
     }
 
-    .nexus-installed { border-left-color: #668f7a; }
-    .nexus-conflict { border-left-color: #d2a161; }
+    .nexus-installed {
+        border-left-color: #668f7a;
+    }
+    .nexus-conflict {
+        border-left-color: #d2a161;
+    }
 
     .thumbnail-frame {
         align-self: start;
@@ -6885,7 +7920,9 @@
         overflow-wrap: anywhere;
     }
 
-    .description-button { width: 100%; }
+    .description-button {
+        width: 100%;
+    }
 
     .facts {
         color: #7f8999;
@@ -6941,8 +7978,12 @@
         line-height: 1.5;
     }
 
-    .nexus-enable:not(:has(input:checked)) { color: #aeb7c5; }
-    .vortex-disabled { color: #9da6b6; }
+    .nexus-enable:not(:has(input:checked)) {
+        color: #aeb7c5;
+    }
+    .vortex-disabled {
+        color: #9da6b6;
+    }
 
     .source-pill {
         background: #252a33;
@@ -6960,11 +8001,17 @@
     }
 
     .source-native,
-    .source-vortex { color: #b8c8d8; }
+    .source-vortex {
+        color: #b8c8d8;
+    }
     .source-manual,
     .conflict-pill,
-    .conflict-detail { color: #eeb66b; }
-    .conflict-pill { border-color: #806441; }
+    .conflict-detail {
+        color: #eeb66b;
+    }
+    .conflict-pill {
+        border-color: #806441;
+    }
 
     .button-row {
         flex: 1 1 100%;
@@ -6973,9 +8020,15 @@
         margin-left: 0;
     }
 
-    .button-row button { white-space: nowrap; }
-    .button-row .vortex-install-btn { order: -2; }
-    .button-row .row-detail-btn { order: -1; }
+    .button-row button {
+        white-space: nowrap;
+    }
+    .button-row .vortex-install-btn {
+        order: -2;
+    }
+    .button-row .row-detail-btn {
+        order: -1;
+    }
     .button-row .track-btn,
     .button-row .endorse-btn {
         background: transparent;
@@ -6983,13 +8036,19 @@
         color: #9da6b6;
     }
 
-    .button-row .preview-load-btn { color: #c7d4e3; }
+    .button-row .preview-load-btn {
+        color: #c7d4e3;
+    }
     .button-row .conflict-review-btn,
     .detail-actions .conflict-review-btn,
     .detail-actions .dependency-review-btn,
-    .detail-actions .file-review-btn { color: #eeb66b; }
+    .detail-actions .file-review-btn {
+        color: #eeb66b;
+    }
     .button-row .endorsed-btn,
-    .detail-actions .endorsed-btn { color: #a3c6b3; }
+    .detail-actions .endorsed-btn {
+        color: #a3c6b3;
+    }
 
     .inventory-card {
         grid-template-columns: 60px minmax(0, 1fr);
@@ -7011,9 +8070,15 @@
     }
 
     .facts .update-state-update,
-    .facts .update-state-review { color: #eeb66b; }
-    .facts .update-state-current { color: #a3c6b3; }
-    .facts .update-state-tracked { color: #c7d4e3; }
+    .facts .update-state-review {
+        color: #eeb66b;
+    }
+    .facts .update-state-current {
+        color: #a3c6b3;
+    }
+    .facts .update-state-tracked {
+        color: #c7d4e3;
+    }
 
     .loading-line {
         align-items: center;
@@ -7025,9 +8090,13 @@
         min-height: 34px;
     }
 
-    .loading-line.catalog-loading { flex: 0 0 auto; }
+    .loading-line.catalog-loading {
+        flex: 0 0 auto;
+    }
 
-    .empty-nexus { flex: 0 0 auto; }
+    .empty-nexus {
+        flex: 0 0 auto;
+    }
 
     .empty-nexus-panel {
         align-items: start;
@@ -7073,7 +8142,9 @@
         padding: 4px 7px;
     }
 
-    .empty-nexus-clear { justify-self: start; }
+    .empty-nexus-clear {
+        justify-self: start;
+    }
 
     .nexus-page.nexus-embedded-store-preview {
         gap: 8px;
@@ -7086,8 +8157,12 @@
         display: none;
     }
 
-    .nexus-embedded-store-preview.nexus-embedded-controls-expanded .catalog-toolbar { display: flex; }
-    .nexus-embedded-store-preview.nexus-embedded-controls-expanded .nexus-filter-row { display: grid; }
+    .nexus-embedded-store-preview.nexus-embedded-controls-expanded .catalog-toolbar {
+        display: flex;
+    }
+    .nexus-embedded-store-preview.nexus-embedded-controls-expanded .nexus-filter-row {
+        display: grid;
+    }
 
     .nexus-embedded-store-preview .account-panel {
         align-items: flex-start;
@@ -7102,9 +8177,15 @@
         width: 100%;
     }
 
-    .nexus-embedded-store-preview .connect-row { justify-content: flex-start; }
-    .nexus-embedded-store-preview .catalog-panel { gap: 8px; }
-    .nexus-embedded-store-preview .api-note { font-size: 10px; }
+    .nexus-embedded-store-preview .connect-row {
+        justify-content: flex-start;
+    }
+    .nexus-embedded-store-preview .catalog-panel {
+        gap: 8px;
+    }
+    .nexus-embedded-store-preview .api-note {
+        font-size: 10px;
+    }
 
     .nexus-embedded-store-preview .nexus-card {
         gap: 12px;
@@ -7113,20 +8194,40 @@
         padding: 12px;
     }
 
-    .nexus-embedded-store-preview .thumbnail-frame { height: 94px; }
-    .nexus-embedded-store-preview .nexus-body { gap: 6px; }
-    .nexus-embedded-store-preview .mod-title { font-size: 14px; }
-    .nexus-embedded-store-preview .card-head { flex-wrap: wrap; gap: 5px; }
-    .nexus-embedded-store-preview .card-pills { justify-content: flex-start; max-width: 100%; }
+    .nexus-embedded-store-preview .thumbnail-frame {
+        height: 94px;
+    }
+    .nexus-embedded-store-preview .nexus-body {
+        gap: 6px;
+    }
+    .nexus-embedded-store-preview .mod-title {
+        font-size: 14px;
+    }
+    .nexus-embedded-store-preview .card-head {
+        flex-wrap: wrap;
+        gap: 5px;
+    }
+    .nexus-embedded-store-preview .card-pills {
+        justify-content: flex-start;
+        max-width: 100%;
+    }
     .nexus-embedded-store-preview .facts,
     .nexus-embedded-store-preview .match-detail,
     .nexus-embedded-store-preview .nexus-enable,
     .nexus-embedded-store-preview .button-row .track-btn,
     .nexus-embedded-store-preview .button-row .endorse-btn,
-    .nexus-embedded-store-preview .button-row .endorsed-btn { display: none; }
+    .nexus-embedded-store-preview .button-row .endorsed-btn {
+        display: none;
+    }
 
-    .nexus-embedded-store-preview .button-row { gap: 5px; }
-    .nexus-embedded-store-preview .button-row button { font-size: 11px; min-height: 30px; padding: 5px 8px; }
+    .nexus-embedded-store-preview .button-row {
+        gap: 5px;
+    }
+    .nexus-embedded-store-preview .button-row button {
+        font-size: 11px;
+        min-height: 30px;
+        padding: 5px 8px;
+    }
 
     .detail-backdrop {
         align-items: stretch;
@@ -9501,12 +10602,26 @@
     }
 
     @media (max-width: 1120px) {
-        .catalog-toolbar { gap: 8px; }
-        .catalog-mode-buttons button { padding: 5px 9px; }
-        .nexus-page .view-buttons .cat-btn { font-size: 11px; padding: 6px; }
-        .queue-chip small { display: none; }
-        .nexus-page .queue-chip { min-height: 34px; padding: 6px 8px; }
-        .vortex-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .catalog-toolbar {
+            gap: 8px;
+        }
+        .catalog-mode-buttons button {
+            padding: 5px 9px;
+        }
+        .nexus-page .view-buttons .cat-btn {
+            font-size: 11px;
+            padding: 6px;
+        }
+        .queue-chip small {
+            display: none;
+        }
+        .nexus-page .queue-chip {
+            min-height: 34px;
+            padding: 6px 8px;
+        }
+        .vortex-summary {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
     }
 
     @media (max-width: 1080px) {
@@ -9518,7 +10633,9 @@
             scrollbar-width: thin;
         }
 
-        .detail-main { display: contents; }
+        .detail-main {
+            display: contents;
+        }
 
         .detail-side {
             flex: 0 0 auto;
@@ -9528,11 +10645,19 @@
         }
 
         .detail-media-frame,
-        .detail-media-strip { order: 1; }
-        .detail-text { order: 2; }
-        .detail-side { order: 3; }
+        .detail-media-strip {
+            order: 1;
+        }
+        .detail-text {
+            order: 2;
+        }
+        .detail-side {
+            order: 3;
+        }
         .changelog-box,
-        .changelog-compact-note { order: 4; }
+        .changelog-compact-note {
+            order: 4;
+        }
 
         .file-picker,
         .selected-file-notes,
@@ -9548,43 +10673,117 @@
             overflow: hidden;
         }
 
-        .detail-media-frame { min-height: 190px; }
-        .detail-img { height: 220px; }
+        .detail-media-frame {
+            min-height: 190px;
+        }
+        .detail-img {
+            height: 220px;
+        }
     }
 
     @media (max-height: 760px) {
-        .nexus-page { gap: 8px; }
-        .account-panel { padding-bottom: 4px; }
-        .catalog-panel { gap: 8px; }
-        .queue-chip small { display: none; }
-        .nexus-page .queue-chip { min-height: 32px; padding: 5px 8px; }
-        .detail-header { padding: 15px 20px 10px; }
-        .detail-section-nav { padding: 0 16px 9px; }
-        .detail-grid { padding: 16px 20px; }
-        .detail-footer { gap: 8px 14px; padding: 11px 18px; }
-        .detail-panel .panel-title { font-size: 19px; }
-        .detail-panel .detail-actions button { min-height: 32px; }
+        .nexus-page {
+            gap: 8px;
+        }
+        .account-panel {
+            padding-bottom: 4px;
+        }
+        .catalog-panel {
+            gap: 8px;
+        }
+        .queue-chip small {
+            display: none;
+        }
+        .nexus-page .queue-chip {
+            min-height: 32px;
+            padding: 5px 8px;
+        }
+        .detail-header {
+            padding: 15px 20px 10px;
+        }
+        .detail-section-nav {
+            padding: 0 16px 9px;
+        }
+        .detail-grid {
+            padding: 16px 20px;
+        }
+        .detail-footer {
+            gap: 8px 14px;
+            padding: 11px 18px;
+        }
+        .detail-panel .panel-title {
+            font-size: 19px;
+        }
+        .detail-panel .detail-actions button {
+            min-height: 32px;
+        }
     }
 
     @media (max-width: 860px) {
-        .account-panel { align-items: flex-start; flex-wrap: wrap; }
-        .connect-column { align-items: flex-start; flex-basis: 100%; min-width: 0; }
-        .connect-row { justify-content: flex-start; }
-        .catalog-toolbar { flex-wrap: wrap; }
-        .view-buttons { order: 3; flex-basis: 100%; justify-content: flex-start; }
-        .feed-hidden { display: none; }
-        .nexus-card { gap: 12px; grid-template-columns: 112px minmax(0, 1fr); padding: 12px; }
-        .card-head { flex-wrap: wrap; gap: 6px; }
-        .card-pills { justify-content: flex-start; max-width: 100%; }
-        .vortex-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        .detail-header { align-items: flex-start; }
-        .detail-header-actions { flex-wrap: wrap; justify-content: flex-end; }
-        .detail-panel .panel-title { font-size: 18px; }
-        .detail-section-nav span { font-size: 10px; }
-        .detail-section-nav b { font-size: 11px; }
-        .detail-footer { grid-template-columns: minmax(0, 1fr) auto; }
-        .detail-panel .detail-actions button { flex: 0 1 auto; }
-        .file-filter-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .account-panel {
+            align-items: flex-start;
+            flex-wrap: wrap;
+        }
+        .connect-column {
+            align-items: flex-start;
+            flex-basis: 100%;
+            min-width: 0;
+        }
+        .connect-row {
+            justify-content: flex-start;
+        }
+        .catalog-toolbar {
+            flex-wrap: wrap;
+        }
+        .view-buttons {
+            order: 3;
+            flex-basis: 100%;
+            justify-content: flex-start;
+        }
+        .feed-hidden {
+            display: none;
+        }
+        .nexus-card {
+            gap: 12px;
+            grid-template-columns: 112px minmax(0, 1fr);
+            padding: 12px;
+        }
+        .card-head {
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .card-pills {
+            justify-content: flex-start;
+            max-width: 100%;
+        }
+        .vortex-summary {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .detail-header {
+            align-items: flex-start;
+        }
+        .detail-header-actions {
+            flex-wrap: wrap;
+            justify-content: flex-end;
+        }
+        .detail-panel .panel-title {
+            font-size: 18px;
+        }
+        .detail-section-nav span {
+            font-size: 10px;
+        }
+        .detail-section-nav b {
+            font-size: 11px;
+        }
+        .detail-footer {
+            grid-template-columns: minmax(0, 1fr) auto;
+        }
+        .detail-panel .detail-actions button {
+            flex: 0 1 auto;
+        }
+        .file-filter-row {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
 
         .nexus-rich-text :global(.nexus-rich-image-left),
         .nexus-rich-text :global(.nexus-rich-image-right),

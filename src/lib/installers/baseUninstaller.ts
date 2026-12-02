@@ -1,5 +1,5 @@
-import { getDirectoryPath } from '../store';
-import * as fs from "@tauri-apps/plugin-fs"
+import { getDirectoryPath } from "../store";
+import * as fs from "@tauri-apps/plugin-fs";
 
 export class BaseUninstaller {
     private foldersToClear: string[];
@@ -8,18 +8,14 @@ export class BaseUninstaller {
 
     public overrideCheckFiles: string[] | null = null;
 
-    constructor(
-        foldersToClear: string[],
-        filesToClear: string[],
-        name: string
-    ) {
+    constructor(foldersToClear: string[], filesToClear: string[], name: string) {
         this.foldersToClear = foldersToClear;
         this.filesToClear = filesToClear;
         this.name = name;
     }
 
     protected async getFilePath(fileName: string, gameRoot?: string): Promise<string> {
-        const directoryPath = gameRoot ?? await getDirectoryPath();
+        const directoryPath = gameRoot ?? (await getDirectoryPath());
         return `${directoryPath}/${fileName}`;
     }
 
@@ -41,7 +37,7 @@ export class BaseUninstaller {
     }
 
     public async isInstalled(gameRoot?: string): Promise<boolean> {
-        const directoryPath = gameRoot ?? await getDirectoryPath();
+        const directoryPath = gameRoot ?? (await getDirectoryPath());
 
         if (this.overrideCheckFiles) {
             for (const file of this.overrideCheckFiles) {

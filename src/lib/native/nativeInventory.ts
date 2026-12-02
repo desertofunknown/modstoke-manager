@@ -32,11 +32,17 @@ export async function readNativeInventory(gameRoot: string): Promise<NativeInven
 
 export function nativePackageStateLabel(state: NativePackageState): string {
     switch (state) {
-        case "candidate": return "Load candidate";
-        case "library": return "Library files";
-        case "metadata-only": return "Metadata only";
-        case "disabled": return "Disabled path";
-        case "incomplete": return "Needs attention";
-        case "ambiguous": return "Conflicting files";
+        case "candidate":
+            return "Load candidate";
+        case "library":
+            return "Library files";
+        case "metadata-only":
+            return "Metadata only";
+        case "disabled":
+            return "Disabled path";
+        case "incomplete":
+            return "Needs attention";
+        case "ambiguous":
+            return "Conflicting files";
     }
 }

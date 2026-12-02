@@ -43,7 +43,11 @@ export async function readModProfile(gameRoot: string): Promise<ProfileState> {
     return invoke("read_mod_profile", { gameRoot });
 }
 
-export async function saveModProfile(gameRoot: string, state: ProfileState, profile: ModProfile): Promise<ProfileState> {
+export async function saveModProfile(
+    gameRoot: string,
+    state: ProfileState,
+    profile: ModProfile
+): Promise<ProfileState> {
     await assertCurrentGameRoot(gameRoot);
     return invoke("write_mod_profile", { gameRoot, expectedRevision: state.revision, profile });
 }
@@ -78,11 +82,22 @@ export function pinArchive(profile: ModProfile, step: InstallStep, sha256: strin
     const pkg = step.package;
     // This is observed download integrity, not a publisher signature. Changing
     // the catalog spelling or URL must not reset an exact version's known bytes.
-    const known = profile.archives.find(pin => pin.id.toLowerCase() === pkg.id.toLowerCase() && pin.version === pkg.version);
+    const known = profile.archives.find(
+        pin => pin.id.toLowerCase() === pkg.id.toLowerCase() && pin.version === pkg.version
+    );
     if (known && known.sha256 !== sha256) {
-        throw new Error(`The bytes downloaded for ${pkg.id} ${pkg.version} differ from the profile's recorded SHA-256. The pending plan was preserved; review the changed download before proceeding.`);
+        throw new Error(
+            `The bytes downloaded for ${pkg.id} ${pkg.version} differ from the profile's recorded SHA-256. The pending plan was preserved; review the changed download before proceeding.`
+        );
     }
-    if (!profile.archives.some(pin => pin.id.toLowerCase() === pkg.id.toLowerCase() && pin.version === pkg.version && pin.url === pkg.source.url)) {
+    if (
+        !profile.archives.some(
+            pin =>
+                pin.id.toLowerCase() === pkg.id.toLowerCase() &&
+                pin.version === pkg.version &&
+                pin.url === pkg.source.url
+        )
+    ) {
         profile.archives.push({ id: pkg.id, version: pkg.version, url: pkg.source.url!, sha256 });
     }
     pkg.archiveSha256 = sha256;
@@ -97,7 +112,12 @@ export async function freshPlanInventory(gameRoot: string, plan: InstallPlan) {
     return inventory;
 }
 
-export async function applyProfilePackage(gameRoot: string, state: ProfileState, step: InstallStep, source: string): Promise<ProfileState> {
+export async function applyProfilePackage(
+    gameRoot: string,
+    state: ProfileState,
+    step: InstallStep,
+    source: string
+): Promise<ProfileState> {
     const plan = state.profile!.pendingPlan!;
     const inventory = await freshPlanInventory(gameRoot, plan);
     const expectedFiles: ExpectedFile[] = [];
@@ -117,11 +137,19 @@ export async function applyProfilePackage(gameRoot: string, state: ProfileState,
         }
     }
     for (const file of paths) {
-        expectedFiles.push({ path: file, sha256: await fs.exists(file) ? await invoke<string>("sha256_file", { path: file }) : null });
+        expectedFiles.push({
+            path: file,
+            sha256: (await fs.exists(file)) ? await invoke<string>("sha256_file", { path: file }) : null
+        });
     }
     await freshPlanInventory(gameRoot, plan);
     await assertCurrentGameRoot(gameRoot);
     return invoke("apply_mod_profile_package", {
-        gameRoot, expectedRevision: state.revision, packageId: step.package.id, source, expectedFiles, protectedPaths
+        gameRoot,
+        expectedRevision: state.revision,
+        packageId: step.package.id,
+        source,
+        expectedFiles,
+        protectedPaths
     });
 }

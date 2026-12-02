@@ -142,7 +142,10 @@ pub(crate) fn replace_native_archive_locked(
     old_files: Vec<(PathBuf, String)>,
     before_commit: &mut BeforeCommit,
 ) -> Result<(), String> {
-    let policy = NativePackagePolicy { package_path, old_files };
+    let policy = NativePackagePolicy {
+        package_path,
+        old_files,
+    };
     validate_native_policy(&policy)?;
     replace_archive_locked_inner(source, destination, None, Some(policy), before_commit)
 }
@@ -208,7 +211,9 @@ fn replace_archive_locked_inner(
             record_native_path_case(path, &mut spellings)?;
         }
         for source in &staged_files {
-            let relative = source.strip_prefix(&staging).map_err(|error| error.to_string())?;
+            let relative = source
+                .strip_prefix(&staging)
+                .map_err(|error| error.to_string())?;
             validate_native_payload_path(relative, &policy.package_path)?;
             record_native_path_case(relative, &mut spellings)?;
         }
@@ -320,7 +325,10 @@ pub(crate) fn remove_native_files_locked(
     old_files: Vec<(PathBuf, String)>,
     before_commit: &mut BeforeCommit,
 ) -> Result<(), String> {
-    let policy = NativePackagePolicy { package_path, old_files };
+    let policy = NativePackagePolicy {
+        package_path,
+        old_files,
+    };
     validate_native_policy(&policy)?;
     let root = fs::canonicalize(root).map_err(|error| error.to_string())?;
     let workspace = tempfile::Builder::new()
@@ -388,7 +396,10 @@ fn commit_replacements(
             return Err(format!("{} changed while the update was being prepared. The installed mod was not changed.", replacement.relative_path.display()));
         }
         if replacement.source.is_none() && original_sha256 != replacement.removal_sha256 {
-            return Err(format!("{} changed while its removal was being prepared. No installed files were changed.", replacement.relative_path.display()));
+            return Err(format!(
+                "{} changed while its removal was being prepared. No installed files were changed.",
+                replacement.relative_path.display()
+            ));
         }
         let backup_path = if let Some(expected) = &original_sha256 {
             let relative = PathBuf::from("backup").join(index.to_string());
@@ -516,18 +527,27 @@ fn validate_archive(source: &str) -> Result<(), String> {
         validate_mod_path(relative)?;
         let kind = file.unix_mode().unwrap_or_default() & 0o170000;
         if kind != 0 && kind != 0o100000 && kind != 0o040000 {
-            return Err(format!("The archive contains a linked or special file: {}", file.name()));
+            return Err(format!(
+                "The archive contains a linked or special file: {}",
+                file.name()
+            ));
         }
         let key = path_key(relative);
         if entries.insert(key, is_dir_entry(file.name())).is_some() {
-            return Err(format!("The archive contains duplicate paths: {}", file.name()));
+            return Err(format!(
+                "The archive contains duplicate paths: {}",
+                file.name()
+            ));
         }
     }
     for key in entries.keys() {
         let mut parent = Path::new(key).parent();
         while let Some(path) = parent {
             if entries.get(&path_key(path)) == Some(&false) {
-                return Err(format!("The archive uses a file as a folder: {}", path.display()));
+                return Err(format!(
+                    "The archive uses a file as a folder: {}",
+                    path.display()
+                ));
             }
             parent = path.parent();
         }
@@ -561,7 +581,10 @@ fn extract_archive(source: &str, staging: &Path) -> Result<(), String> {
         let written = std::io::copy(&mut (&mut file).take(size + 1), &mut output)
             .map_err(|error| error.to_string())?;
         if written != size {
-            return Err(format!("{} does not match the size the archive declares for it.", file.name()));
+            return Err(format!(
+                "{} does not match the size the archive declares for it.",
+                file.name()
+            ));
         }
     }
     Ok(())
@@ -600,18 +623,36 @@ pub(crate) fn check_archive(source: &Path) -> Result<(), String> {
 
 // How many interrupted transactions wait in the root for recover_pending_updates.
 pub(crate) fn interrupted_changes(root: &Path) -> usize {
-    fs::read_dir(root).map(|entries| entries.flatten()
-        .filter(|entry| entry.file_name().to_string_lossy().to_lowercase().starts_with(WORKSPACE_PREFIX))
-        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
-        .count()).unwrap_or(0)
+    fs::read_dir(root)
+        .map(|entries| {
+            entries
+                .flatten()
+                .filter(|entry| {
+                    entry
+                        .file_name()
+                        .to_string_lossy()
+                        .to_lowercase()
+                        .starts_with(WORKSPACE_PREFIX)
+                })
+                .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+                .count()
+        })
+        .unwrap_or(0)
 }
 
 // The archive and native package checks an install runs before staging, for an inspection that
 // should refuse what the install would.
-pub(crate) fn check_native_archive(source: &Path, package_path: PathBuf, old_files: Vec<(PathBuf, String)>) -> Result<(), String> {
+pub(crate) fn check_native_archive(
+    source: &Path,
+    package_path: PathBuf,
+    old_files: Vec<(PathBuf, String)>,
+) -> Result<(), String> {
     let source = source.to_string_lossy();
     validate_archive(&source)?;
-    let policy = NativePackagePolicy { package_path, old_files };
+    let policy = NativePackagePolicy {
+        package_path,
+        old_files,
+    };
     validate_native_policy(&policy)?;
     validate_native_archive(&source, &policy)
 }
@@ -638,20 +679,32 @@ pub(crate) fn is_native_user_file(path: &Path) -> bool {
 
 fn validate_native_path(path: &Path) -> Result<(), String> {
     validate_mod_path(path)?;
-    let text = path.to_str().ok_or("Native mod paths must be valid Unicode.")?;
+    let text = path
+        .to_str()
+        .ok_or("Native mod paths must be valid Unicode.")?;
     for part in text.split(['/', '\\']) {
-        let stem = part.split('.').next().unwrap_or_default().trim_end().to_ascii_lowercase();
+        let stem = part
+            .split('.')
+            .next()
+            .unwrap_or_default()
+            .trim_end()
+            .to_ascii_lowercase();
         let device = matches!(stem.as_str(), "con" | "prn" | "aux" | "nul")
             || ["com", "lpt"].iter().any(|prefix| {
                 stem.strip_prefix(*prefix).is_some_and(|suffix| {
-                    matches!(suffix, "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³")
+                    matches!(
+                        suffix,
+                        "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
+                    )
                 })
             });
         if part.is_empty()
             || part == "."
             || part == ".."
             || part.ends_with(['.', ' '])
-            || part.chars().any(|character| character.is_control() || "<>:\"|?*".contains(character))
+            || part
+                .chars()
+                .any(|character| character.is_control() || "<>:\"|?*".contains(character))
             || device
         {
             return Err(format!("Invalid native mod path: {}", path.display()));
@@ -663,18 +716,29 @@ fn validate_native_path(path: &Path) -> Result<(), String> {
 fn validate_native_payload_path(path: &Path, package: &Path) -> Result<(), String> {
     validate_native_path(path)?;
     if !strip_path_prefix(path, package).is_some_and(|suffix| !suffix.as_os_str().is_empty()) {
-        return Err(format!("Native mod file {} is outside {}.", path.display(), package.display()));
+        return Err(format!(
+            "Native mod file {} is outside {}.",
+            path.display(),
+            package.display()
+        ));
     }
     Ok(())
 }
 
-fn record_native_path_case(path: &Path, spellings: &mut HashMap<String, PathBuf>) -> Result<(), String> {
+fn record_native_path_case(
+    path: &Path,
+    spellings: &mut HashMap<String, PathBuf>,
+) -> Result<(), String> {
     let mut prefix = PathBuf::new();
     for component in path.components() {
         prefix.push(component);
         if let Some(previous) = spellings.insert(path_key(&prefix), prefix.clone()) {
             if previous != prefix {
-                return Err(format!("Native mod paths have conflicting capitalization: {} and {}.", previous.display(), prefix.display()));
+                return Err(format!(
+                    "Native mod paths have conflicting capitalization: {} and {}.",
+                    previous.display(),
+                    prefix.display()
+                ));
             }
         }
     }
@@ -710,7 +774,10 @@ fn validate_native_policy(policy: &NativePackagePolicy) -> Result<(), String> {
     let parts: Vec<_> = policy.package_path.components().collect();
     if parts.len() != 3
         || !native_root::is_root_name(&parts[0].as_os_str().to_string_lossy())
-        || !parts[1].as_os_str().to_string_lossy().eq_ignore_ascii_case("Mods")
+        || !parts[1]
+            .as_os_str()
+            .to_string_lossy()
+            .eq_ignore_ascii_case("Mods")
     {
         return Err("Native mod packages must use Modstoke/Mods/<folder>.".into());
     }
@@ -723,7 +790,10 @@ fn validate_native_policy(policy: &NativePackagePolicy) -> Result<(), String> {
     for (path, hash) in &policy.old_files {
         validate_native_payload_path(path, &policy.package_path)?;
         if !is_sha256_hex(hash) || !paths.insert(path_key(path)) {
-            return Err(format!("Invalid or duplicate native mod ownership record for {}.", path.display()));
+            return Err(format!(
+                "Invalid or duplicate native mod ownership record for {}.",
+                path.display()
+            ));
         }
         record_native_path_case(path, &mut spellings)?;
     }
@@ -742,7 +812,11 @@ fn validate_native_archive(source: &str, policy: &NativePackagePolicy) -> Result
     for index in 0..archive.len() {
         let entry = archive.by_index(index).map_err(|error| error.to_string())?;
         let directory = is_dir_entry(entry.name());
-        let name = if directory { entry.name().trim_end_matches(['/', '\\']) } else { entry.name() };
+        let name = if directory {
+            entry.name().trim_end_matches(['/', '\\'])
+        } else {
+            entry.name()
+        };
         let name = native_root::rebase(&name.replace('\\', "/"), &layout);
         let path = Path::new(&name);
         validate_native_path(path)?;
@@ -773,10 +847,15 @@ fn plan_removals(
     replacements: &mut Vec<Replacement>,
 ) -> Result<(), String> {
     for (path, expected) in old_files {
-        if staged_paths.contains(&path_key(path)) || is_native_user_file(path) || native_root::is_protected_content(path) {
+        if staged_paths.contains(&path_key(path))
+            || is_native_user_file(path)
+            || native_root::is_protected_content(path)
+        {
             continue;
         }
-        let Some(current) = target_hash(root, path)? else { continue; };
+        let Some(current) = target_hash(root, path)? else {
+            continue;
+        };
         if current != *expected {
             return Err(format!("Native mod update conflict at {}: this obsolete package file has changed since installation. It was preserved.", root.join(path).display()));
         }
@@ -797,11 +876,18 @@ fn read_loader_json<T: serde::de::DeserializeOwned>(root: &Path, path: &str) -> 
         .and_then(|file| file.take(MAX_LOADER_JSON_BYTES + 1).read_to_end(&mut bytes))
         .map_err(|error| format!("Could not read {}: {error}", root.join(path).display()))?;
     if bytes.len() as u64 > MAX_LOADER_JSON_BYTES {
-        return Err(format!("{} is too large to be a Loader manifest.", root.join(path).display()));
+        return Err(format!(
+            "{} is too large to be a Loader manifest.",
+            root.join(path).display()
+        ));
     }
     let bytes = bytes.strip_prefix(&[0xef, 0xbb, 0xbf]).unwrap_or(&bytes);
-    serde_json::from_slice(bytes)
-        .map_err(|error| format!("Invalid Loader manifest at {}: {error}", root.join(path).display()))
+    serde_json::from_slice(bytes).map_err(|error| {
+        format!(
+            "Invalid Loader manifest at {}: {error}",
+            root.join(path).display()
+        )
+    })
 }
 
 fn read_loader_file_manifest(root: &Path) -> Result<Option<LoaderFileManifest>, String> {
@@ -811,14 +897,23 @@ fn read_loader_file_manifest(root: &Path) -> Result<Option<LoaderFileManifest>, 
         }
         let manifest: LoaderFileManifest = read_loader_json(root, path)?;
         if manifest.schema != 1 || manifest.version.trim().is_empty() || manifest.files.is_empty() {
-            return Err(format!("Unsupported or empty Loader file manifest at {}.", root.join(path).display()));
+            return Err(format!(
+                "Unsupported or empty Loader file manifest at {}.",
+                root.join(path).display()
+            ));
         }
         let mut paths = HashSet::new();
         for file in &manifest.files {
             validate_mod_path(&file.path)?;
             // Loader file manifests are compared case-insensitively, so their digests may be uppercase.
-            if !is_sha256_hex(&file.sha256.to_ascii_lowercase()) || !paths.insert(path_key(&file.path)) {
-                return Err(format!("Invalid or duplicate file record for {} in {}.", file.path.display(), root.join(path).display()));
+            if !is_sha256_hex(&file.sha256.to_ascii_lowercase())
+                || !paths.insert(path_key(&file.path))
+            {
+                return Err(format!(
+                    "Invalid or duplicate file record for {} in {}.",
+                    file.path.display(),
+                    root.join(path).display()
+                ));
             }
         }
         return Ok(Some(manifest));
@@ -839,7 +934,10 @@ fn validate_staged_loader(staging: &Path, staged_files: &[PathBuf]) -> Result<bo
         {
             return Err(format!("Unsupported Loader descriptor at {path}."));
         }
-        if version.as_ref().is_some_and(|value| value != &descriptor.version) {
+        if version
+            .as_ref()
+            .is_some_and(|value| value != &descriptor.version)
+        {
             return Err("The Loader package contains conflicting descriptor versions.".into());
         }
         version = Some(descriptor.version);
@@ -847,7 +945,10 @@ fn validate_staged_loader(staging: &Path, staged_files: &[PathBuf]) -> Result<bo
     let manifest = read_loader_file_manifest(staging)?;
     let Some(version) = version else {
         if manifest.is_some() {
-            return Err("The archive contains a Loader file manifest without its package descriptor.".into());
+            return Err(
+                "The archive contains a Loader file manifest without its package descriptor."
+                    .into(),
+            );
         }
         return Ok(false);
     };
@@ -869,27 +970,44 @@ fn validate_staged_loader(staging: &Path, staged_files: &[PathBuf]) -> Result<bo
     for file in &manifest.files {
         listed.insert(path_key(&file.path));
         let hash = target_hash(staging, &file.path)?;
-        if !hash.as_deref().is_some_and(|hash| hash.eq_ignore_ascii_case(&file.sha256)) {
-            return Err(format!("Loader package file {} is missing or does not match its manifest SHA-256.", file.path.display()));
+        if !hash
+            .as_deref()
+            .is_some_and(|hash| hash.eq_ignore_ascii_case(&file.sha256))
+        {
+            return Err(format!(
+                "Loader package file {} is missing or does not match its manifest SHA-256.",
+                file.path.display()
+            ));
         }
         let size = fs::metadata(staging.join(&file.path))
             .map_err(|error| error.to_string())?
             .len();
         if size != file.size {
-            return Err(format!("Loader package file {} does not match its manifest size.", file.path.display()));
+            return Err(format!(
+                "Loader package file {} does not match its manifest size.",
+                file.path.display()
+            ));
         }
     }
     // The descriptors and file manifests describe the package rather than belong to it, so the
     // Loader leaves them out of its file list. They are checked above, and the whole archive was
     // checked against the release manifest's hash before it was unpacked.
     for source in staged_files {
-        let relative = source.strip_prefix(staging).map_err(|error| error.to_string())?;
+        let relative = source
+            .strip_prefix(staging)
+            .map_err(|error| error.to_string())?;
         let key = path_key(relative);
         if !listed.contains(&key)
             && !is_bepinex_config(relative)
-            && !LOADER_FILE_MANIFESTS.iter().chain(&LOADER_DESCRIPTORS).any(|path| key == path_key(Path::new(path)))
+            && !LOADER_FILE_MANIFESTS
+                .iter()
+                .chain(&LOADER_DESCRIPTORS)
+                .any(|path| key == path_key(Path::new(path)))
         {
-            return Err(format!("Loader package file {} is absent from its file manifest.", relative.display()));
+            return Err(format!(
+                "Loader package file {} is absent from its file manifest.",
+                relative.display()
+            ));
         }
     }
     Ok(true)
@@ -1037,12 +1155,14 @@ pub(crate) fn acquire_update_lock(root: &Path) -> Result<File, String> {
 // Only keeps two installers from working on one root at once. Callers check the game is stopped.
 pub(crate) fn lock_updates(root: &Path) -> Result<File, String> {
     validate_target(root, Path::new(LOCK_PATH))?;
-    let lock = exclusive_lock_options().open(root.join(LOCK_PATH)).map_err(|error| {
-        format!(
-            "Could not lock native mod updates in {}. Another update may be running: {error}",
-            root.display()
-        )
-    })?;
+    let lock = exclusive_lock_options()
+        .open(root.join(LOCK_PATH))
+        .map_err(|error| {
+            format!(
+                "Could not lock native mod updates in {}. Another update may be running: {error}",
+                root.display()
+            )
+        })?;
     reject_linked_path(
         &root.join(LOCK_PATH),
         &lock.metadata().map_err(|error| error.to_string())?,
@@ -1135,7 +1255,11 @@ fn abandoned_preparation(workspace: &Path) -> Result<bool, String> {
         }
         match entry.file_name().to_string_lossy().to_lowercase().as_str() {
             "staging" => {}
-            "backup" if fs::read_dir(entry.path()).map_err(|error| error.to_string())?.next().is_none() => {}
+            "backup"
+                if fs::read_dir(entry.path())
+                    .map_err(|error| error.to_string())?
+                    .next()
+                    .is_none() => {}
             _ => return Ok(false),
         }
     }
@@ -1146,21 +1270,42 @@ fn abandoned_preparation(workspace: &Path) -> Result<bool, String> {
 // file changed, and only its staging folder and numbered backup copies remain. Returns how many
 // were deleted. Used by modstoke-native's recover; anything else in a workspace keeps it.
 pub(crate) fn remove_interrupted_preparations(root: &Path) -> usize {
-    let Ok(entries) = fs::read_dir(root) else { return 0 };
+    let Ok(entries) = fs::read_dir(root) else {
+        return 0;
+    };
     let mut removed = 0;
     for entry in entries.flatten() {
         let path = entry.path();
-        let is_workspace = entry.file_name().to_string_lossy().to_lowercase().starts_with(WORKSPACE_PREFIX)
-            && fs::symlink_metadata(&path).is_ok_and(|metadata| metadata.is_dir() && !is_linked(&metadata));
+        let is_workspace = entry
+            .file_name()
+            .to_string_lossy()
+            .to_lowercase()
+            .starts_with(WORKSPACE_PREFIX)
+            && fs::symlink_metadata(&path)
+                .is_ok_and(|metadata| metadata.is_dir() && !is_linked(&metadata));
         if !is_workspace {
             continue;
         }
-        let Ok(children) = fs::read_dir(&path) else { continue };
+        let Ok(children) = fs::read_dir(&path) else {
+            continue;
+        };
         let only_preparation = children.flatten().all(|child| {
             let name = child.file_name().to_string_lossy().to_lowercase();
-            let directory = fs::symlink_metadata(child.path()).is_ok_and(|metadata| metadata.is_dir() && !is_linked(&metadata));
-            directory && (name == "staging" || (name == "backup" && fs::read_dir(child.path()).is_ok_and(|copies| copies.flatten()
-                .all(|copy| copy.file_type().is_ok_and(|kind| kind.is_file()) && copy.file_name().to_string_lossy().bytes().all(|byte| byte.is_ascii_digit())))))
+            let directory = fs::symlink_metadata(child.path())
+                .is_ok_and(|metadata| metadata.is_dir() && !is_linked(&metadata));
+            directory
+                && (name == "staging"
+                    || (name == "backup"
+                        && fs::read_dir(child.path()).is_ok_and(|copies| {
+                            copies.flatten().all(|copy| {
+                                copy.file_type().is_ok_and(|kind| kind.is_file())
+                                    && copy
+                                        .file_name()
+                                        .to_string_lossy()
+                                        .bytes()
+                                        .all(|byte| byte.is_ascii_digit())
+                            })
+                        })))
         });
         if only_preparation && fs::remove_dir_all(&path).is_ok() {
             removed += 1;
@@ -1173,11 +1318,20 @@ pub(crate) fn require_no_pending_updates(root: &Path) -> Result<(), String> {
     validate_directory(root)?;
     for entry in fs::read_dir(root).map_err(|error| error.to_string())? {
         let entry = entry.map_err(|error| error.to_string())?;
-        if !entry.file_name().to_string_lossy().to_lowercase().starts_with(WORKSPACE_PREFIX) { continue; }
+        if !entry
+            .file_name()
+            .to_string_lossy()
+            .to_lowercase()
+            .starts_with(WORKSPACE_PREFIX)
+        {
+            continue;
+        }
         let metadata = fs::symlink_metadata(entry.path()).map_err(|error| error.to_string())?;
         reject_linked_path(&entry.path(), &metadata)?;
-        if metadata.is_dir() && (validate_target(&entry.path(), Path::new(MANIFEST_PATH))?
-            || validate_target(&entry.path(), Path::new(FINISHED_MANIFEST_PATH))?) {
+        if metadata.is_dir()
+            && (validate_target(&entry.path(), Path::new(MANIFEST_PATH))?
+                || validate_target(&entry.path(), Path::new(FINISHED_MANIFEST_PATH))?)
+        {
             return Err("A retained Manager update transaction needs recovery. Refresh server inventory while stopped, then read launch settings again. No launch or recovery was attempted here.".into());
         }
     }
@@ -1359,7 +1513,11 @@ fn restore_target_named(
         create_parent_dirs(root, &target.relative_path)?;
         ensure_unmanaged(root, &target.relative_path)?;
         require_replacement(target, &target_hash(root, &target.relative_path)?)?;
-        durable_rename(&temporary, &root.join(&target.relative_path), current.is_some())?;
+        durable_rename(
+            &temporary,
+            &root.join(&target.relative_path),
+            current.is_some(),
+        )?;
     } else {
         let removed = PathBuf::from(removed_name);
         if let Some(hash) = target_hash(workspace, &removed)? {
@@ -1384,7 +1542,15 @@ fn restore_target_named(
 
 fn require_replacement(target: &UpdateTarget, current: &Option<String>) -> Result<(), String> {
     if current != &target.replacement_sha256 {
-        return Err(format!("Recovery conflict at {}: expected {}, found {}. The current path was left untouched.", target.relative_path.display(), target.replacement_sha256.as_deref().unwrap_or("a missing file"), current.as_deref().unwrap_or("a missing file")));
+        return Err(format!(
+            "Recovery conflict at {}: expected {}, found {}. The current path was left untouched.",
+            target.relative_path.display(),
+            target
+                .replacement_sha256
+                .as_deref()
+                .unwrap_or("a missing file"),
+            current.as_deref().unwrap_or("a missing file")
+        ));
     }
     Ok(())
 }

@@ -58,7 +58,10 @@ function plainStoreText(value?: string): string {
         .replace(/\[url=([^\]]+)\]([\s\S]*?)\[\/url\]/gi, "$2 ($1)")
         .replace(/\[url\]([\s\S]*?)\[\/url\]/gi, "$1")
         .replace(/\[\*\s*(?:=[^\]]+)?\]/g, "\n- ")
-        .replace(/\[\/?(?:table|tr|td|th|list|olist|quote|align|center|left|right|heading|h[1-6]|b|i|u|s|strike|del|code|pre|size|color|colour|background|bgcolor|highlight|font|small|big|sub|sup)[^\]]*\]/gi, " ")
+        .replace(
+            /\[\/?(?:table|tr|td|th|list|olist|quote|align|center|left|right|heading|h[1-6]|b|i|u|s|strike|del|code|pre|size|color|colour|background|bgcolor|highlight|font|small|big|sub|sup)[^\]]*\]/gi,
+            " "
+        )
         .replace(/\[\/?[a-z0-9_-]+[^\]]*\]/gi, " ")
         .replace(/[ \t]+/g, " ")
         .replace(/\n\s+/g, "\n")
@@ -90,10 +93,13 @@ function normalizeStoreMarkup(value?: string): string {
             const color = htmlAttribute(attrs, "color");
             return color ? `[color=${color}]${body}[/color]` : body;
         })
-        .replace(/<details\b[^>]*>\s*<summary\b[^>]*>([\s\S]*?)<\/summary>([\s\S]*?)<\/details>/gi, (_match, label: string, body: string) => {
-            const clean = safeInlineLabel(label);
-            return `\n\n[details${clean ? `=${clean}` : ""}]\n${body}\n[/details]\n\n`;
-        })
+        .replace(
+            /<details\b[^>]*>\s*<summary\b[^>]*>([\s\S]*?)<\/summary>([\s\S]*?)<\/details>/gi,
+            (_match, label: string, body: string) => {
+                const clean = safeInlineLabel(label);
+                return `\n\n[details${clean ? `=${clean}` : ""}]\n${body}\n[/details]\n\n`;
+            }
+        )
         .replace(/<ul\b[^>]*>/gi, "\n[list]\n")
         .replace(/<\/ul>/gi, "\n[/list]\n")
         .replace(/<ol\b([^>]*)>/gi, (_match, attrs: string) => {
@@ -131,59 +137,84 @@ function normalizeStoreMarkup(value?: string): string {
         .replace(/<\/?(?:p|div|section|article|figure|figcaption)\b[^>]*>/gi, "\n\n")
         .replace(/<[^<>]*>/g, " ");
 
-    return decodeHtmlEntities(text)
-        .replace(/\[(?:br|break|nl|newline)\s*\/?\]/gi, "\n")
-        .replace(/\[(?:centre)\]/gi, "[center]")
-        .replace(/\[\/(?:centre)\]/gi, "[/center]")
-        .replace(/\[(?:strong)\]/gi, "[b]")
-        .replace(/\[\/(?:strong)\]/gi, "[/b]")
-        .replace(/\[(?:em)\]/gi, "[i]")
-        .replace(/\[\/(?:em)\]/gi, "[/i]")
-        .replace(/\[(?:colour)([^\]]*)\]/gi, (_match, attrs: string) => `[color${attrs ?? ""}]`)
-        .replace(/\[\/(?:colour)\]/gi, "[/color]")
-        .replace(/\[(?:h|header|title)(?:=([^\]]+))?\]/gi, (_match, level: string | undefined) => `[heading=${safeHeadingLevel(level ?? "2")}]`)
-        .replace(/\[\/(?:h|header|title)\]/gi, "[/heading]")
-        .replace(/\[h([1-6])\]/gi, "[heading=$1]")
-        .replace(/\[\/h[1-6]\]/gi, "[/heading]")
-        .replace(/(^|\n)(#{1,6})[ \t]+(.+?)(?=\n|$)/g, (_match, prefix: string, markers: string, label: string) => {
-            return `${prefix}[heading=${Math.min(6, markers.length)}]${label.trim()}[/heading]`;
-        })
-        .replace(/\[ul(?:=[^\]]+)?\]/gi, "\n[list]\n")
-        .replace(/\[list(?:=([^\]]+))?\]/gi, (_match, attr: string | undefined) => {
-            const normalized = (attr ?? "").trim().toLowerCase();
-            if (isOrderedListAttribute(normalized)) {
-                const start = safeListStart(normalized);
-                return `\n[olist${start ? ` start="${start}"` : ""}]\n`;
-            }
+    return (
+        decodeHtmlEntities(text)
+            .replace(/\[(?:br|break|nl|newline)\s*\/?\]/gi, "\n")
+            .replace(/\[(?:centre)\]/gi, "[center]")
+            .replace(/\[\/(?:centre)\]/gi, "[/center]")
+            .replace(/\[(?:strong)\]/gi, "[b]")
+            .replace(/\[\/(?:strong)\]/gi, "[/b]")
+            .replace(/\[(?:em)\]/gi, "[i]")
+            .replace(/\[\/(?:em)\]/gi, "[/i]")
+            .replace(/\[(?:colour)([^\]]*)\]/gi, (_match, attrs: string) => `[color${attrs ?? ""}]`)
+            .replace(/\[\/(?:colour)\]/gi, "[/color]")
+            .replace(
+                /\[(?:h|header|title)(?:=([^\]]+))?\]/gi,
+                (_match, level: string | undefined) => `[heading=${safeHeadingLevel(level ?? "2")}]`
+            )
+            .replace(/\[\/(?:h|header|title)\]/gi, "[/heading]")
+            .replace(/\[h([1-6])\]/gi, "[heading=$1]")
+            .replace(/\[\/h[1-6]\]/gi, "[/heading]")
+            .replace(/(^|\n)(#{1,6})[ \t]+(.+?)(?=\n|$)/g, (_match, prefix: string, markers: string, label: string) => {
+                return `${prefix}[heading=${Math.min(6, markers.length)}]${label.trim()}[/heading]`;
+            })
+            .replace(/\[ul(?:=[^\]]+)?\]/gi, "\n[list]\n")
+            .replace(/\[list(?:=([^\]]+))?\]/gi, (_match, attr: string | undefined) => {
+                const normalized = (attr ?? "").trim().toLowerCase();
+                if (isOrderedListAttribute(normalized)) {
+                    const start = safeListStart(normalized);
+                    return `\n[olist${start ? ` start="${start}"` : ""}]\n`;
+                }
 
-            return "\n[list]\n";
-        })
-        .replace(/\[ol(?:=([^\]]+))?\]/gi, (_match, attr: string | undefined) => `\n[olist${safeListStart(attr) ? ` start="${safeListStart(attr)}"` : ""}]\n`)
-        .replace(/\[\/(?:ul|ol|list|olist)\]/gi, "\n[/list]\n")
-        .replace(/\[\s*li(?:\s[^\]]*|=[^\]]*)?\]/gi, "\n[*]")
-        .replace(/\[\/\s*li\]/gi, "\n")
-        .replace(/\[\*\s*=([^\]]+)\]/g, (_match, label: string) => {
-            const clean = safeInlineLabel(label);
-            return clean ? `\n[*][b]${clean}[/b] ` : "\n[*]";
-        })
-        .replace(/\[\*\]/g, "\n[*]")
-        .replace(/\[(details|spoiler|hidden|collapse|accordion)([^\]]*)\]/gi, (_match, tag: string, attrs: string) => `\n\n[${tag.toLowerCase()}${attrs ?? ""}]\n`)
-        .replace(/\[\/(details|spoiler|hidden|collapse|accordion)\]/gi, (_match, tag: string) => `\n[/${tag.toLowerCase()}]\n\n`)
-        .replace(/\[(note|info|warning|important|tip|box|panel|fieldset|notice|success|danger|error)([^\]]*)\]/gi, (_match, tag: string, attrs: string) => `\n\n[${tag.toLowerCase()}${attrs ?? ""}]\n`)
-        .replace(/\[\/(note|info|warning|important|tip|box|panel|fieldset|notice|success|danger|error)\]/gi, (_match, tag: string) => `\n[/${tag.toLowerCase()}]\n\n`)
-        .replace(/\[(indent)([^\]]*)\]/gi, (_match, tag: string, attrs: string) => `\n\n[${tag.toLowerCase()}${attrs ?? ""}]\n`)
-        .replace(/\[\/(indent)\]/gi, (_match, tag: string) => `\n[/${tag.toLowerCase()}]\n\n`)
-        .replace(/\[(?:hr|line|rule|divider|separator)\s*\/?\]/gi, "\n\n---\n\n")
-        .replace(/(^|\n)[ \t]*(?:-{3,}|={3,}|_{3,}|\*{3,})[ \t]*(?=\n|$)/g, "$1\n\n---\n\n")
-        // Matching only from the start of a run of spaces keeps long runs linear.
-        .replace(/(?<![ \t])[ \t]+\n/g, "\n")
-        .replace(/\n{4,}/g, "\n\n\n")
-        .trim();
+                return "\n[list]\n";
+            })
+            .replace(
+                /\[ol(?:=([^\]]+))?\]/gi,
+                (_match, attr: string | undefined) =>
+                    `\n[olist${safeListStart(attr) ? ` start="${safeListStart(attr)}"` : ""}]\n`
+            )
+            .replace(/\[\/(?:ul|ol|list|olist)\]/gi, "\n[/list]\n")
+            .replace(/\[\s*li(?:\s[^\]]*|=[^\]]*)?\]/gi, "\n[*]")
+            .replace(/\[\/\s*li\]/gi, "\n")
+            .replace(/\[\*\s*=([^\]]+)\]/g, (_match, label: string) => {
+                const clean = safeInlineLabel(label);
+                return clean ? `\n[*][b]${clean}[/b] ` : "\n[*]";
+            })
+            .replace(/\[\*\]/g, "\n[*]")
+            .replace(
+                /\[(details|spoiler|hidden|collapse|accordion)([^\]]*)\]/gi,
+                (_match, tag: string, attrs: string) => `\n\n[${tag.toLowerCase()}${attrs ?? ""}]\n`
+            )
+            .replace(
+                /\[\/(details|spoiler|hidden|collapse|accordion)\]/gi,
+                (_match, tag: string) => `\n[/${tag.toLowerCase()}]\n\n`
+            )
+            .replace(
+                /\[(note|info|warning|important|tip|box|panel|fieldset|notice|success|danger|error)([^\]]*)\]/gi,
+                (_match, tag: string, attrs: string) => `\n\n[${tag.toLowerCase()}${attrs ?? ""}]\n`
+            )
+            .replace(
+                /\[\/(note|info|warning|important|tip|box|panel|fieldset|notice|success|danger|error)\]/gi,
+                (_match, tag: string) => `\n[/${tag.toLowerCase()}]\n\n`
+            )
+            .replace(
+                /\[(indent)([^\]]*)\]/gi,
+                (_match, tag: string, attrs: string) => `\n\n[${tag.toLowerCase()}${attrs ?? ""}]\n`
+            )
+            .replace(/\[\/(indent)\]/gi, (_match, tag: string) => `\n[/${tag.toLowerCase()}]\n\n`)
+            .replace(/\[(?:hr|line|rule|divider|separator)\s*\/?\]/gi, "\n\n---\n\n")
+            .replace(/(^|\n)[ \t]*(?:-{3,}|={3,}|_{3,}|\*{3,})[ \t]*(?=\n|$)/g, "$1\n\n---\n\n")
+            // Matching only from the start of a run of spaces keeps long runs linear.
+            .replace(/(?<![ \t])[ \t]+\n/g, "\n")
+            .replace(/\n{4,}/g, "\n\n\n")
+            .trim()
+    );
 }
 
 function storeRichBlocks(value: string): RichBlock[] {
     const blocks: RichBlock[] = [];
-    const structuralPattern = /\[(list|olist|quote|code|heading|align|center|left|right|justify|indent|details|spoiler|hidden|collapse|accordion|note|info|warning|important|tip|box|panel|fieldset|notice|success|danger|error|dl|table)([^\]]*)\]/gi;
+    const structuralPattern =
+        /\[(list|olist|quote|code|heading|align|center|left|right|justify|indent|details|spoiler|hidden|collapse|accordion|note|info|warning|important|tip|box|panel|fieldset|notice|success|danger|error|dl|table)([^\]]*)\]/gi;
     let cursor = 0;
     let match: RegExpExecArray | null;
 
@@ -236,7 +267,11 @@ function storeRichBlocks(value: string): RichBlock[] {
                 tone: calloutTone(tag)
             });
         } else {
-            blocks.push({ kind: "align", value: body, align: safeAlignment(tag === "align" ? tagAttribute(attrs) : tag) });
+            blocks.push({
+                kind: "align",
+                value: body,
+                align: safeAlignment(tag === "align" ? tagAttribute(attrs) : tag)
+            });
         }
 
         cursor = close.end;
@@ -270,7 +305,10 @@ function appendPlainBlocks(blocks: RichBlock[], value: string) {
 }
 
 function plainListBlock(value: string): RichBlock | null {
-    const lines = value.split("\n").map(line => line.trim()).filter(Boolean);
+    const lines = value
+        .split("\n")
+        .map(line => line.trim())
+        .filter(Boolean);
     if (lines.length < 2) {
         return null;
     }
@@ -365,7 +403,9 @@ function renderStoreInline(value: string, depth = 0): string {
     };
 
     let text = value
-        .replace(/\[code(?:=[^\]]+)?\]([\s\S]*?)\[\/code\]/gi, (_match, body: string) => reserve(`<code>${escapeHtml(body)}</code>`))
+        .replace(/\[code(?:=[^\]]+)?\]([\s\S]*?)\[\/code\]/gi, (_match, body: string) =>
+            reserve(`<code>${escapeHtml(body)}</code>`)
+        )
         .replace(/`([^`\n]+)`/g, (_match, body: string) => reserve(`<code>${escapeHtml(body)}</code>`))
         .replace(/\[(?:img|image|thumb|thumbnail)=([^\]]+)\]/gi, (_match, source: string) => {
             const url = safeUrl(source);
@@ -373,30 +413,52 @@ function renderStoreInline(value: string, depth = 0): string {
                 return "";
             }
 
-            return reserve(`<span class="store-rich-media"><img src="${escapeAttribute(url)}" alt="Preview image" loading="lazy" /></span>`);
+            return reserve(
+                `<span class="store-rich-media"><img src="${escapeAttribute(url)}" alt="Preview image" loading="lazy" /></span>`
+            );
         })
-        .replace(/\[(img|image|thumb|thumbnail)([^\]]*)\]([\s\S]*?)\[\/\1\]/gi, (_match, _tag: string, attrs: string, body: string) => {
-            const url = safeUrl(attributeValue(attrs, "src") ?? attributeValue(attrs, "url") ?? tagAttribute(attrs) ?? body.trim());
-            if (!url) {
-                return renderStoreInline(body, depth + 1);
-            }
+        .replace(
+            /\[(img|image|thumb|thumbnail)([^\]]*)\]([\s\S]*?)\[\/\1\]/gi,
+            (_match, _tag: string, attrs: string, body: string) => {
+                const url = safeUrl(
+                    attributeValue(attrs, "src") ?? attributeValue(attrs, "url") ?? tagAttribute(attrs) ?? body.trim()
+                );
+                if (!url) {
+                    return renderStoreInline(body, depth + 1);
+                }
 
-            const label = safeInlineLabel(attributeValue(attrs, "alt") ?? attributeValue(attrs, "title") ?? "Preview image");
-            return reserve(`<span class="store-rich-media"><img src="${escapeAttribute(url)}" alt="${escapeAttribute(label)}" loading="lazy" /></span>`);
-        })
-        .replace(/\[(youtube|video|media|embed)([^\]]*)\]([\s\S]*?)\[\/\1\]/gi, (_match, tag: string, attrs: string, body: string) => {
-            const url = safeUrl(attributeValue(attrs, "src") ?? attributeValue(attrs, "url") ?? tagAttribute(attrs) ?? body.trim());
-            if (!url) {
-                return renderStoreInline(body, depth + 1);
+                const label = safeInlineLabel(
+                    attributeValue(attrs, "alt") ?? attributeValue(attrs, "title") ?? "Preview image"
+                );
+                return reserve(
+                    `<span class="store-rich-media"><img src="${escapeAttribute(url)}" alt="${escapeAttribute(label)}" loading="lazy" /></span>`
+                );
             }
+        )
+        .replace(
+            /\[(youtube|video|media|embed)([^\]]*)\]([\s\S]*?)\[\/\1\]/gi,
+            (_match, tag: string, attrs: string, body: string) => {
+                const url = safeUrl(
+                    attributeValue(attrs, "src") ?? attributeValue(attrs, "url") ?? tagAttribute(attrs) ?? body.trim()
+                );
+                if (!url) {
+                    return renderStoreInline(body, depth + 1);
+                }
 
-            const label = safeInlineLabel(attributeValue(attrs, "title") ?? `${tag[0].toUpperCase()}${tag.slice(1)} link`);
-            return reserve(`<a class="store-rich-media-link" href="${escapeAttribute(url)}" target="_blank" rel="noreferrer">${escapeHtml(label)}</a>`);
-        })
+                const label = safeInlineLabel(
+                    attributeValue(attrs, "title") ?? `${tag[0].toUpperCase()}${tag.slice(1)} link`
+                );
+                return reserve(
+                    `<a class="store-rich-media-link" href="${escapeAttribute(url)}" target="_blank" rel="noreferrer">${escapeHtml(label)}</a>`
+                );
+            }
+        )
         .replace(/\[url=([^\]]+)\]([\s\S]*?)\[\/url\]/gi, (_match, href: string, label: string) => {
             const url = safeUrl(href);
             return url
-                ? reserve(`<a href="${escapeAttribute(url)}" target="_blank" rel="noreferrer">${renderStoreInline(label, depth + 1)}</a>`)
+                ? reserve(
+                      `<a href="${escapeAttribute(url)}" target="_blank" rel="noreferrer">${renderStoreInline(label, depth + 1)}</a>`
+                  )
                 : renderStoreInline(label, depth + 1);
         })
         .replace(/\[url\]([\s\S]*?)\[\/url\]/gi, (_match, href: string) => {
@@ -427,31 +489,55 @@ function renderStoreInline(value: string, depth = 0): string {
         .replace(/(^|[\s([{])\*([^*\n]+)\*(?=$|[\s.,;:!?)\]])/g, "$1<em>$2</em>")
         .replace(/(^|[\s([{])_([^_\n]+)_(?=$|[\s.,;:!?)\]])/g, "$1<em>$2</em>")
         .replace(/\[(?:small)\]([\s\S]*?)\[\/(?:small)\]/gi, "<small>$1</small>")
-        .replace(/\[(?:big)\]([\s\S]*?)\[\/(?:big)\]/gi, "<span class=\"store-rich-big\">$1</span>")
-        .replace(/\[(?:color|colour)=([^\]]+)\]([\s\S]*?)\[\/(?:color|colour)\]/gi, (_match, color: string, body: string) => {
-            const safe = safeColor(color);
-            return safe ? `<span style="color: ${escapeAttribute(safe)}">${body}</span>` : body;
-        })
-        .replace(/\[(?:background|bgcolor|highlight)=?([^\]]*)\]([\s\S]*?)\[\/(?:background|bgcolor|highlight)\]/gi, (_match, color: string, body: string) => {
-            const safe = safeColor(color || "#f6d365");
-            return safe ? `<span class="store-rich-highlight" style="background-color: ${escapeAttribute(safe)}">${body}</span>` : `<span class="store-rich-highlight">${body}</span>`;
-        })
+        .replace(/\[(?:big)\]([\s\S]*?)\[\/(?:big)\]/gi, '<span class="store-rich-big">$1</span>')
+        .replace(
+            /\[(?:color|colour)=([^\]]+)\]([\s\S]*?)\[\/(?:color|colour)\]/gi,
+            (_match, color: string, body: string) => {
+                const safe = safeColor(color);
+                return safe ? `<span style="color: ${escapeAttribute(safe)}">${body}</span>` : body;
+            }
+        )
+        .replace(
+            /\[(?:background|bgcolor|highlight)=?([^\]]*)\]([\s\S]*?)\[\/(?:background|bgcolor|highlight)\]/gi,
+            (_match, color: string, body: string) => {
+                const safe = safeColor(color || "#f6d365");
+                return safe
+                    ? `<span class="store-rich-highlight" style="background-color: ${escapeAttribute(safe)}">${body}</span>`
+                    : `<span class="store-rich-highlight">${body}</span>`;
+            }
+        )
         .replace(/\[size=([^\]]+)\]([\s\S]*?)\[\/size\]/gi, (_match, size: string, body: string) => {
             const safe = safeFontSize(size);
             return safe ? `<span style="font-size: ${escapeAttribute(safe)}">${body}</span>` : body;
         })
         .replace(/\[font([^\]]*)\]([\s\S]*?)\[\/font\]/gi, (_match, attrs: string, body: string) => {
             const color = safeColor(attributeValue(attrs, "color") ?? undefined);
-            const background = safeColor(attributeValue(attrs, "background") ?? attributeValue(attrs, "background-color") ?? attributeValue(attrs, "bgcolor") ?? undefined);
+            const background = safeColor(
+                attributeValue(attrs, "background") ??
+                    attributeValue(attrs, "background-color") ??
+                    attributeValue(attrs, "bgcolor") ??
+                    undefined
+            );
             const size = safeFontSize(attributeValue(attrs, "size") ?? attributeValue(attrs, "font-size") ?? undefined);
-            const fontClass = safeFontClass(attributeValue(attrs, "face") ?? attributeValue(attrs, "font") ?? attributeValue(attrs, "family") ?? tagAttribute(attrs));
-            const classes = ["store-rich-font", fontClass ? `store-rich-font-${fontClass}` : ""].filter(Boolean).join(" ");
+            const fontClass = safeFontClass(
+                attributeValue(attrs, "face") ??
+                    attributeValue(attrs, "font") ??
+                    attributeValue(attrs, "family") ??
+                    tagAttribute(attrs)
+            );
+            const classes = ["store-rich-font", fontClass ? `store-rich-font-${fontClass}` : ""]
+                .filter(Boolean)
+                .join(" ");
             const style = [
                 color ? `color: ${color}` : "",
                 background ? `background-color: ${background}` : "",
                 size ? `font-size: ${size}` : ""
-            ].filter(Boolean).join("; ");
-            return style || fontClass ? `<span class="${classes}"${style ? ` style="${escapeAttribute(style)}"` : ""}>${body}</span>` : body;
+            ]
+                .filter(Boolean)
+                .join("; ");
+            return style || fontClass
+                ? `<span class="${classes}"${style ? ` style="${escapeAttribute(style)}"` : ""}>${body}</span>`
+                : body;
         })
         .replace(/\[\/?[a-z0-9_-]+[^\]]*\]/gi, "");
 
@@ -467,9 +553,11 @@ function renderStoreDefinitionList(value: string, depth: number): string {
         return renderStoreMarkup(value, "", depth + 1);
     }
 
-    return `<dl class="store-rich-definition-list">${entries.map(entry => {
-        return `<div><dt>${renderStoreInline(entry.term)}</dt><dd>${renderStoreMarkup(entry.detail, "", depth + 1)}</dd></div>`;
-    }).join("")}</dl>`;
+    return `<dl class="store-rich-definition-list">${entries
+        .map(entry => {
+            return `<div><dt>${renderStoreInline(entry.term)}</dt><dd>${renderStoreMarkup(entry.detail, "", depth + 1)}</dd></div>`;
+        })
+        .join("")}</dl>`;
 }
 
 function renderStoreTable(value: string): string {
@@ -478,21 +566,28 @@ function renderStoreTable(value: string): string {
         return "";
     }
 
-    return `<div class="store-rich-table-wrap"><table>${rows.map(row => {
-        const cells = tableCells(row);
-        return cells.length > 0
-            ? `<tr>${cells.map(cell => `<${cell.header ? "th" : "td"}>${renderStoreInline(cell.value)}</${cell.header ? "th" : "td"}>`).join("")}</tr>`
-            : "";
-    }).join("")}</table></div>`;
+    return `<div class="store-rich-table-wrap"><table>${rows
+        .map(row => {
+            const cells = tableCells(row);
+            return cells.length > 0
+                ? `<tr>${cells.map(cell => `<${cell.header ? "th" : "td"}>${renderStoreInline(cell.value)}</${cell.header ? "th" : "td"}>`).join("")}</tr>`
+                : "";
+        })
+        .join("")}</table></div>`;
 }
 
 function tableRows(value: string): string[] {
-    const tagged = Array.from(value.matchAll(/\[tr\]([\s\S]*?)\[\/tr\]/gi)).map(match => match[1].trim()).filter(Boolean);
+    const tagged = Array.from(value.matchAll(/\[tr\]([\s\S]*?)\[\/tr\]/gi))
+        .map(match => match[1].trim())
+        .filter(Boolean);
     if (tagged.length > 0) {
         return tagged;
     }
 
-    return value.split("\n").map(line => line.trim()).filter(Boolean);
+    return value
+        .split("\n")
+        .map(line => line.trim())
+        .filter(Boolean);
 }
 
 function tableCells(row: string): Array<{ value: string; header: boolean }> {
@@ -512,14 +607,23 @@ function tableCells(row: string): Array<{ value: string; header: boolean }> {
 }
 
 function looksLikePipeTable(value: string): boolean {
-    const rows = value.split("\n").map(row => row.trim()).filter(Boolean);
+    const rows = value
+        .split("\n")
+        .map(row => row.trim())
+        .filter(Boolean);
     return rows.length >= 2 && rows.every(row => row.includes("|"));
 }
 
 function pipeTableToBbcode(value: string): string {
     return value
         .split("\n")
-        .map(row => `[tr]${row.split("|").map(cell => `[td]${cell.trim()}[/td]`).join("")}[/tr]`)
+        .map(
+            row =>
+                `[tr]${row
+                    .split("|")
+                    .map(cell => `[td]${cell.trim()}[/td]`)
+                    .join("")}[/tr]`
+        )
         .join("\n");
 }
 
@@ -535,9 +639,8 @@ function isStructuralBoundary(value: string): boolean {
 }
 
 function findClose(value: string, startIndex: number, tag: string): { start: number; end: number } | null {
-    const pattern = tag === "list"
-        ? /\[\/?(?:list|olist)(?:[^\]]*)\]/gi
-        : new RegExp(`\\[\\/?${tag}(?:[^\\]]*)\\]`, "gi");
+    const pattern =
+        tag === "list" ? /\[\/?(?:list|olist)(?:[^\]]*)\]/gi : new RegExp(`\\[\\/?${tag}(?:[^\\]]*)\\]`, "gi");
     pattern.lastIndex = startIndex;
     let depth = 1;
     let match: RegExpExecArray | null;
@@ -557,7 +660,10 @@ function findClose(value: string, startIndex: number, tag: string): { start: num
 }
 
 function replaceInlinePair(value: string, bbTag: string, htmlTag: string): string {
-    return value.replace(new RegExp(`\\[${bbTag}\\]([\\s\\S]*?)\\[\\/${bbTag}\\]`, "gi"), `<${htmlTag}>$1</${htmlTag}>`);
+    return value.replace(
+        new RegExp(`\\[${bbTag}\\]([\\s\\S]*?)\\[\\/${bbTag}\\]`, "gi"),
+        `<${htmlTag}>$1</${htmlTag}>`
+    );
 }
 
 function stripUnknownBbcode(value: string): string {
@@ -583,10 +689,7 @@ function tagAttribute(attrs?: string): string {
         return equals[2];
     }
 
-    return attributeValue(raw, "value")
-        ?? attributeValue(raw, "align")
-        ?? attributeValue(raw, "start")
-        ?? raw.trim();
+    return attributeValue(raw, "value") ?? attributeValue(raw, "align") ?? attributeValue(raw, "start") ?? raw.trim();
 }
 
 function safeHeadingLevel(value?: string): number {
@@ -613,11 +716,7 @@ function safeIndentLevel(value?: string): number {
 }
 
 function isDisclosureTag(tag: string): boolean {
-    return tag === "details"
-        || tag === "spoiler"
-        || tag === "hidden"
-        || tag === "collapse"
-        || tag === "accordion";
+    return tag === "details" || tag === "spoiler" || tag === "hidden" || tag === "collapse" || tag === "accordion";
 }
 
 function disclosureLabel(tag: string, attrs: string): string {
@@ -630,18 +729,20 @@ function disclosureLabel(tag: string, attrs: string): string {
 }
 
 function isCalloutTag(tag: string): boolean {
-    return tag === "note"
-        || tag === "info"
-        || tag === "warning"
-        || tag === "important"
-        || tag === "tip"
-        || tag === "box"
-        || tag === "panel"
-        || tag === "fieldset"
-        || tag === "notice"
-        || tag === "success"
-        || tag === "danger"
-        || tag === "error";
+    return (
+        tag === "note" ||
+        tag === "info" ||
+        tag === "warning" ||
+        tag === "important" ||
+        tag === "tip" ||
+        tag === "box" ||
+        tag === "panel" ||
+        tag === "fieldset" ||
+        tag === "notice" ||
+        tag === "success" ||
+        tag === "danger" ||
+        tag === "error"
+    );
 }
 
 function calloutTone(tag: string): "note" | "tip" | "warning" | "box" {
@@ -680,12 +781,14 @@ function calloutLabel(tag: string, attrs: string): string {
 
 function isOrderedListAttribute(value?: string): boolean {
     const normalized = (value ?? "").trim().toLowerCase();
-    return normalized === "1"
-        || normalized === "decimal"
-        || normalized === "number"
-        || normalized === "ordered"
-        || normalized === "ol"
-        || /^\d+$/.test(normalized);
+    return (
+        normalized === "1" ||
+        normalized === "decimal" ||
+        normalized === "number" ||
+        normalized === "ordered" ||
+        normalized === "ol" ||
+        /^\d+$/.test(normalized)
+    );
 }
 
 function safeListStart(value?: string): number | undefined {
@@ -702,7 +805,9 @@ function safeInlineLabel(value?: string): string {
 }
 
 function safeColor(value?: string): string | null {
-    const color = decodeHtmlEntities(value ?? "").trim().replace(/^["']|["']$/g, "");
+    const color = decodeHtmlEntities(value ?? "")
+        .trim()
+        .replace(/^["']|["']$/g, "");
     if (/^#[0-9a-f]{3}(?:[0-9a-f]{3})?$/i.test(color)) {
         return color;
     }
@@ -711,7 +816,9 @@ function safeColor(value?: string): string | null {
         return color;
     }
 
-    if (/^(?:black|white|gray|grey|red|green|blue|yellow|orange|purple|pink|cyan|teal|lime|silver|gold)$/i.test(color)) {
+    if (
+        /^(?:black|white|gray|grey|red|green|blue|yellow|orange|purple|pink|cyan|teal|lime|silver|gold)$/i.test(color)
+    ) {
         return color.toLowerCase();
     }
 
@@ -719,7 +826,9 @@ function safeColor(value?: string): string | null {
 }
 
 function safeFontSize(value?: string): string | null {
-    const size = decodeHtmlEntities(value ?? "").trim().replace(/^["']|["']$/g, "");
+    const size = decodeHtmlEntities(value ?? "")
+        .trim()
+        .replace(/^["']|["']$/g, "");
     const relative = Number.parseInt(size, 10);
     if (Number.isFinite(relative) && relative >= 1 && relative <= 7) {
         const scale = [0.82, 0.92, 1, 1.12, 1.22, 1.32, 1.42][relative - 1];
@@ -749,7 +858,9 @@ function safeFontSize(value?: string): string | null {
 }
 
 function safeFontClass(value?: string): "mono" | "serif" | "sans" | null {
-    const font = decodeHtmlEntities(value ?? "").trim().toLowerCase();
+    const font = decodeHtmlEntities(value ?? "")
+        .trim()
+        .toLowerCase();
     if (!font) {
         return null;
     }
@@ -770,7 +881,9 @@ function safeFontClass(value?: string): "mono" | "serif" | "sans" | null {
 }
 
 function safeUrl(value?: string): string | null {
-    let raw = decodeHtmlEntities(value ?? "").trim().replace(/^["']|["']$/g, "");
+    let raw = decodeHtmlEntities(value ?? "")
+        .trim()
+        .replace(/^["']|["']$/g, "");
     if (!raw) {
         return null;
     }
@@ -796,13 +909,15 @@ function decodeHtmlEntities(value: string): string {
         gt: ">",
         lt: "<",
         nbsp: " ",
-        quot: "\""
+        quot: '"'
     };
 
     return value.replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (match, entity: string) => {
         const lower = entity.toLowerCase();
         if (lower.startsWith("#")) {
-            const code = lower.startsWith("#x") ? Number.parseInt(lower.slice(2), 16) : Number.parseInt(lower.slice(1), 10);
+            const code = lower.startsWith("#x")
+                ? Number.parseInt(lower.slice(2), 16)
+                : Number.parseInt(lower.slice(1), 10);
             // Anything past the last Unicode code point becomes the replacement character.
             return code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : "\ufffd";
         }

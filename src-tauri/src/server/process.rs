@@ -4,7 +4,7 @@
 pub(crate) fn any_running(names: &[&str], subject: &str, purpose: &str) -> Result<bool, String> {
     // This system-wide snapshot does not prevent a later launch.
     use windows::Win32::Foundation::{
-        CloseHandle, GetLastError, HANDLE, INVALID_HANDLE_VALUE, ERROR_NO_MORE_FILES,
+        CloseHandle, GetLastError, ERROR_NO_MORE_FILES, HANDLE, INVALID_HANDLE_VALUE,
     };
     use windows::Win32::System::Diagnostics::ToolHelp::{
         CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W,
@@ -14,7 +14,9 @@ pub(crate) fn any_running(names: &[&str], subject: &str, purpose: &str) -> Resul
     struct SnapshotHandle(HANDLE);
     impl Drop for SnapshotHandle {
         fn drop(&mut self) {
-            unsafe { CloseHandle(self.0); }
+            unsafe {
+                CloseHandle(self.0);
+            }
         }
     }
 
@@ -45,10 +47,15 @@ pub(crate) fn any_running(names: &[&str], subject: &str, purpose: &str) -> Resul
                 ))
             };
         }
-        let end = entry.szExeFile.iter().position(|character| *character == 0)
+        let end = entry
+            .szExeFile
+            .iter()
+            .position(|character| *character == 0)
             .ok_or_else(unreadable)?;
         let name = String::from_utf16(&entry.szExeFile[..end]).map_err(|_| unreadable())?;
-        running |= names.iter().any(|candidate| name.eq_ignore_ascii_case(candidate));
+        running |= names
+            .iter()
+            .any(|candidate| name.eq_ignore_ascii_case(candidate));
         present = unsafe { Process32NextW(handle.0, &mut entry) }.as_bool();
     }
 }
@@ -78,7 +85,8 @@ pub(crate) fn interrupt(process_id: u32) -> Result<(), String> {
     use std::sync::Once;
     use windows::Win32::Foundation::BOOL;
     use windows::Win32::System::Console::{
-        AttachConsole, FreeConsole, GenerateConsoleCtrlEvent, SetConsoleCtrlHandler, CTRL_BREAK_EVENT, CTRL_C_EVENT,
+        AttachConsole, FreeConsole, GenerateConsoleCtrlEvent, SetConsoleCtrlHandler,
+        CTRL_BREAK_EVENT, CTRL_C_EVENT,
     };
 
     // The event reaches every process on the server console, including Manager while it is
@@ -87,14 +95,17 @@ pub(crate) fn interrupt(process_id: u32) -> Result<(), String> {
         BOOL::from(event == CTRL_C_EVENT || event == CTRL_BREAK_EVENT)
     }
     static HANDLER: Once = Once::new();
-    HANDLER.call_once(|| unsafe { SetConsoleCtrlHandler(Some(ignore_interrupt), true); });
+    HANDLER.call_once(|| unsafe {
+        SetConsoleCtrlHandler(Some(ignore_interrupt), true);
+    });
 
     let failure = unsafe {
         FreeConsole();
         let failure = if !AttachConsole(process_id).as_bool() {
             Some(std::io::Error::last_os_error())
         } else {
-            let failure = (!GenerateConsoleCtrlEvent(CTRL_C_EVENT, 0).as_bool()).then(std::io::Error::last_os_error);
+            let failure = (!GenerateConsoleCtrlEvent(CTRL_C_EVENT, 0).as_bool())
+                .then(std::io::Error::last_os_error);
             FreeConsole();
             failure
         };
@@ -104,7 +115,9 @@ pub(crate) fn interrupt(process_id: u32) -> Result<(), String> {
         failure
     };
     match failure {
-        Some(error) => Err(format!("Could not send Ctrl+C to the server console: {error}")),
+        Some(error) => Err(format!(
+            "Could not send Ctrl+C to the server console: {error}"
+        )),
         None => Ok(()),
     }
 }

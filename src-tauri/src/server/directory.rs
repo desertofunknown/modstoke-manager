@@ -14,8 +14,14 @@ pub struct DirectoryPackage {
 #[derive(Clone, Deserialize, Serialize, PartialEq)]
 #[serde(tag = "kind", rename_all = "lowercase", deny_unknown_fields)]
 pub enum JoinTarget {
-    Lobby { #[serde(rename = "lobbyId")] lobby_id: String },
-    Dedicated { address: String, port: u16 },
+    Lobby {
+        #[serde(rename = "lobbyId")]
+        lobby_id: String,
+    },
+    Dedicated {
+        address: String,
+        port: u16,
+    },
 }
 
 #[derive(Clone, Deserialize, Serialize, PartialEq)]
@@ -82,14 +88,21 @@ pub struct ServerHistory {
 }
 
 fn valid_id(id: &str) -> bool {
-    id.len() == 36 && id.bytes().enumerate().all(|(i, byte)| {
-        if [8, 13, 18, 23].contains(&i) { byte == b'-' } else { byte.is_ascii_hexdigit() }
-    })
+    id.len() == 36
+        && id.bytes().enumerate().all(|(i, byte)| {
+            if [8, 13, 18, 23].contains(&i) {
+                byte == b'-'
+            } else {
+                byte.is_ascii_hexdigit()
+            }
+        })
 }
 
 fn text(value: &str, limit: usize, required: bool) -> Result<(), String> {
-    if value.chars().count() > limit || value.chars().any(char::is_control)
-        || (required && value.trim().is_empty()) {
+    if value.chars().count() > limit
+        || value.chars().any(char::is_control)
+        || (required && value.trim().is_empty())
+    {
         return Err("The directory returned invalid text.".into());
     }
     Ok(())
@@ -97,7 +110,10 @@ fn text(value: &str, limit: usize, required: bool) -> Result<(), String> {
 
 fn timestamp(value: &str) -> Result<(), String> {
     text(value, 40, true)?;
-    if value.len() < 20 || !value.contains('T') || !(value.ends_with('Z') || value.ends_with("+00:00")) {
+    if value.len() < 20
+        || !value.contains('T')
+        || !(value.ends_with('Z') || value.ends_with("+00:00"))
+    {
         return Err("The directory returned an invalid UTC timestamp.".into());
     }
     Ok(())
@@ -111,13 +127,17 @@ fn measure(value: Option<f64>, maximum: f64) -> Result<(), String> {
 }
 
 fn packages(values: &[DirectoryPackage], maximum: usize) -> Result<(), String> {
-    if values.len() > maximum { return Err("The directory returned too many packages.".into()); }
+    if values.len() > maximum {
+        return Err("The directory returned too many packages.".into());
+    }
     let mut ids = HashSet::new();
     for package in values {
         text(&package.id, 100, true)?;
         text(&package.version, 80, true)?;
-        if package.id.trim() != package.id || package.version.trim() != package.version
-            || !ids.insert(package.id.to_lowercase()) {
+        if package.id.trim() != package.id
+            || package.version.trim() != package.version
+            || !ids.insert(package.id.to_lowercase())
+        {
             return Err("The directory returned ambiguous package requirements.".into());
         }
     }
@@ -125,14 +145,25 @@ fn packages(values: &[DirectoryPackage], maximum: usize) -> Result<(), String> {
 }
 
 fn public_ipv4(address: &str) -> Result<Ipv4Addr, String> {
-    let ip: Ipv4Addr = address.parse().map_err(|_| "The server must advertise a public IPv4 address.")?;
+    let ip: Ipv4Addr = address
+        .parse()
+        .map_err(|_| "The server must advertise a public IPv4 address.")?;
     let [a, b, c, _] = ip.octets();
-    if ip.to_string() != address || a == 0 || a == 10 || a == 127 || a >= 224
-        || (a == 100 && (64..=127).contains(&b)) || (a == 169 && b == 254)
-        || (a == 172 && (16..=31).contains(&b)) || (a == 192 && b == 168)
+    if ip.to_string() != address
+        || a == 0
+        || a == 10
+        || a == 127
+        || a >= 224
+        || (a == 100 && (64..=127).contains(&b))
+        || (a == 169 && b == 254)
+        || (a == 172 && (16..=31).contains(&b))
+        || (a == 192 && b == 168)
         || (a == 192 && b == 0 && (c == 0 || c == 2))
-        || (a == 192 && b == 88 && c == 99) || (a == 198 && (b == 18 || b == 19))
-        || (a == 198 && b == 51 && c == 100) || (a == 203 && b == 0 && c == 113) {
+        || (a == 192 && b == 88 && c == 99)
+        || (a == 198 && (b == 18 || b == 19))
+        || (a == 198 && b == 51 && c == 100)
+        || (a == 203 && b == 0 && c == 113)
+    {
         return Err("The server must advertise a public IPv4 address.".into());
     }
     Ok(ip)
@@ -141,14 +172,20 @@ fn public_ipv4(address: &str) -> Result<Ipv4Addr, String> {
 fn validate_join(join: &JoinTarget) -> Result<(), String> {
     match join {
         JoinTarget::Lobby { lobby_id } => {
-            if lobby_id.is_empty() || lobby_id.len() > 20 || !lobby_id.bytes().all(|c| c.is_ascii_digit())
-                || lobby_id.starts_with('0') || lobby_id.parse::<u64>().ok().filter(|id| *id > 0).is_none() {
+            if lobby_id.is_empty()
+                || lobby_id.len() > 20
+                || !lobby_id.bytes().all(|c| c.is_ascii_digit())
+                || lobby_id.starts_with('0')
+                || lobby_id.parse::<u64>().ok().filter(|id| *id > 0).is_none()
+            {
                 return Err("The directory returned an invalid Steam lobby ID.".into());
             }
         }
         JoinTarget::Dedicated { address, port } => {
             public_ipv4(address)?;
-            if *port == 0 { return Err("The directory returned an invalid game connection port.".into()); }
+            if *port == 0 {
+                return Err("The directory returned an invalid game connection port.".into());
+            }
         }
     }
     Ok(())
@@ -162,15 +199,26 @@ fn validate_server(server: &CommunityServer) -> Result<(), String> {
     text(&server.host_label, 80, true)?;
     text(&server.description, 800, false)?;
     text(&server.region, 40, false)?;
-    for value in [&server.first_seen, &server.last_seen].into_iter().flatten() { timestamp(value)?; }
-    if let Some(value) = &server.game_build { text(value, 80, false)?; }
-    if let Some(value) = &server.settings.difficulty { text(value, 80, false)?; }
+    for value in [&server.first_seen, &server.last_seen]
+        .into_iter()
+        .flatten()
+    {
+        timestamp(value)?;
+    }
+    if let Some(value) = &server.game_build {
+        text(value, 80, false)?;
+    }
+    if let Some(value) = &server.settings.difficulty {
+        text(value, 80, false)?;
+    }
     measure(server.players_current.map(f64::from), 10000.0)?;
     measure(server.players_max.map(f64::from), 10000.0)?;
     measure(server.host_median_latency_ms, 60000.0)?;
     packages(&server.components, 64)?;
     packages(&server.required_mods, 128)?;
-    if let Some(join) = &server.join { validate_join(join)?; }
+    if let Some(join) = &server.join {
+        validate_join(join)?;
+    }
     Ok(())
 }
 
@@ -179,24 +227,43 @@ async fn fetch<T: DeserializeOwned>(suffix: &str, limit: usize) -> Result<T, Str
         .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(15))
         .user_agent(concat!("Modstoke-Manager/", env!("CARGO_PKG_VERSION")))
-        .build().map_err(|_| "Could not initialize the directory connection.")?;
-    let mut response = client.get(format!("{API}{suffix}")).send().await
-        .map_err(|_| "Could not reach the community directory. Check your connection and try again.")?;
+        .build()
+        .map_err(|_| "Could not initialize the directory connection.")?;
+    let mut response = client
+        .get(format!("{API}{suffix}"))
+        .send()
+        .await
+        .map_err(|_| {
+            "Could not reach the community directory. Check your connection and try again."
+        })?;
     if response.status() == reqwest::StatusCode::NOT_FOUND {
         return Err("This server is no longer listed in the community directory.".into());
     }
     if !response.status().is_success() {
-        return Err(format!("The community directory returned HTTP {}. Try again later.", response.status().as_u16()));
+        return Err(format!(
+            "The community directory returned HTTP {}. Try again later.",
+            response.status().as_u16()
+        ));
     }
-    if response.content_length().is_some_and(|size| size > limit as u64) {
+    if response
+        .content_length()
+        .is_some_and(|size| size > limit as u64)
+    {
         return Err("The community directory response is too large.".into());
     }
     let mut bytes = Vec::new();
-    while let Some(chunk) = response.chunk().await.map_err(|_| "Could not read the directory response.")? {
-        if bytes.len() + chunk.len() > limit { return Err("The community directory response is too large.".into()); }
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(|_| "Could not read the directory response.")?
+    {
+        if bytes.len() + chunk.len() > limit {
+            return Err("The community directory response is too large.".into());
+        }
         bytes.extend_from_slice(&chunk);
     }
-    serde_json::from_slice(&bytes).map_err(|_| "The community directory returned an unsupported response.".into())
+    serde_json::from_slice(&bytes)
+        .map_err(|_| "The community directory returned an unsupported response.".into())
 }
 
 #[tauri::command]
@@ -209,14 +276,18 @@ pub async fn list_community_servers() -> Result<ServerList, String> {
     let mut ids = HashSet::new();
     for server in &result.servers {
         validate_server(server)?;
-        if !ids.insert(server.id.to_lowercase()) { return Err("The directory returned duplicate server IDs.".into()); }
+        if !ids.insert(server.id.to_lowercase()) {
+            return Err("The directory returned duplicate server IDs.".into());
+        }
     }
     Ok(result)
 }
 
 #[tauri::command]
 pub async fn get_community_server(server_id: String) -> Result<CommunityServer, String> {
-    if !valid_id(&server_id) { return Err("Invalid community server ID.".into()); }
+    if !valid_id(&server_id) {
+        return Err("Invalid community server ID.".into());
+    }
     let result: ServerDetail = fetch(&format!("/servers/{server_id}"), 64 * 1024).await?;
     if result.schema_version != 1 || !result.server.id.eq_ignore_ascii_case(&server_id) {
         return Err("The directory returned an unexpected server.".into());
@@ -227,9 +298,14 @@ pub async fn get_community_server(server_id: String) -> Result<CommunityServer, 
 
 #[tauri::command]
 pub async fn get_community_server_history(server_id: String) -> Result<ServerHistory, String> {
-    if !valid_id(&server_id) { return Err("Invalid community server ID.".into()); }
+    if !valid_id(&server_id) {
+        return Err("Invalid community server ID.".into());
+    }
     let result: ServerHistory = fetch(&format!("/servers/{server_id}/history"), 256 * 1024).await?;
-    if result.schema_version != 1 || !result.server_id.eq_ignore_ascii_case(&server_id) || result.samples.len() > 744 {
+    if result.schema_version != 1
+        || !result.server_id.eq_ignore_ascii_case(&server_id)
+        || result.samples.len() > 744
+    {
         return Err("The directory returned unsupported server history.".into());
     }
     for sample in &result.samples {
@@ -245,9 +321,15 @@ pub struct PendingJoin(Mutex<Option<String>>);
 
 // Validate the original argument, before any URL parser can normalize a path.
 pub fn receive_arguments(app: &tauri::AppHandle, arguments: &[String]) {
-    if arguments.len() != 2 { return; }
-    let Some(id) = arguments[1].strip_prefix("modstoke://join/") else { return; };
-    if !valid_id(id) { return; }
+    if arguments.len() != 2 {
+        return;
+    }
+    let Some(id) = arguments[1].strip_prefix("modstoke://join/") else {
+        return;
+    };
+    if !valid_id(id) {
+        return;
+    }
     let state = app.state::<PendingJoin>();
     if let Ok(mut pending) = state.0.lock() {
         *pending = Some(id.to_lowercase());
@@ -256,30 +338,57 @@ pub fn receive_arguments(app: &tauri::AppHandle, arguments: &[String]) {
 }
 
 #[tauri::command]
-pub fn take_pending_community_join(state: tauri::State<'_, PendingJoin>) -> Result<Option<String>, String> {
-    state.0.lock().map(|mut pending| pending.take()).map_err(|_| "Could not read the requested server.".into())
+pub fn take_pending_community_join(
+    state: tauri::State<'_, PendingJoin>,
+) -> Result<Option<String>, String> {
+    state
+        .0
+        .lock()
+        .map(|mut pending| pending.take())
+        .map_err(|_| "Could not read the requested server.".into())
 }
 
 #[tauri::command]
-pub async fn join_community_server(app: tauri::AppHandle, expected_server: CommunityServer, game_root: String) -> Result<String, String> {
+pub async fn join_community_server(
+    app: tauri::AppHandle,
+    expected_server: CommunityServer,
+    game_root: String,
+) -> Result<String, String> {
     validate_server(&expected_server)?;
     let fresh = get_community_server(expected_server.id.clone()).await?;
-    if !fresh.online { return Err("This server is offline. Refresh before trying again.".into()); }
-    if fresh.name != expected_server.name || fresh.host_label != expected_server.host_label
-        || fresh.join != expected_server.join || fresh.required_mods != expected_server.required_mods
-        || fresh.components != expected_server.components || fresh.settings != expected_server.settings
-        || fresh.game_build != expected_server.game_build {
+    if !fresh.online {
+        return Err("This server is offline. Refresh before trying again.".into());
+    }
+    if fresh.name != expected_server.name
+        || fresh.host_label != expected_server.host_label
+        || fresh.join != expected_server.join
+        || fresh.required_mods != expected_server.required_mods
+        || fresh.components != expected_server.components
+        || fresh.settings != expected_server.settings
+        || fresh.game_build != expected_server.game_build
+    {
         return Err("The server details changed. Refresh and review them before joining.".into());
     }
-    let join = fresh.join.ok_or("This server has not advertised a join target.")?;
+    let join = fresh
+        .join
+        .ok_or("This server has not advertised a join target.")?;
     validate_join(&join)?;
-    let selected = crate::installation_profiles::read_installation_profiles(app).await?.selected
+    let selected = crate::installation_profiles::read_installation_profiles(app)
+        .await?
+        .selected
         .ok_or("Select your player installation before joining.")?;
-    if !selected.available || selected.target.kind != crate::installation_profiles::TargetKind::Player
-        || selected.root.as_deref() != Some(game_root.as_str()) {
-        return Err("The selected player installation changed or is unavailable. Review it before joining.".into());
+    if !selected.available
+        || selected.target.kind != crate::installation_profiles::TargetKind::Player
+        || selected.root.as_deref() != Some(game_root.as_str())
+    {
+        return Err(
+            "The selected player installation changed or is unavailable. Review it before joining."
+                .into(),
+        );
     }
-    let steam_game = crate::steam::get_steam_path().await.ok_or("Could not verify Steam's game installation. Open Steam and try again.")?;
+    let steam_game = crate::steam::get_steam_path()
+        .await
+        .ok_or("Could not verify Steam's game installation. Open Steam and try again.")?;
     tauri::async_runtime::spawn_blocking(move || {
         let root = std::fs::canonicalize(&game_root).map_err(|_| "The player installation is unavailable.")?;
         let steam_root = Path::new(&steam_game).parent().and_then(|path| std::fs::canonicalize(path).ok())

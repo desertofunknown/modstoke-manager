@@ -6,7 +6,7 @@ import { BaseZipInstaller } from "./baseZipInstaller";
 import { getDirectoryPath, processName, processProgress } from "../store";
 import { TempFileCache } from "../tempFileCache";
 import { downloadToCache, unzip } from "../utils";
-import * as fs from "@tauri-apps/plugin-fs"
+import * as fs from "@tauri-apps/plugin-fs";
 
 export type LoaderManifestFile = {
     path: string;
@@ -77,14 +77,14 @@ export class OpenAcaiLoaderInstaller extends BaseZipInstaller {
     }
 
     public async install(): Promise<void> {
-        const manifest = this.manifest ?? await fetchLatestLoaderManifest();
+        const manifest = this.manifest ?? (await fetchLatestLoaderManifest());
         await downloadVerifyAndInstallLoader(manifest);
         this.manifest = null;
     }
 
     public async getTargetVersion(): Promise<string | null> {
         try {
-            return (this.manifest ?? await fetchLatestLoaderManifest()).version;
+            return (this.manifest ?? (await fetchLatestLoaderManifest())).version;
         } catch (error) {
             console.warn("Failed to get latest Modstoke Loader version", error);
             return null;
@@ -101,7 +101,7 @@ export async function fetchLatestLoaderManifest(): Promise<LoaderUpdateManifest>
             throw new Error(`Failed to fetch Modstoke Loader manifest: ${response.status}`);
         }
 
-        const manifest = validateLoaderManifest(await response.json() as LoaderUpdateManifest, "remote");
+        const manifest = validateLoaderManifest((await response.json()) as LoaderUpdateManifest, "remote");
         await writeCachedLatestManifest(manifest);
         return manifest;
     } catch (error) {
@@ -115,7 +115,7 @@ export async function fetchLatestLoaderManifest(): Promise<LoaderUpdateManifest>
 }
 
 export async function verifyInstalledLoader(manifest?: LoaderUpdateManifest): Promise<LoaderIntegrityReport> {
-    manifest = manifest ?? await fetchLatestLoaderManifest();
+    manifest = manifest ?? (await fetchLatestLoaderManifest());
     const gameRoot = await getDirectoryPath();
     const installedVersion = await getInstalledLoaderVersion();
     const issues: LoaderIntegrityIssue[] = [];
@@ -127,7 +127,7 @@ export async function verifyInstalledLoader(manifest?: LoaderUpdateManifest): Pr
 
     for (const [index, file] of manifest.files.entries()) {
         const installedPath = await path.join(gameRoot, file.path);
-        if (!await fs.exists(installedPath)) {
+        if (!(await fs.exists(installedPath))) {
             issues.push({
                 path: file.path,
                 reason: "missing",
@@ -152,10 +152,12 @@ export async function verifyInstalledLoader(manifest?: LoaderUpdateManifest): Pr
         processProgress.set(((index + 1) / Math.max(totalFiles, 1)) * 100);
     }
 
-    const versionOutdated = !!(installedVersion
-        && semver.valid(installedVersion)
-        && semver.valid(manifest.version)
-        && semver.lt(installedVersion, manifest.version));
+    const versionOutdated = !!(
+        installedVersion &&
+        semver.valid(installedVersion) &&
+        semver.valid(manifest.version) &&
+        semver.lt(installedVersion, manifest.version)
+    );
 
     const needsUpdate = !installedVersion || issues.length > 0;
 
@@ -183,9 +185,16 @@ export async function ensureLatestOpenAcaiLoader(atLaunch = false): Promise<Load
     }
 
     const installed = report.installedVersion;
-    if (installed && semver.valid(installed) && semver.valid(manifest.version) && semver.gt(installed, manifest.version)) {
+    if (
+        installed &&
+        semver.valid(installed) &&
+        semver.valid(manifest.version) &&
+        semver.gt(installed, manifest.version)
+    ) {
         if (atLaunch) return report;
-        throw new Error(`The published Modstoke Loader (${manifest.version}) is older than the installed one (${installed}). Nothing was changed.`);
+        throw new Error(
+            `The published Modstoke Loader (${manifest.version}) is older than the installed one (${installed}). Nothing was changed.`
+        );
     }
     if (atLaunch && installed !== manifest.version) {
         return report;
@@ -194,9 +203,7 @@ export async function ensureLatestOpenAcaiLoader(atLaunch = false): Promise<Load
     return await downloadVerifyAndInstallLoader(manifest);
 }
 
-export async function downloadVerifyAndInstallLoader(
-    manifest: LoaderUpdateManifest
-): Promise<LoaderIntegrityReport> {
+export async function downloadVerifyAndInstallLoader(manifest: LoaderUpdateManifest): Promise<LoaderIntegrityReport> {
     const gameRoot = await getDirectoryPath();
 
     try {
@@ -235,7 +242,7 @@ export async function downloadVerifyAndInstallLoader(
 export async function getInstalledLoaderVersion(): Promise<string | null> {
     try {
         const manifestPath = await path.join(await getDirectoryPath(), INSTALLED_MANIFEST_PATH);
-        if (!await fs.exists(manifestPath)) {
+        if (!(await fs.exists(manifestPath))) {
             return null;
         }
 
@@ -251,8 +258,14 @@ async function hashFile(filePath: string): Promise<string> {
 }
 
 function validateLoaderManifest(manifest: LoaderUpdateManifest, source: LoaderManifestSource): LoaderUpdateManifest {
-    if (manifest.schema !== 1 || !manifest.version || !manifest.package?.downloadUrl || !manifest.package?.sha256
-        || !Array.isArray(manifest.files) || manifest.files.length === 0) {
+    if (
+        manifest.schema !== 1 ||
+        !manifest.version ||
+        !manifest.package?.downloadUrl ||
+        !manifest.package?.sha256 ||
+        !Array.isArray(manifest.files) ||
+        manifest.files.length === 0
+    ) {
         throw new Error("Modstoke Loader manifest is missing required update metadata.");
     }
 
@@ -260,9 +273,14 @@ function validateLoaderManifest(manifest: LoaderUpdateManifest, source: LoaderMa
     const paths = new Set<string>();
     for (const file of manifest.files) {
         const parts = typeof file?.path === "string" ? file.path.split("/") : [];
-        if (!parts.length || parts.some(part => !part || part === "." || part === ".." || /[\\:\u0000]/.test(part))
-            || typeof file.sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(file.sha256)
-            || !Number.isSafeInteger(file.size) || file.size < 0) {
+        if (
+            !parts.length ||
+            parts.some(part => !part || part === "." || part === ".." || /[\\:\u0000]/.test(part)) ||
+            typeof file.sha256 !== "string" ||
+            !/^[a-f0-9]{64}$/i.test(file.sha256) ||
+            !Number.isSafeInteger(file.size) ||
+            file.size < 0
+        ) {
             throw new Error("Modstoke Loader manifest contains an invalid file record.");
         }
 
@@ -296,7 +314,7 @@ async function writeCachedLatestManifest(manifest: LoaderUpdateManifest): Promis
 async function readCachedLatestManifest(): Promise<LoaderUpdateManifest | null> {
     try {
         const cachePath = await path.join(await path.appCacheDir(), "downloads", CACHED_LATEST_MANIFEST_FILE);
-        if (!await fs.exists(cachePath)) {
+        if (!(await fs.exists(cachePath))) {
             return null;
         }
 

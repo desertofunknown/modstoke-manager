@@ -52,14 +52,29 @@ pub(super) struct InspectedPack {
     pub(super) archives: Vec<native_archive::NativeArchive>,
 }
 
-pub(super) fn describe_archive(archive: &native_archive::NativeArchive) -> Result<NativePackPackage, String> {
+pub(super) fn describe_archive(
+    archive: &native_archive::NativeArchive,
+) -> Result<NativePackPackage, String> {
     let mut package = NativePackPackage {
-        id: archive.id.clone(), name: archive.name.clone(), version: archive.version.clone(),
-        folder: archive.package_path.rsplit('/').next().ok_or("The native archive has no package folder.")?.into(),
-        required: archive.required.iter().map(|dependency| NativePackDependency {
-            id: dependency.id.clone(), version: dependency.version.clone(),
-        }).collect(),
-        sha256: archive.sha256.clone(), size: archive.size,
+        id: archive.id.clone(),
+        name: archive.name.clone(),
+        version: archive.version.clone(),
+        folder: archive
+            .package_path
+            .rsplit('/')
+            .next()
+            .ok_or("The native archive has no package folder.")?
+            .into(),
+        required: archive
+            .required
+            .iter()
+            .map(|dependency| NativePackDependency {
+                id: dependency.id.clone(),
+                version: dependency.version.clone(),
+            })
+            .collect(),
+        sha256: archive.sha256.clone(),
+        size: archive.size,
     };
     canonicalize_package(&mut package)?;
     Ok(package)
@@ -82,12 +97,22 @@ fn canonicalize_package(package: &mut NativePackPackage) -> Result<(), String> {
     native_archive::validate_version(&package.version)?;
     native_archive::validate_hash(&package.sha256)?;
     native_archive::validate_package_folder(&package.folder)?;
-    native_archive::validate_path(&format!("{}/Mods/{}", crate::native_root::ROOT, package.folder))?;
+    native_archive::validate_path(&format!(
+        "{}/Mods/{}",
+        crate::native_root::ROOT,
+        package.folder
+    ))?;
     if package.size == 0 || package.size > MAX_ARCHIVE_BYTES {
-        return Err(format!("Package {} must describe an archive of 1 byte to 256 MiB.", package.id));
+        return Err(format!(
+            "Package {} must describe an archive of 1 byte to 256 MiB.",
+            package.id
+        ));
     }
     if package.required.len() > 64 {
-        return Err(format!("Package {} declares more than 64 required dependencies.", package.id));
+        return Err(format!(
+            "Package {} declares more than 64 required dependencies.",
+            package.id
+        ));
     }
     let mut dependencies = BTreeSet::new();
     for dependency in &package.required {
@@ -97,14 +122,21 @@ fn canonicalize_package(package: &mut NativePackPackage) -> Result<(), String> {
             return Err(format!("Package {} cannot require itself.", package.id));
         }
         if !dependencies.insert(dependency.id.to_ascii_lowercase()) {
-            return Err(format!("Package {} repeats required dependency {}.", package.id, dependency.id));
+            return Err(format!(
+                "Package {} repeats required dependency {}.",
+                package.id, dependency.id
+            ));
         }
     }
-    package.required.sort_by_cached_key(|dependency| dependency.id.to_ascii_lowercase());
+    package
+        .required
+        .sort_by_cached_key(|dependency| dependency.id.to_ascii_lowercase());
     Ok(())
 }
 
-pub(super) fn canonicalize_document(mut document: NativePackDocument) -> Result<NativePackDocument, String> {
+pub(super) fn canonicalize_document(
+    mut document: NativePackDocument,
+) -> Result<NativePackDocument, String> {
     if document.format != FORMAT || document.schema_version != 1 {
         return Err("Expected a modstoke.native-pack document with schemaVersion 1.".into());
     }
@@ -118,10 +150,17 @@ pub(super) fn canonicalize_document(mut document: NativePackDocument) -> Result<
     for (index, package) in document.packages.iter_mut().enumerate() {
         canonicalize_package(package)?;
         if ids.insert(package.id.to_ascii_lowercase(), index).is_some() {
-            return Err(format!("Native pack ID conflict: package {} is selected more than once.", package.id));
+            return Err(format!(
+                "Native pack ID conflict: package {} is selected more than once.",
+                package.id
+            ));
         }
-        if let Some(other) = folders.insert(package.folder.to_ascii_lowercase(), package.id.clone()) {
-            return Err(format!("Native pack folder conflict: {} and {} both use {}.", other, package.id, package.folder));
+        if let Some(other) = folders.insert(package.folder.to_ascii_lowercase(), package.id.clone())
+        {
+            return Err(format!(
+                "Native pack folder conflict: {} and {} both use {}.",
+                other, package.id, package.folder
+            ));
         }
         if package.size > MAX_TOTAL_BYTES - total_bytes {
             return Err("The native pack exceeds 2 GiB of archive bytes.".into());
@@ -159,11 +198,15 @@ pub(super) fn canonicalize_document(mut document: NativePackDocument) -> Result<
         }
     }
     if ordered.len() != document.packages.len() {
-        let blocked: Vec<_> = ids.iter()
+        let blocked: Vec<_> = ids
+            .iter()
             .filter(|(_, index)| remaining[**index] != 0)
             .map(|(_, index)| document.packages[*index].id.as_str())
             .collect();
-        return Err(format!("A native dependency cycle prevents ordering these packages: {}.", blocked.join(", ")));
+        return Err(format!(
+            "A native dependency cycle prevents ordering these packages: {}.",
+            blocked.join(", ")
+        ));
     }
     document.packages = ordered;
     // The UI exports two-space pretty JSON followed by one newline.
@@ -196,22 +239,34 @@ pub async fn prepare_native_pack(
 ) -> Result<NativePackPreparation, String> {
     // Validate imported claims before opening any local archives.
     let expected = expected.map(parse_native_pack).transpose()?;
-    let name = expected.as_ref().map_or_else(|| name.trim().to_owned(), |document| document.name.clone());
+    let name = expected
+        .as_ref()
+        .map_or_else(|| name.trim().to_owned(), |document| document.name.clone());
     validate_pack_name(&name)?;
     if sources.is_empty() || sources.len() > MAX_PACKAGES {
         return Err("Select 1–128 native ZIP archives for the pack.".into());
     }
     for source in &sources {
         if source.trim().is_empty() || source.encode_utf16().count() > 32768 {
-            return Err("Each native archive source must be nonblank and at most 32768 UTF-16 units.".into());
+            return Err(
+                "Each native archive source must be nonblank and at most 32768 UTF-16 units."
+                    .into(),
+            );
         }
     }
-    if expected.as_ref().is_some_and(|document| document.packages.len() != sources.len()) {
+    if expected
+        .as_ref()
+        .is_some_and(|document| document.packages.len() != sources.len())
+    {
         return Err("The selected archive count does not match the native pack descriptor.".into());
     }
     // A pack describes package folders only, so any layout serves for preparation.
-    tauri::async_runtime::spawn_blocking(move || prepare_archives(name, sources, expected, crate::native_root::ROOT).map(|result| result.preparation))
-        .await.map_err(|error| format!("Native pack preparation could not finish: {error}"))?
+    tauri::async_runtime::spawn_blocking(move || {
+        prepare_archives(name, sources, expected, crate::native_root::ROOT)
+            .map(|result| result.preparation)
+    })
+    .await
+    .map_err(|error| format!("Native pack preparation could not finish: {error}"))?
 }
 
 pub(super) fn prepare_archives(
@@ -221,11 +276,18 @@ pub(super) fn prepare_archives(
     layout: &str,
 ) -> Result<InspectedPack, String> {
     validate_pack_name(&name)?;
-    if sources.is_empty() || sources.len() > MAX_PACKAGES
-        || sources.iter().any(|source| source.trim().is_empty() || source.encode_utf16().count() > 32768) {
+    if sources.is_empty()
+        || sources.len() > MAX_PACKAGES
+        || sources
+            .iter()
+            .any(|source| source.trim().is_empty() || source.encode_utf16().count() > 32768)
+    {
         return Err("Select 1–128 native ZIP paths, each at most 32768 UTF-16 units.".into());
     }
-    if expected.as_ref().is_some_and(|document| document.packages.len() != sources.len()) {
+    if expected
+        .as_ref()
+        .is_some_and(|document| document.packages.len() != sources.len())
+    {
         return Err("The selected archive count does not match the native pack descriptor.".into());
     }
     let mut total_archive_bytes = 0;
@@ -254,15 +316,30 @@ pub(super) fn prepare_archives(
         }
         let package = describe_archive(&archive)?;
         if !selected_ids.insert(package.id.to_ascii_lowercase()) {
-            return Err(format!("Native pack ID conflict: package {} is selected more than once.", package.id));
+            return Err(format!(
+                "Native pack ID conflict: package {} is selected more than once.",
+                package.id
+            ));
         }
-        if let Some(other) = selected_folders.insert(package.folder.to_ascii_lowercase(), package.id.clone()) {
-            return Err(format!("Native pack folder conflict: {} and {} both use {}.", other, package.id, package.folder));
+        if let Some(other) =
+            selected_folders.insert(package.folder.to_ascii_lowercase(), package.id.clone())
+        {
+            return Err(format!(
+                "Native pack folder conflict: {} and {} both use {}.",
+                other, package.id, package.folder
+            ));
         }
         if let Some(document) = &expected {
-            let claim = document.packages.iter()
+            let claim = document
+                .packages
+                .iter()
                 .find(|claim| claim.id.eq_ignore_ascii_case(&package.id))
-                .ok_or_else(|| format!("Selected package {} is not declared in the native pack.", package.id))?;
+                .ok_or_else(|| {
+                    format!(
+                        "Selected package {} is not declared in the native pack.",
+                        package.id
+                    )
+                })?;
             if claim.version != package.version {
                 return Err(format!("Package version conflict: the descriptor requires {} version {}, but the selected archive is version {}.", package.id, claim.version, package.version));
             }
@@ -279,11 +356,14 @@ pub(super) fn prepare_archives(
         name,
         packages,
     })?;
-    Ok(InspectedPack { preparation: NativePackPreparation {
-        // Return the imported claims after comparison, preserving their exact strings.
-        document: expected.unwrap_or(document),
-        total_archive_bytes,
-        total_decoded_bytes,
-        file_count,
-    }, archives })
+    Ok(InspectedPack {
+        preparation: NativePackPreparation {
+            // Return the imported claims after comparison, preserving their exact strings.
+            document: expected.unwrap_or(document),
+            total_archive_bytes,
+            total_decoded_bytes,
+            file_count,
+        },
+        archives,
+    })
 }

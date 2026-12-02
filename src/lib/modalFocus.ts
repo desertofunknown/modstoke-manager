@@ -4,10 +4,12 @@ type ModalFocusOptions = {
 };
 
 function isVisible(element: HTMLElement): boolean {
-    return element.isConnected
-        && !element.closest('[inert], [aria-hidden="true"]')
-        && element.getClientRects().length > 0
-        && getComputedStyle(element).visibility === "visible";
+    return (
+        element.isConnected &&
+        !element.closest('[inert], [aria-hidden="true"]') &&
+        element.getClientRects().length > 0 &&
+        getComputedStyle(element).visibility === "visible"
+    );
 }
 
 export function modalFocus(node: HTMLElement, options: ModalFocusOptions) {
@@ -28,9 +30,11 @@ export function modalFocus(node: HTMLElement, options: ModalFocusOptions) {
             return;
         }
 
-        const controls = Array.from(node.querySelectorAll<HTMLElement>(
-            'a[href], button, input, select, textarea, [tabindex], [contenteditable="true"], summary'
-        )).filter(element => element.tabIndex >= 0 && !element.matches(":disabled") && isVisible(element));
+        const controls = Array.from(
+            node.querySelectorAll<HTMLElement>(
+                'a[href], button, input, select, textarea, [tabindex], [contenteditable="true"], summary'
+            )
+        ).filter(element => element.tabIndex >= 0 && !element.matches(":disabled") && isVisible(element));
         const active = document.activeElement;
         const index = controls.findIndex(element => element === active);
         let target: HTMLElement | undefined;

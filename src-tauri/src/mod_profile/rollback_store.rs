@@ -83,12 +83,18 @@ pub(crate) fn retain_package(
                 relative_path: target.relative_path.clone(),
                 original_sha256: target.original_sha256.clone(),
                 replacement_sha256: target.replacement_sha256.clone(),
-                backup_path: target.original_sha256.as_ref().map(|_| backup_path(slot, index)),
+                backup_path: target
+                    .original_sha256
+                    .as_ref()
+                    .map(|_| backup_path(slot, index)),
             })
             .collect(),
     };
     validate_receipt(workspace_name, slot, &package)?;
-    if targets.iter().any(|target| target.originally_existed != target.original_sha256.is_some()) {
+    if targets
+        .iter()
+        .any(|target| target.originally_existed != target.original_sha256.is_some())
+    {
         return Err("The retained package has an invalid original-file state.".into());
     }
     let root = canonical_root(root)?;
@@ -101,14 +107,20 @@ pub(crate) fn retain_package(
     for (index, target) in package.targets.iter().enumerate() {
         mod_update::ensure_unmanaged(&root, &target.relative_path)?;
         if target_hash(&root, &target.relative_path)? != target.original_sha256 {
-            return Err(format!("{} changed before its pack backup could be retained.", target.relative_path.display()));
+            return Err(format!(
+                "{} changed before its pack backup could be retained.",
+                target.relative_path.display()
+            ));
         }
         let relative_backup = backup_path(slot, index);
         let saved_hash = target_hash(&workspace, &relative_backup)?;
         if let Some(expected) = &target.original_sha256 {
             if let Some(saved) = saved_hash {
                 if saved != *expected {
-                    return Err(format!("The retained original for {} has changed.", target.relative_path.display()));
+                    return Err(format!(
+                        "The retained original for {} has changed.",
+                        target.relative_path.display()
+                    ));
                 }
             } else {
                 safe_fs::copy_durable(
@@ -117,10 +129,16 @@ pub(crate) fn retain_package(
                 )?;
             }
             if target_hash(&workspace, &relative_backup)?.as_ref() != Some(expected) {
-                return Err(format!("The retained original for {} does not match its recorded hash.", target.relative_path.display()));
+                return Err(format!(
+                    "The retained original for {} does not match its recorded hash.",
+                    target.relative_path.display()
+                ));
             }
         } else if saved_hash.is_some() {
-            return Err(format!("An unexpected original backup exists at {}.", workspace.join(relative_backup).display()));
+            return Err(format!(
+                "An unexpected original backup exists at {}.",
+                workspace.join(relative_backup).display()
+            ));
         }
     }
     // Recheck all originals and immutable backups before the caller can publish
@@ -128,12 +146,22 @@ pub(crate) fn retain_package(
     for target in &package.targets {
         mod_update::ensure_unmanaged(&root, &target.relative_path)?;
         if target_hash(&root, &target.relative_path)? != target.original_sha256 {
-            return Err(format!("{} changed while its pack backup was being prepared.", target.relative_path.display()));
+            return Err(format!(
+                "{} changed while its pack backup was being prepared.",
+                target.relative_path.display()
+            ));
         }
         validate_backup(&workspace, target, false)?;
     }
     let mut remaining = MAX_RECEIPT_BYTES;
-    require_slot_receipt(&root, &workspace, workspace_name, slot, &package, &mut remaining)?;
+    require_slot_receipt(
+        &root,
+        &workspace,
+        workspace_name,
+        slot,
+        &package,
+        &mut remaining,
+    )?;
     Ok(package)
 }
 
@@ -151,16 +179,30 @@ pub(crate) fn validate_receipt(
     for (index, target) in package.targets.iter().enumerate() {
         mod_update::validate_mod_path(&target.relative_path)?;
         let key = path_key(&target.relative_path);
-        let expected_backup = target.original_sha256.as_ref().map(|_| backup_path(slot, index));
-        if key.split('/').any(|part| part.is_empty() || matches!(part, "." | ".."))
+        let expected_backup = target
+            .original_sha256
+            .as_ref()
+            .map(|_| backup_path(slot, index));
+        if key
+            .split('/')
+            .any(|part| part.is_empty() || matches!(part, "." | ".."))
             || !paths.insert(key)
             || target.original_sha256.is_none() && target.replacement_sha256.is_none()
-            || target.original_sha256.as_deref().is_some_and(|hash| !is_sha256_hex(hash))
-            || target.replacement_sha256.as_deref().is_some_and(|hash| !is_sha256_hex(hash))
+            || target
+                .original_sha256
+                .as_deref()
+                .is_some_and(|hash| !is_sha256_hex(hash))
+            || target
+                .replacement_sha256
+                .as_deref()
+                .is_some_and(|hash| !is_sha256_hex(hash))
             || target.backup_path.as_deref().map(Path::as_os_str)
                 != expected_backup.as_deref().map(Path::as_os_str)
         {
-            return Err(format!("Invalid retained pack target: {}", target.relative_path.display()));
+            return Err(format!(
+                "Invalid retained pack target: {}",
+                target.relative_path.display()
+            ));
         }
     }
     Ok(())
@@ -176,7 +218,14 @@ pub(crate) fn preflight_restore(
     let workspace = existing_workspace(&root, workspace_name)?;
     let mut remaining = MAX_RECEIPT_BYTES;
     for (slot, package) in packages {
-        require_slot_receipt(&root, &workspace, workspace_name, *slot, package, &mut remaining)?;
+        require_slot_receipt(
+            &root,
+            &workspace,
+            workspace_name,
+            *slot,
+            package,
+            &mut remaining,
+        )?;
     }
     let mut current_files = HashMap::<String, Option<String>>::new();
     // Receipts arrive in application order. Simulating reversal allows a later
@@ -223,7 +272,10 @@ pub(crate) fn restore_package(
         };
         mod_update::restore_pack_target(&root, &workspace, slot, index, &update_target)?;
         if target_hash(&root, &live)? != target.original_sha256 {
-            return Err(format!("{} changed while its original contents were being restored.", live.display()));
+            return Err(format!(
+                "{} changed while its original contents were being restored.",
+                live.display()
+            ));
         }
     }
     Ok(())
@@ -243,11 +295,16 @@ pub(crate) fn discard_workspace(
     let mut remaining = MAX_RECEIPT_BYTES;
     let mut retained = Vec::new();
     for slot in 0..MAX_PACKAGES {
-        let published = packages.iter().find(|(published_slot, _)| *published_slot == slot).map(|(_, package)| *package);
+        let published = packages
+            .iter()
+            .find(|(published_slot, _)| *published_slot == slot)
+            .map(|(_, package)| *package);
         match read_slot_receipt(&root, &workspace, workspace_name, slot, &mut remaining)? {
             Some(stored) => {
                 if published.is_some_and(|package| package != &stored.receipt.package) {
-                    return Err(format!("The retained pack receipt for slot {slot} does not match the profile."));
+                    return Err(format!(
+                        "The retained pack receipt for slot {slot} does not match the profile."
+                    ));
                 }
                 retained.push((slot, stored.receipt.package, Some(stored.sha256)));
             }
@@ -294,7 +351,10 @@ pub(crate) fn discard_workspace(
     remove_empty_directory(&workspace)
 }
 
-fn validate_packages(workspace_name: &str, packages: &[(usize, &RetainedPackage)]) -> Result<(), String> {
+fn validate_packages(
+    workspace_name: &str,
+    packages: &[(usize, &RetainedPackage)],
+) -> Result<(), String> {
     validate_workspace_name(workspace_name)?;
     if packages.len() > MAX_PACKAGES {
         return Err("The retained pack contains too many packages.".into());
@@ -319,7 +379,13 @@ fn retain_slot_receipt(
     let mut remaining = MAX_RECEIPT_BYTES;
     let mut already_recorded = false;
     for existing_slot in 0..MAX_PACKAGES {
-        if let Some(stored) = read_slot_receipt(root, workspace, workspace_name, existing_slot, &mut remaining)? {
+        if let Some(stored) = read_slot_receipt(
+            root,
+            workspace,
+            workspace_name,
+            existing_slot,
+            &mut remaining,
+        )? {
             if existing_slot == slot {
                 if stored.receipt.package != *package {
                     return Err(format!("The retained pack receipt for slot {slot} differs from this package. Its original backups were left untouched."));
@@ -349,13 +415,21 @@ fn retain_slot_receipt(
         .prefix("pending-")
         .tempfile_in(workspace)
         .map_err(|error| error.to_string())?;
-    temporary.write_all(&bytes)
+    temporary
+        .write_all(&bytes)
         .and_then(|_| temporary.as_file().sync_all())
         .map_err(|error| format!("Could not retain the pack receipt: {error}"))?;
     let temporary = temporary.into_temp_path();
     safe_fs::durable_rename(&temporary, &workspace.join(relative), false)?;
     let mut remaining = MAX_RECEIPT_BYTES;
-    require_slot_receipt(root, workspace, workspace_name, slot, package, &mut remaining)
+    require_slot_receipt(
+        root,
+        workspace,
+        workspace_name,
+        slot,
+        package,
+        &mut remaining,
+    )
 }
 
 fn require_slot_receipt(
@@ -369,7 +443,9 @@ fn require_slot_receipt(
     let stored = read_slot_receipt(root, workspace, workspace_name, slot, remaining)?
         .ok_or_else(|| format!("The retained pack receipt for slot {slot} is missing."))?;
     if stored.receipt.package != *package {
-        return Err(format!("The retained pack receipt for slot {slot} does not match the profile."));
+        return Err(format!(
+            "The retained pack receipt for slot {slot} does not match the profile."
+        ));
     }
     Ok(())
 }
@@ -391,18 +467,27 @@ fn read_slot_receipt(
         return Err("The retained pack receipts exceed their combined size limit.".into());
     }
     let mut bytes = Vec::new();
-    file.take(*remaining as u64 + 1).read_to_end(&mut bytes)
+    file.take(*remaining as u64 + 1)
+        .read_to_end(&mut bytes)
         .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
-    *remaining = remaining.checked_sub(bytes.len())
+    *remaining = remaining
+        .checked_sub(bytes.len())
         .ok_or("The retained pack receipts exceed their combined size limit.")?;
-    let receipt: SlotReceipt = serde_json::from_slice(&bytes)
-        .map_err(|error| format!("The retained pack receipt at {} is invalid: {error}", path.display()))?;
+    let receipt: SlotReceipt = serde_json::from_slice(&bytes).map_err(|error| {
+        format!(
+            "The retained pack receipt at {} is invalid: {error}",
+            path.display()
+        )
+    })?;
     if receipt.version != 1
         || receipt.slot != slot
         || receipt.workspace_name != workspace_name
         || receipt.root_sha256 != mod_update::root_identity(root)
     {
-        return Err(format!("The retained pack receipt at {} has an invalid identity.", path.display()));
+        return Err(format!(
+            "The retained pack receipt at {} has an invalid identity.",
+            path.display()
+        ));
     }
     validate_receipt(workspace_name, slot, &receipt.package)?;
     Ok(Some(StoredReceipt {
@@ -418,13 +503,18 @@ fn live_path(root: &Path, relative: &Path) -> PathBuf {
     if !native_root::is_player_data(relative) {
         return relative.to_path_buf();
     }
-    let parts: Vec<String> = relative.components().map(|part| part.as_os_str().to_string_lossy().into_owned()).collect();
+    let parts: Vec<String> = relative
+        .components()
+        .map(|part| part.as_os_str().to_string_lossy().into_owned())
+        .collect();
     let active = native_root::resolve_native_root(root, &parts[1]);
     let package = parts.iter().take(3).collect::<PathBuf>();
     if parts[0].eq_ignore_ascii_case(active) || root.join(&package).exists() {
         return relative.to_path_buf();
     }
-    std::iter::once(active.to_owned()).chain(parts.into_iter().skip(1)).collect()
+    std::iter::once(active.to_owned())
+        .chain(parts.into_iter().skip(1))
+        .collect()
 }
 
 fn receipt_path(slot: usize) -> PathBuf {
@@ -433,7 +523,8 @@ fn receipt_path(slot: usize) -> PathBuf {
 
 fn validate_workspace_name(name: &str) -> Result<(), String> {
     if !name.strip_prefix(WORKSPACE_PREFIX).is_some_and(|suffix| {
-        suffix.len() == WORKSPACE_SUFFIX_LENGTH && suffix.bytes().all(|byte| byte.is_ascii_alphanumeric())
+        suffix.len() == WORKSPACE_SUFFIX_LENGTH
+            && suffix.bytes().all(|byte| byte.is_ascii_alphanumeric())
     }) {
         return Err("Invalid retained pack folder name.".into());
     }
@@ -473,13 +564,16 @@ fn directory_exists(path: &Path) -> Result<bool, String> {
 
 fn ensure_directory(path: &Path) -> Result<(), String> {
     if !directory_exists(path)? {
-        fs::create_dir(path).map_err(|error| format!("Could not create {}: {error}", path.display()))?;
+        fs::create_dir(path)
+            .map_err(|error| format!("Could not create {}: {error}", path.display()))?;
     }
     safe_fs::validate_directory(path)
 }
 
 fn backup_path(slot: usize, index: usize) -> PathBuf {
-    PathBuf::from("backup").join(slot.to_string()).join(index.to_string())
+    PathBuf::from("backup")
+        .join(slot.to_string())
+        .join(index.to_string())
 }
 
 fn removed_path(slot: usize, index: usize) -> PathBuf {
@@ -503,9 +597,13 @@ fn open_single_file(path: &Path) -> Result<File, String> {
     #[cfg(windows)]
     {
         use std::os::windows::fs::OpenOptionsExt;
-        options.share_mode(1).custom_flags(safe_fs::FILE_FLAG_OPEN_REPARSE_POINT); // Read sharing only.
+        options
+            .share_mode(1)
+            .custom_flags(safe_fs::FILE_FLAG_OPEN_REPARSE_POINT); // Read sharing only.
     }
-    let file = options.open(path).map_err(|error| format!("Could not read {}: {error}", path.display()))?;
+    let file = options
+        .open(path)
+        .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
     require_single_file(path, &file)?;
     Ok(file)
 }
@@ -519,41 +617,75 @@ fn require_single_file(path: &Path, file: &File) -> Result<(), String> {
     {
         use std::os::windows::io::AsRawHandle;
         use windows::Win32::Foundation::HANDLE;
-        use windows::Win32::Storage::FileSystem::{GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION};
+        use windows::Win32::Storage::FileSystem::{
+            GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION,
+        };
         let mut information = BY_HANDLE_FILE_INFORMATION::default();
-        if !unsafe { GetFileInformationByHandle(HANDLE(file.as_raw_handle() as isize), &mut information) }.as_bool() {
-            return Err(format!("Could not inspect {}: {}", path.display(), io::Error::last_os_error()));
+        if !unsafe {
+            GetFileInformationByHandle(HANDLE(file.as_raw_handle() as isize), &mut information)
         }
-        if information.dwFileAttributes & safe_fs::FILE_ATTRIBUTE_REPARSE_POINT != 0 || information.nNumberOfLinks != 1 {
-            return Err(format!("Refusing a linked retained pack file: {}", path.display()));
+        .as_bool()
+        {
+            return Err(format!(
+                "Could not inspect {}: {}",
+                path.display(),
+                io::Error::last_os_error()
+            ));
+        }
+        if information.dwFileAttributes & safe_fs::FILE_ATTRIBUTE_REPARSE_POINT != 0
+            || information.nNumberOfLinks != 1
+        {
+            return Err(format!(
+                "Refusing a linked retained pack file: {}",
+                path.display()
+            ));
         }
     }
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
         if metadata.nlink() != 1 {
-            return Err(format!("Refusing a linked retained pack file: {}", path.display()));
+            return Err(format!(
+                "Refusing a linked retained pack file: {}",
+                path.display()
+            ));
         }
     }
     Ok(())
 }
 
-fn validate_backup(workspace: &Path, target: &RetainedTarget, allow_missing: bool) -> Result<(), String> {
+fn validate_backup(
+    workspace: &Path,
+    target: &RetainedTarget,
+    allow_missing: bool,
+) -> Result<(), String> {
     if let Some(backup) = &target.backup_path {
         let hash = target_hash(workspace, backup)?;
         if hash != target.original_sha256 && !(allow_missing && hash.is_none()) {
-            return Err(format!("The original backup for {} is missing or changed at {}.", target.relative_path.display(), workspace.join(backup).display()));
+            return Err(format!(
+                "The original backup for {} is missing or changed at {}.",
+                target.relative_path.display(),
+                workspace.join(backup).display()
+            ));
         }
     }
     Ok(())
 }
 
-fn validate_removed(workspace: &Path, slot: usize, index: usize, target: &RetainedTarget) -> Result<(), String> {
+fn validate_removed(
+    workspace: &Path,
+    slot: usize,
+    index: usize,
+    target: &RetainedTarget,
+) -> Result<(), String> {
     if target.original_sha256.is_none() {
         let removed = removed_path(slot, index);
         if let Some(hash) = target_hash(workspace, &removed)? {
             if Some(hash) != target.replacement_sha256 {
-                return Err(format!("The removed pack file at {} has changed.", workspace.join(removed).display()));
+                return Err(format!(
+                    "The removed pack file at {} has changed.",
+                    workspace.join(removed).display()
+                ));
             }
         }
     }
@@ -570,9 +702,17 @@ fn require_restorable(target: &RetainedTarget, current: &Option<String>) -> Resu
 fn remove_known_file(workspace: &Path, relative: &Path, expected: &str) -> Result<(), String> {
     if let Some(hash) = target_hash(workspace, relative)? {
         if hash != expected {
-            return Err(format!("The retained file at {} changed and was not removed.", workspace.join(relative).display()));
+            return Err(format!(
+                "The retained file at {} changed and was not removed.",
+                workspace.join(relative).display()
+            ));
         }
-        fs::remove_file(workspace.join(relative)).map_err(|error| format!("Could not remove {}: {error}", workspace.join(relative).display()))?;
+        fs::remove_file(workspace.join(relative)).map_err(|error| {
+            format!(
+                "Could not remove {}: {error}",
+                workspace.join(relative).display()
+            )
+        })?;
     }
     Ok(())
 }
@@ -588,7 +728,12 @@ fn check_receipt_size<T: Serialize + ?Sized>(value: &T) -> Result<(), String> {
     struct BoundedWriter(usize);
     impl Write for BoundedWriter {
         fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-            self.0 = self.0.checked_sub(bytes.len()).ok_or_else(|| io::Error::new(ErrorKind::InvalidData, "retained pack receipt limit exceeded"))?;
+            self.0 = self.0.checked_sub(bytes.len()).ok_or_else(|| {
+                io::Error::new(
+                    ErrorKind::InvalidData,
+                    "retained pack receipt limit exceeded",
+                )
+            })?;
             Ok(bytes.len())
         }
 
@@ -596,8 +741,11 @@ fn check_receipt_size<T: Serialize + ?Sized>(value: &T) -> Result<(), String> {
             Ok(())
         }
     }
-    serde_json::to_writer(BoundedWriter(MAX_RECEIPT_BYTES), value)
-        .map_err(|error| format!("The retained pack receipts exceed their size limit or cannot be serialized: {error}"))
+    serde_json::to_writer(BoundedWriter(MAX_RECEIPT_BYTES), value).map_err(|error| {
+        format!(
+            "The retained pack receipts exceed their size limit or cannot be serialized: {error}"
+        )
+    })
 }
 
 #[cfg(test)]
@@ -614,7 +762,10 @@ mod tests {
         // The Loader moved the package: restore it where it is now.
         std::fs::create_dir_all(game.path().join("Modstoke/Mods/Example")).unwrap();
         std::fs::remove_dir_all(game.path().join("OpenACAI/Mods/Example")).unwrap();
-        assert_eq!(live_path(game.path(), saved), Path::new("Modstoke/Mods/Example/Example.dll"));
+        assert_eq!(
+            live_path(game.path(), saved),
+            Path::new("Modstoke/Mods/Example/Example.dll")
+        );
         // A package the Loader left behind stays where it is.
         std::fs::create_dir_all(game.path().join("OpenACAI/Mods/Example")).unwrap();
         assert_eq!(live_path(game.path(), saved), saved);

@@ -35,7 +35,19 @@ Options:
 stdout carries one JSON object. Exit codes: 0 ok, 1 internal error, 2 refused,
 3 server running or state unknown, 4 busy.";
 
-const VALUE_FLAGS: [&str; 11] = ["--root", "--zip", "--sha256", "--id", "--to", "--request", "--requested-by", "--request-id", "--source", "--kind", "--progress"];
+const VALUE_FLAGS: [&str; 11] = [
+    "--root",
+    "--zip",
+    "--sha256",
+    "--id",
+    "--to",
+    "--request",
+    "--requested-by",
+    "--request-id",
+    "--source",
+    "--kind",
+    "--progress",
+];
 const SWITCHES: [&str; 2] = ["--server-stopped", "--all"];
 
 struct Parsed {
@@ -63,7 +75,9 @@ fn main() {
         _ => {}
     }
     let outcome = match parse(&arguments) {
-        Err((command, message, request_id)) => headless::invalid_arguments(&command, &message, VERSION, request_id),
+        Err((command, message, request_id)) => {
+            headless::invalid_arguments(&command, &message, VERSION, request_id)
+        }
         Ok(parsed) => {
             let mut print_progress = |line: Value| {
                 let mut stderr = std::io::stderr().lock();
@@ -77,7 +91,11 @@ fn main() {
                 request_id: parsed.request_id,
                 source: parsed.source,
                 kind: parsed.kind,
-                progress: if parsed.progress { Some(&mut print_progress) } else { None },
+                progress: if parsed.progress {
+                    Some(&mut print_progress)
+                } else {
+                    None
+                },
             };
             headless::run(parsed.command, options)
         }
@@ -109,7 +127,9 @@ fn parse(arguments: &[String]) -> Result<Parsed, (String, String, Option<String>
             switches.insert(argument);
         } else if VALUE_FLAGS.contains(&argument) {
             // A value may itself start with "--", unless it is another option.
-            match arguments.get(index + 1).filter(|value| !VALUE_FLAGS.contains(&value.as_str()) && !SWITCHES.contains(&value.as_str())) {
+            match arguments.get(index + 1).filter(|value| {
+                !VALUE_FLAGS.contains(&value.as_str()) && !SWITCHES.contains(&value.as_str())
+            }) {
                 Some(value) => {
                     if flags.insert(argument, value.clone()).is_some() {
                         problem.get_or_insert(format!("{argument} is given more than once."));
@@ -132,19 +152,31 @@ fn parse(arguments: &[String]) -> Result<Parsed, (String, String, Option<String>
         Some(word) => word.to_owned(),
         None => String::new(),
     };
-    let request_id = flags.get("--request-id").filter(|id| printable(id)).cloned();
+    let request_id = flags
+        .get("--request-id")
+        .filter(|id| printable(id))
+        .cloned();
     let fail = |message: String| (command.clone(), message, request_id.clone());
     if let Some(message) = problem {
         return Err(fail(message));
     }
     let flag = |name: &str| flags.get(name).cloned();
-    let required = |name: &str| flags.get(name).cloned().ok_or_else(|| format!("{name} is required."));
+    let required = |name: &str| {
+        flags
+            .get(name)
+            .cloned()
+            .ok_or_else(|| format!("{name} is required."))
+    };
     let root = required("--root").map_err(fail)?;
     if flag("--requested-by").is_some_and(|label| !printable(&label)) {
-        return Err(fail("--requested-by takes up to 64 printable characters.".into()));
+        return Err(fail(
+            "--requested-by takes up to 64 printable characters.".into(),
+        ));
     }
     if flag("--request-id").is_some() && request_id.is_none() {
-        return Err(fail("--request-id takes up to 64 printable characters.".into()));
+        return Err(fail(
+            "--request-id takes up to 64 printable characters.".into(),
+        ));
     }
     let progress = match flag("--progress").as_deref() {
         None => false,
@@ -154,18 +186,34 @@ fn parse(arguments: &[String]) -> Result<Parsed, (String, String, Option<String>
     let source = match flag("--source") {
         None => None,
         Some(text) => Some(match text.split_once(':') {
-            Some(("store", id)) if !id.is_empty() && printable(id) => json!({ "type": "store", "id": id }),
-            Some(("upload", label)) if !label.is_empty() && printable(label) => json!({ "type": "upload", "label": label }),
+            Some(("store", id)) if !id.is_empty() && printable(id) => {
+                json!({ "type": "store", "id": id })
+            }
+            Some(("upload", label)) if !label.is_empty() && printable(label) => {
+                json!({ "type": "upload", "label": label })
+            }
             _ => return Err(fail("--source takes store:<id> or upload:<label>.".into())),
         }),
     };
     let change = |name: &str| -> Result<Command, String> {
         Ok(match name {
-            "install" => Command::Install { zip: required("--zip")?, sha256: required("--sha256")? },
-            "remove" => Command::Remove { id: required("--id")? },
-            "enable" => Command::Enable { id: required("--id")? },
-            "disable" => Command::Disable { id: required("--id")? },
-            "rollback" => Command::Rollback { id: required("--id")?, to: flag("--to") },
+            "install" => Command::Install {
+                zip: required("--zip")?,
+                sha256: required("--sha256")?,
+            },
+            "remove" => Command::Remove {
+                id: required("--id")?,
+            },
+            "enable" => Command::Enable {
+                id: required("--id")?,
+            },
+            "disable" => Command::Disable {
+                id: required("--id")?,
+            },
+            "rollback" => Command::Rollback {
+                id: required("--id")?,
+                to: flag("--to"),
+            },
             other => return Err(format!("Unknown change {other}.")),
         })
     };
@@ -174,22 +222,41 @@ fn parse(arguments: &[String]) -> Result<Parsed, (String, String, Option<String>
         Some("status") => Ok(Command::Status),
         Some("apply") => Ok(Command::Apply),
         Some("recover") => Ok(Command::Recover),
-        Some("inspect") => required("--zip").and_then(|zip| Ok(Command::Inspect { zip, sha256: required("--sha256")? })),
+        Some("inspect") => required("--zip").and_then(|zip| {
+            Ok(Command::Inspect {
+                zip,
+                sha256: required("--sha256")?,
+            })
+        }),
         Some("cancel") => match (flag("--request"), switches.contains("--all")) {
-            (Some(request), false) => Ok(Command::Cancel { request: Some(request) }),
+            (Some(request), false) => Ok(Command::Cancel {
+                request: Some(request),
+            }),
             (None, true) => Ok(Command::Cancel { request: None }),
             _ => Err("cancel takes --request <id> or --all.".into()),
         },
-        Some("queue") => words.get(1).ok_or_else(|| "queue needs a change: install, remove, enable, disable or rollback.".to_owned())
-            .and_then(|name| change(name)).map(|change| Command::Queue(Box::new(change))),
+        Some("queue") => words
+            .get(1)
+            .ok_or_else(|| {
+                "queue needs a change: install, remove, enable, disable or rollback.".to_owned()
+            })
+            .and_then(|name| change(name))
+            .map(|change| Command::Queue(Box::new(change))),
         Some(name @ ("install" | "remove" | "enable" | "disable" | "rollback")) => change(name),
         Some(other) => Err(format!("Unknown command {other}.")),
         None => Err("A command is required.".into()),
     };
     let command_value = parsed.map_err(fail)?;
-    let expected_words = if matches!(command_value, Command::Queue(_)) { 2 } else { 1 };
+    let expected_words = if matches!(command_value, Command::Queue(_)) {
+        2
+    } else {
+        1
+    };
     if words.len() != expected_words {
-        return Err(fail(format!("Unexpected argument {}.", words[expected_words.min(words.len() - 1)])));
+        return Err(fail(format!(
+            "Unexpected argument {}.",
+            words[expected_words.min(words.len() - 1)]
+        )));
     }
     Ok(Parsed {
         command: command_value,

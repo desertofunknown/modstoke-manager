@@ -16,7 +16,8 @@ pub(crate) const NEXUS_APPLICATION_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 // Once Nexus answers 429, nothing more is sent to its API until the time it gave. When it gives
 // none that can be read, an hour is waited, which is the shorter of its two limits.
-static RATE_LIMITED_UNTIL: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+static RATE_LIMITED_UNTIL: std::sync::Mutex<Option<std::time::Instant>> =
+    std::sync::Mutex::new(None);
 const RATE_LIMIT_DEFAULT_WAIT: std::time::Duration = std::time::Duration::from_secs(60 * 60);
 const RATE_LIMIT_LONGEST_WAIT: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
 
@@ -424,14 +425,11 @@ fn nexus_dependency_container_has_rows(value: &serde_json::Value, depth: usize) 
         "mod_file_dependency_materialized_response",
     ];
 
-    ROW_KEYS
-        .iter()
-        .chain(WRAPPER_KEYS.iter())
-        .any(|key| {
-            object
-                .get(*key)
-                .is_some_and(|child| nexus_dependency_container_has_rows(child, depth + 1))
-        })
+    ROW_KEYS.iter().chain(WRAPPER_KEYS.iter()).any(|key| {
+        object
+            .get(*key)
+            .is_some_and(|child| nexus_dependency_container_has_rows(child, depth + 1))
+    })
 }
 
 async fn nexus_resolve_v3_mod_file_version_id(
@@ -593,7 +591,9 @@ async fn nexus_set_sotf_tracking(
 // and Nexus checks it on every request, so its claims are read without verifying the signature.
 async fn validate_nexus_session(access_token: &str) -> Result<(NexusUser, NexusRateLimit), String> {
     let (_, rate_limit) = nexus_json(
-        nexus_client(access_token)?.get(format!("{NEXUS_API_BASE}/v1/games/{NEXUS_GAME_DOMAIN}.json")),
+        nexus_client(access_token)?.get(format!(
+            "{NEXUS_API_BASE}/v1/games/{NEXUS_GAME_DOMAIN}.json"
+        )),
         "Nexus account validation",
     )
     .await?;
@@ -607,7 +607,12 @@ async fn validate_nexus_session(access_token: &str) -> Result<(NexusUser, NexusR
     let user_id = account
         .and_then(|user| user.get("id"))
         .and_then(|id| id.as_u64())
-        .or_else(|| claims.get("sub").and_then(|sub| sub.as_str()).and_then(|sub| sub.parse().ok()))
+        .or_else(|| {
+            claims
+                .get("sub")
+                .and_then(|sub| sub.as_str())
+                .and_then(|sub| sub.parse().ok())
+        })
         .filter(|id| *id > 0 && *id <= 9_007_199_254_740_991)
         .ok_or_else(|| "Nexus did not return a valid account identity.".to_string())?;
     let roles: Vec<&str> = account
@@ -622,8 +627,14 @@ async fn validate_nexus_session(access_token: &str) -> Result<(NexusUser, NexusR
             .and_then(|name| name.as_str())
             .map(str::to_string),
         profile_url: None,
-        membership_tier: roles.contains(&"lifetimepremium").then(|| "lifetime".to_string()),
-        is_premium: Some(roles.iter().any(|role| matches!(*role, "premium" | "lifetimepremium"))),
+        membership_tier: roles
+            .contains(&"lifetimepremium")
+            .then(|| "lifetime".to_string()),
+        is_premium: Some(
+            roles
+                .iter()
+                .any(|role| matches!(*role, "premium" | "lifetimepremium")),
+        ),
         is_supporter: Some(roles.contains(&"supporter")),
     };
 
@@ -712,8 +723,15 @@ fn rate_limit_cooldown(headers: &HeaderMap) -> std::time::Duration {
     let seconds = read_header(headers, "Retry-After")
         .and_then(|value| value.trim().parse::<u64>().ok())
         .or_else(|| {
-            let daily_spent = read_header(headers, "X-RL-Daily-Remaining").as_deref().map(str::trim) == Some("0");
-            let reset = if daily_spent { "X-RL-Daily-Reset" } else { "X-RL-Hourly-Reset" };
+            let daily_spent = read_header(headers, "X-RL-Daily-Remaining")
+                .as_deref()
+                .map(str::trim)
+                == Some("0");
+            let reset = if daily_spent {
+                "X-RL-Daily-Reset"
+            } else {
+                "X-RL-Hourly-Reset"
+            };
             let now = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .ok()?
@@ -731,10 +749,14 @@ fn rate_limit_cooldown(headers: &HeaderMap) -> std::time::Duration {
 fn utc_seconds(stamp: &str) -> Option<u64> {
     let stamp = stamp.trim();
     let (date, rest) = stamp.split_once(['T', ' '])?;
-    let clock = rest.strip_suffix("+00:00").or_else(|| rest.strip_suffix('Z'))?;
+    let clock = rest
+        .strip_suffix("+00:00")
+        .or_else(|| rest.strip_suffix('Z'))?;
     let mut date = date.splitn(3, '-').map(|part| part.parse::<u64>().ok());
     let (year, month, day) = (date.next()??, date.next()??, date.next()??);
-    let mut clock = clock.splitn(3, ':').map(|part| part.split('.').next()?.parse::<u64>().ok());
+    let mut clock = clock
+        .splitn(3, ':')
+        .map(|part| part.split('.').next()?.parse::<u64>().ok());
     let (hour, minute, second) = (clock.next()??, clock.next()??, clock.next()??);
     if year < 1970 || !(1..=12).contains(&month) || !(1..=31).contains(&day) {
         return None;
@@ -789,5 +811,7 @@ async fn read_json_or_empty(response: reqwest::Response) -> Result<serde_json::V
 }
 
 async fn require_nexus_token() -> Result<String, String> {
-    crate::nexus_auth::access_token().await?.ok_or_else(|| "Sign in with Nexus Mods first.".to_string())
+    crate::nexus_auth::access_token()
+        .await?
+        .ok_or_else(|| "Sign in with Nexus Mods first.".to_string())
 }

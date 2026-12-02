@@ -11,14 +11,46 @@
 
 {#if isUpdateAvailable}
     <div class="horizontal status-actions">
-        <button type="button" {disabled} aria-label={subject ? `Update ${subject}` : "Update"} class="update button-wrapper" on:click={update}>Update</button>
-        <button type="button" {disabled} aria-label={subject ? `Uninstall ${subject}` : "Uninstall"} class="uninstall button-wrapper" on:click={uninstall}>Uninstall</button>
+        <button
+            type="button"
+            {disabled}
+            aria-label={subject ? `Update ${subject}` : "Update"}
+            class="update button-wrapper"
+            on:click={update}
+        >
+            Update
+        </button>
+        <button
+            type="button"
+            {disabled}
+            aria-label={subject ? `Uninstall ${subject}` : "Uninstall"}
+            class="uninstall button-wrapper"
+            on:click={uninstall}
+        >
+            Uninstall
+        </button>
     </div>
 {:else}
     {#if isModInstalled}
-        <button type="button" {disabled} aria-label={subject ? `Uninstall ${subject}` : "Uninstall"} class="uninstall button-wrapper" on:click={uninstall}>Uninstall</button>
+        <button
+            type="button"
+            {disabled}
+            aria-label={subject ? `Uninstall ${subject}` : "Uninstall"}
+            class="uninstall button-wrapper"
+            on:click={uninstall}
+        >
+            Uninstall
+        </button>
     {:else}
-        <button type="button" {disabled} aria-label={subject ? `Install ${subject}` : "Install"} class="install button-wrapper" on:click={install}>Install</button>
+        <button
+            type="button"
+            {disabled}
+            aria-label={subject ? `Install ${subject}` : "Install"}
+            class="install button-wrapper"
+            on:click={install}
+        >
+            Install
+        </button>
     {/if}
 {/if}
 

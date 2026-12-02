@@ -85,15 +85,23 @@ fn require_installation(executable: &str, installation_id: &str) -> Result<Strin
         Some((installation_profiles::TargetKind::Player, "Managed client admission requires a player installation.")),
         "The player installation is unavailable.",
         "The player installation no longer matches its selected identity. Select it again before changing managed admission.")?;
-    selected.root.ok_or_else(|| "The player installation has no resolved folder.".into())
+    selected
+        .root
+        .ok_or_else(|| "The player installation has no resolved folder.".into())
 }
 
 fn read_config(root: &Path) -> Result<Config, String> {
     let Some(bytes) = safe_fs::read_bounded(root, Path::new(CONFIG_PATH), MAX_CONFIG_BYTES)? else {
-        return Ok(Config { bytes: None, boolean_span: None, enabled: false, revision: None });
+        return Ok(Config {
+            bytes: None,
+            boolean_span: None,
+            enabled: false,
+            revision: None,
+        });
     };
-    let text = std::str::from_utf8(&bytes)
-        .map_err(|_| "The managed admission config must contain valid UTF-8. Its contents were preserved.")?;
+    let text = std::str::from_utf8(&bytes).map_err(|_| {
+        "The managed admission config must contain valid UTF-8. Its contents were preserved."
+    })?;
     let body = text.trim_start_matches('\u{feff}');
     let mut offset = text.len() - body.len();
     let mut setting = None;
@@ -113,15 +121,23 @@ fn read_config(root: &Path) -> Result<Config, String> {
                 return Err(invalid_config());
             };
             // Offsets are UTF-8 byte offsets into the original, unmodified file.
-            let start = offset + (line.len() - line.trim_start().len())
-                + key.len() + 1 + (value.len() - value.trim_start().len());
+            let start = offset
+                + (line.len() - line.trim_start().len())
+                + key.len()
+                + 1
+                + (value.len() - value.trim_start().len());
             setting = Some((enabled, start..start + boolean.len()));
         }
         offset += line.len();
     }
     let (enabled, boolean_span) = setting.ok_or_else(invalid_config)?;
     let revision = Some(sha256_hex(&bytes));
-    Ok(Config { bytes: Some(bytes), boolean_span: Some(boolean_span), enabled, revision })
+    Ok(Config {
+        bytes: Some(bytes),
+        boolean_span: Some(boolean_span),
+        enabled,
+        revision,
+    })
 }
 
 fn invalid_config() -> String {
@@ -130,13 +146,17 @@ fn invalid_config() -> String {
 
 fn installed_client(root: &Path) -> Result<String, String> {
     // The package the Loader would load: from whichever Mods folder it uses.
-    let package = format!("{}/{PACKAGE_FOLDER}", native_root::resolve_native_root(root, "Mods"));
+    let package = format!(
+        "{}/{PACKAGE_FOLDER}",
+        native_root::resolve_native_root(root, "Mods")
+    );
     let manifest_path = format!("{package}/openacai.mod.json");
     let assembly_path = format!("{package}/Modstoke.Client.dll");
     let bytes = safe_fs::read_bounded(root, Path::new(&manifest_path), 64 * 1024)?
         .ok_or("Install the Modstoke Client package in this player installation before changing managed admission.")?;
-    let manifest: ClientManifest = serde_json::from_slice(&bytes)
-        .map_err(|error| format!("The Modstoke Client package manifest is unreadable or unsupported: {error}"))?;
+    let manifest: ClientManifest = serde_json::from_slice(&bytes).map_err(|error| {
+        format!("The Modstoke Client package manifest is unreadable or unsupported: {error}")
+    })?;
     if manifest.id != "modstoke.client"
         || manifest.package_type != "OpenACAIMod"
         || manifest.assembly != "Modstoke.Client.dll"
@@ -180,7 +200,8 @@ fn snapshot(root: &str, installation_id: &str) -> Snapshot {
         Err(problem) => ("unknown", Some(problem)),
     };
     let ownership_problem = mod_update::ensure_unmanaged(folder, Path::new(CONFIG_PATH)).err();
-    let write_problem = config_problem.clone()
+    let write_problem = config_problem
+        .clone()
         .or(ownership_problem)
         .or_else(|| client_problem.clone())
         .or_else(|| process_problem.clone());
@@ -192,7 +213,8 @@ fn snapshot(root: &str, installation_id: &str) -> Snapshot {
             Some(config) if config.bytes.is_none() => "missing",
             Some(_) => "configured",
             None => "unreadable",
-        }.into(),
+        }
+        .into(),
         enabled: config.as_ref().map(|config| config.enabled),
         revision: config.as_ref().and_then(|config| config.revision.clone()),
         config_problem,
@@ -250,13 +272,25 @@ fn write_preference(
     let bytes = match (&original.bytes, &original.boolean_span) {
         (Some(bytes), Some(span)) if original.enabled != enabled => {
             let mut replacement = bytes.clone();
-            replacement.splice(span.clone(), if enabled { b"true".as_slice() } else { b"false".as_slice() }.iter().copied());
+            replacement.splice(
+                span.clone(),
+                if enabled {
+                    b"true".as_slice()
+                } else {
+                    b"false".as_slice()
+                }
+                .iter()
+                .copied(),
+            );
             Some(replacement)
         }
         (None, _) if enabled => Some(b"EnableManagedAdmission=true\n".to_vec()),
         _ => original.bytes.clone(),
     };
-    if bytes.as_ref().is_some_and(|bytes| bytes.len() > MAX_CONFIG_BYTES) {
+    if bytes
+        .as_ref()
+        .is_some_and(|bytes| bytes.len() > MAX_CONFIG_BYTES)
+    {
         return Err("The changed managed admission config would exceed the 1024-byte limit. Its contents were preserved.".into());
     }
     let changed = bytes != original.bytes;
@@ -265,7 +299,8 @@ fn write_preference(
         let parent = folder.join("BepInEx/config");
         let mut temporary = tempfile::NamedTempFile::new_in(&parent)
             .map_err(|error| format!("Could not prepare the managed admission config: {error}"))?;
-        temporary.write_all(bytes.as_deref().ok_or_else(invalid_config)?)
+        temporary
+            .write_all(bytes.as_deref().ok_or_else(invalid_config)?)
             .and_then(|_| temporary.flush())
             .and_then(|_| temporary.as_file().sync_all())
             .map_err(|error| format!("Could not write the managed admission config: {error}"))?;
@@ -286,7 +321,11 @@ fn write_preference(
         return Err("The managed admission config changed while the preference was being prepared. Its current contents were preserved; reload before saving again.".into());
     }
     if let Some(temporary) = temporary {
-        safe_fs::durable_rename(&temporary, &folder.join(CONFIG_PATH), original.bytes.is_some())?;
+        safe_fs::durable_rename(
+            &temporary,
+            &folder.join(CONFIG_PATH),
+            original.bytes.is_some(),
+        )?;
         return Ok(snapshot(&root, installation_id).state);
     }
     Ok(current.state)

@@ -82,7 +82,9 @@ export function catalogPackage(mod: Mod): ProfilePackage {
         dependencies: mod.dependencies.map(dependency => text(dependency, `dependency for ${id}`)),
         dependencyBasis: "catalog-current-identities",
         source: {
-            provider: "sotf-mods", author, slug,
+            provider: "sotf-mods",
+            author,
+            slug,
             url: `https://sotf-mods.com/mods/${encodeURIComponent(author)}/${encodeURIComponent(slug)}/download/${encodeURIComponent(version)}`
         },
         ownership: "native",
@@ -103,26 +105,35 @@ export function observeInstall(entry: InstalledInventoryEntry): InstallObservati
     };
 }
 
-function identity(value: string): string { return value.trim().toLowerCase(); }
+function identity(value: string): string {
+    return value.trim().toLowerCase();
+}
 
-export function matchingInstall(pkg: ProfilePackage, inventory: InstalledInventoryEntry[]): InstalledInventoryEntry | null {
+export function matchingInstall(
+    pkg: ProfilePackage,
+    inventory: InstalledInventoryEntry[]
+): InstalledInventoryEntry | null {
     const keys = [pkg.id, pkg.name, pkg.source.slug].map(normalizeMatchKey).filter(Boolean);
-    const candidates = inventory.filter(entry => identity(entry.id) === identity(pkg.id)
-        || entry.matchKeys.some(key => keys.includes(key)));
+    const candidates = inventory.filter(
+        entry => identity(entry.id) === identity(pkg.id) || entry.matchKeys.some(key => keys.includes(key))
+    );
     const exact = candidates.filter(entry => identity(entry.id) === identity(pkg.id));
     if (candidates.length > 1 || (candidates.length === 1 && exact.length !== 1)) {
-        throw new Error(`Cannot unambiguously match installed files for ${pkg.id}. Resolve the conflicting identity before installing.`);
+        throw new Error(
+            `Cannot unambiguously match installed files for ${pkg.id}. Resolve the conflicting identity before installing.`
+        );
     }
     return exact[0] ?? null;
 }
 
 export function sameObservation(a: InstallObservation | null, b: InstallObservation | null): boolean {
-    const canonical = (value: InstallObservation | null) => value && {
-        ...value,
-        manifestPath: value.manifestPath?.replace(/\\/g, "/").toLowerCase(),
-        packagePath: value.packagePath?.replace(/\\/g, "/").toLowerCase(),
-        assemblyPath: value.assemblyPath?.replace(/\\/g, "/").toLowerCase()
-    };
+    const canonical = (value: InstallObservation | null) =>
+        value && {
+            ...value,
+            manifestPath: value.manifestPath?.replace(/\\/g, "/").toLowerCase(),
+            packagePath: value.packagePath?.replace(/\\/g, "/").toLowerCase(),
+            assemblyPath: value.assemblyPath?.replace(/\\/g, "/").toLowerCase()
+        };
     return JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
 }
 
@@ -132,7 +143,8 @@ export async function resolveInstallPlan(
     selected: Mod,
     inventory: InstalledInventoryEntry[],
     fetchMod: (id: string) => Promise<Mod | null>,
-    updating: boolean): Promise<InstallPlan> {
+    updating: boolean
+): Promise<InstallPlan> {
     const selectedPackage = catalogPackage(selected);
     const nodes = new Map<string, { pkg: ProfilePackage; dependencies: string[] }>();
     const fetched = new Map<string, Mod>();
@@ -147,14 +159,23 @@ export async function resolveInstallPlan(
         }
         let mod = fetched.get(identifier);
         if (!mod) {
-            mod = await fetchMod(identifier) ?? undefined;
-            if (!mod) throw new Error(`Dependency metadata is missing for ${identifier.slice(0, 512)}. No packages were installed.`);
+            mod = (await fetchMod(identifier)) ?? undefined;
+            if (!mod)
+                throw new Error(
+                    `Dependency metadata is missing for ${identifier.slice(0, 512)}. No packages were installed.`
+                );
             fetched.set(identifier, mod);
         }
         const pkg = catalogPackage(mod);
-        if (root && (pkg.id !== selectedPackage.id || pkg.version !== selectedPackage.version
-            || JSON.stringify(pkg.source) !== JSON.stringify(selectedPackage.source))) {
-            throw new Error("The selected catalog version or coordinates changed. Refresh and choose the version again.");
+        if (
+            root &&
+            (pkg.id !== selectedPackage.id ||
+                pkg.version !== selectedPackage.version ||
+                JSON.stringify(pkg.source) !== JSON.stringify(selectedPackage.source))
+        ) {
+            throw new Error(
+                "The selected catalog version or coordinates changed. Refresh and choose the version again."
+            );
         }
         const key = identity(pkg.id);
         const known = nodes.get(key);
@@ -179,18 +200,26 @@ export async function resolveInstallPlan(
         let action: InstallStep["action"] = "install";
         if (root && updating) {
             if (!before || before.ownership !== "native") {
-                throw new Error(`The selected update is no longer a native install of ${pkg.id}. Refresh the installed mods.`);
+                throw new Error(
+                    `The selected update is no longer a native install of ${pkg.id}. Refresh the installed mods.`
+                );
             }
             action = "update";
             resolved.enabled = before.enabled;
         } else if (before) {
-            if (!before.enabled) throw new Error(`Dependency ${pkg.id} is disabled. Enable it with its owning manager before retrying.`);
+            if (!before.enabled)
+                throw new Error(`Dependency ${pkg.id} is disabled. Enable it with its owning manager before retrying.`);
             action = "preserve";
             resolved.version = before.version;
             resolved.ownership = before.ownership;
             resolved.source = { provider: "installed" };
         }
-        steps.push({ package: { ...resolved, dependencies: [...new Set(dependencies)].sort() }, action, before, status: "planned" });
+        steps.push({
+            package: { ...resolved, dependencies: [...new Set(dependencies)].sort() },
+            action,
+            before,
+            status: "planned"
+        });
         return pkg.id;
     }
 
@@ -203,12 +232,20 @@ export function assertPlanInventory(plan: InstallPlan, inventory: InstalledInven
         const entry = matchingInstall(step.package, inventory);
         const current = entry ? observeInstall(entry) : null;
         if (step.status === "applied") {
-            if (!current || current.version !== step.package.version || current.enabled !== step.package.enabled
-                || current.ownership !== step.package.ownership) {
-                throw new Error(`Installed state changed for ${step.package.id}. The pending plan was preserved; restore its recorded state before retrying.`);
+            if (
+                !current ||
+                current.version !== step.package.version ||
+                current.enabled !== step.package.enabled ||
+                current.ownership !== step.package.ownership
+            ) {
+                throw new Error(
+                    `Installed state changed for ${step.package.id}. The pending plan was preserved; restore its recorded state before retrying.`
+                );
             }
         } else if (!sameObservation(step.before, current)) {
-            throw new Error(`Installed state changed for ${step.package.id}. The pending plan was preserved; restore its recorded state before retrying.`);
+            throw new Error(
+                `Installed state changed for ${step.package.id}. The pending plan was preserved; restore its recorded state before retrying.`
+            );
         }
     }
 }

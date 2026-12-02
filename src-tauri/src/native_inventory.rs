@@ -117,7 +117,10 @@ pub(crate) fn read_inventory(game_root: &str) -> Result<NativeInventory, String>
 // A partial migration can leave packages in the other root's Mods folder, which the Loader ignores.
 fn legacy_packages(root: &Path, active: &str, packages: &[NativePackage]) -> Vec<String> {
     let mut notices = Vec::new();
-    for other in native_root::ROOTS.into_iter().filter(|name| *name != active) {
+    for other in native_root::ROOTS
+        .into_iter()
+        .filter(|name| *name != active)
+    {
         let mods = root.join(other).join("Mods");
         if !mods.is_dir() {
             continue;
@@ -127,9 +130,14 @@ fn legacy_packages(root: &Path, active: &str, packages: &[NativePackage]) -> Vec
             let package = scan.package(&manifest);
             // The Loader moves every entry whose folder name is free in the active Mods folder on its
             // next start, and leaves the rest where they are.
-            let folder = Path::new(&package.package_path).file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+            let folder = Path::new(&package.package_path)
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_default();
             let blocked = root.join(active).join("Mods").join(&folder).exists();
-            let duplicate = packages.iter().any(|loaded| loaded.id.eq_ignore_ascii_case(&package.id));
+            let duplicate = packages
+                .iter()
+                .any(|loaded| loaded.id.eq_ignore_ascii_case(&package.id));
             notices.push(match (blocked, duplicate) {
                 (true, _) => format!("{} is not loaded: {active}/Mods already has a folder named {folder}, so the Loader leaves it where it is.", package.package_path),
                 (false, true) => format!("{} has the same mod ID as a package in {active}/Mods ({}). The Loader moves it there on its next start, and then both copies are duplicates.", package.package_path, package.id),

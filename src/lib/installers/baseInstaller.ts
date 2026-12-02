@@ -9,8 +9,7 @@ export class BaseInstaller {
         return true;
     }
 
-    public async install(): Promise<void> {
-    }
+    public async install(): Promise<void> {}
 
     public getName(): string {
         return this._name;

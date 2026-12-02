@@ -48,4 +48,3 @@ Get-AuthenticodeSignature -LiteralPath ".\Modstoke-Manager-0.3.0-x64-setup.exe"
 ```
 
 The signature should report `Valid` with **OpenACAI Inc** as the signer. From 0.3.0, the installed `OpenACAI Mod Manager.exe` and its uninstaller are signed too. The program that the 0.2.0 setup installs reports `NotSigned`. A local source build is not signed unless it is signed separately.
-

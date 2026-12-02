@@ -49,9 +49,13 @@ pub(super) struct NativeArchive {
 impl NativeArchive {
     /// Moves every recorded path onto the `layout` root folder.
     pub(super) fn rebase(&mut self, layout: &str) {
-        let paths = [&mut self.package_path, &mut self.manifest_path, &mut self.assembly_path]
-            .into_iter()
-            .chain(self.files.iter_mut().map(|file| &mut file.path));
+        let paths = [
+            &mut self.package_path,
+            &mut self.manifest_path,
+            &mut self.assembly_path,
+        ]
+        .into_iter()
+        .chain(self.files.iter_mut().map(|file| &mut file.path));
         for path in paths {
             *path = native_root::rebase(path, layout);
         }
@@ -90,7 +94,9 @@ pub(super) fn inspect(source: &Path, layout: &str) -> Result<NativeArchive, Stri
     {
         use std::os::windows::fs::OpenOptionsExt;
         // Retain this handle throughout inspection; deny concurrent writes and deletion.
-        options.share_mode(1).custom_flags(safe_fs::FILE_FLAG_OPEN_REPARSE_POINT);
+        options
+            .share_mode(1)
+            .custom_flags(safe_fs::FILE_FLAG_OPEN_REPARSE_POINT);
     }
     let mut reader = options
         .open(&source)
@@ -154,8 +160,14 @@ pub(super) fn inspect(source: &Path, layout: &str) -> Result<NativeArchive, Stri
                 "Native payload must be under Modstoke/Mods/<package>/ or OpenACAI/Mods/<package>/: {path}"
             ));
         }
-        if archive_root.get_or_insert_with(|| parts[0].to_owned()).as_str() != parts[0] {
-            return Err("A native archive must use a single Modstoke or OpenACAI root folder.".into());
+        if archive_root
+            .get_or_insert_with(|| parts[0].to_owned())
+            .as_str()
+            != parts[0]
+        {
+            return Err(
+                "A native archive must use a single Modstoke or OpenACAI root folder.".into(),
+            );
         }
         if parts.len() >= 3 {
             validate_package_folder(parts[2])?;

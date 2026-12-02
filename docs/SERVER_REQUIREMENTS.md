@@ -8,16 +8,16 @@ preparation metadata; it is not a server configuration or an admission message.
 
 ```json
 {
-  "format": "modstoke.server-requirements",
-  "schemaVersion": 1,
-  "name": "Community server",
-  "packages": [
-    {
-      "loader": "modstoke",
-      "id": "example.community-map",
-      "version": "1.2.0"
-    }
-  ]
+    "format": "modstoke.server-requirements",
+    "schemaVersion": 1,
+    "name": "Community server",
+    "packages": [
+        {
+            "loader": "modstoke",
+            "id": "example.community-map",
+            "version": "1.2.0"
+        }
+    ]
 }
 ```
 

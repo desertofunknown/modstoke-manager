@@ -32,7 +32,7 @@
     import { modalFocus } from "../lib/modalFocus";
     import InfiniteScroll from "../lib/mods/InfiniteScroll.svelte";
     import debounce from "lodash/debounce";
-    import SvgSpinnersBlocksWave from '~icons/svg-spinners/blocks-wave'
+    import SvgSpinnersBlocksWave from "~icons/svg-spinners/blocks-wave";
     import LucideChevronLeft from "~icons/lucide/chevron-left";
     import LucideChevronRight from "~icons/lucide/chevron-right";
     import LucideExternalLink from "~icons/lucide/external-link";
@@ -142,9 +142,8 @@
         lastAppliedSharedSearchVersion = sharedSearchVersion;
         applySharedSearch(sharedSearchTerm);
     }
-    $: hasActiveLocalModFilters = selectedCategory !== "all"
-        || selectedType !== "all"
-        || selectedCompatibility !== "all";
+    $: hasActiveLocalModFilters =
+        selectedCategory !== "all" || selectedType !== "all" || selectedCompatibility !== "all";
     $: hasActiveModFilters = filterTerm.trim().length > 0 || hasActiveLocalModFilters;
     $: hasActiveLocalModViewOptions = hasActiveLocalModFilters || selectedSort !== "updated";
     $: hasActiveModViewOptions = hasActiveModFilters || selectedSort !== "updated";
@@ -161,16 +160,20 @@
         selectedDetailPreviewIndex = 0;
     }
     $: selectedDetailPreviewUrl = selectedDetailPreviewUrls[selectedDetailPreviewIndex] ?? SOTF_DETAIL_FALLBACK_IMAGE;
-    $: selectedDetailPreviewLabel = selectedDetailPreviewUrls.length > 0
-        ? `${selectedDetailPreviewIndex + 1}/${selectedDetailPreviewUrls.length}`
-        : "Local";
+    $: selectedDetailPreviewLabel =
+        selectedDetailPreviewUrls.length > 0
+            ? `${selectedDetailPreviewIndex + 1}/${selectedDetailPreviewUrls.length}`
+            : "Local";
     $: selectedDetailDescriptionHtml = renderStoreRichText(
         selectedDetailMod?.description || selectedDetailMod?.shortDescription,
         "No description is available from SOTF Mods for this entry."
     );
     $: selectedDetailDependencies = selectedDetailMod ? modDependencies(selectedDetailMod) : [];
     $: selectedDetailVersions = selectedDetailMod ? detailVersions(selectedDetailMod) : [];
-    $: selectedDetailHiddenVersionCount = Math.max(0, (selectedDetailMod?.versions?.length ?? 0) - selectedDetailVersions.length);
+    $: selectedDetailHiddenVersionCount = Math.max(
+        0,
+        (selectedDetailMod?.versions?.length ?? 0) - selectedDetailVersions.length
+    );
     $: {
         visibleMods.length;
         filtered.length;
@@ -190,7 +193,15 @@
         isLoading = true;
         catalogError = "";
         try {
-            let res = await ModDatabase.fetchMods(requestPage, Sorting.newest, true, false, filterTerm, selectedCategory, selectedType);
+            let res = await ModDatabase.fetchMods(
+                requestPage,
+                Sorting.newest,
+                true,
+                false,
+                filterTerm,
+                selectedCategory,
+                selectedType
+            );
             if (!isCurrentCatalogRequest(requestGeneration) || !onlineSelected || fetchId !== latestOnlineFetchId) {
                 return;
             }
@@ -217,7 +228,7 @@
                 isLoading = false;
             }
         }
-    };
+    }
 
     function isCurrentCatalogRequest(generation: number) {
         return !isDestroyed && generation === onlineCatalogGeneration;
@@ -237,12 +248,11 @@
     onMount(async () => {
         setupModsLayoutObserver();
         ModDatabase.invalidateInstalledMods();
-        
+
         await Promise.all([loadCategories(), reloadOnline(), refreshInstalledState()]);
         if (isDestroyed) return;
 
         await measureModsLayoutAfterTick();
-
     });
 
     onDestroy(() => {
@@ -319,15 +329,26 @@
         const pageRect = page.getBoundingClientRect();
         const pageStyle = getComputedStyle(page);
         const pageGap = cssPixels(pageStyle.rowGap || pageStyle.gap);
-        const chrome = Array.from(page.children)
-            .filter((child): child is HTMLElement => child instanceof HTMLElement && child !== scroller && getComputedStyle(child).display !== "none");
-        const chromeHeight = chrome.reduce((sum, child) => sum + child.getBoundingClientRect().height, 0)
-            + Math.max(0, chrome.length - 1) * pageGap;
+        const chrome = Array.from(page.children).filter(
+            (child): child is HTMLElement =>
+                child instanceof HTMLElement && child !== scroller && getComputedStyle(child).display !== "none"
+        );
+        const chromeHeight =
+            chrome.reduce((sum, child) => sum + child.getBoundingClientRect().height, 0) +
+            Math.max(0, chrome.length - 1) * pageGap;
         const availableHeight = Math.max(120, pageRect.height);
         const minimumScrollerHeight = clampNumber(availableHeight * 0.42, 180, 300);
-        const targetScrollerHeight = clampNumber(availableHeight - chromeHeight - pageGap, minimumScrollerHeight, availableHeight);
+        const targetScrollerHeight = clampNumber(
+            availableHeight - chromeHeight - pageGap,
+            minimumScrollerHeight,
+            availableHeight
+        );
         const targetThumbWidth = clampNumber(pageRect.width * 0.15, 136, 210);
-        const targetThumbHeight = clampNumber(targetScrollerHeight / (targetScrollerHeight >= 620 ? 6.1 : 5.25), 70, 104);
+        const targetThumbHeight = clampNumber(
+            targetScrollerHeight / (targetScrollerHeight >= 620 ? 6.1 : 5.25),
+            70,
+            104
+        );
 
         page.style.setProperty("--sotf-scroller-target-height", `${Math.round(targetScrollerHeight)}px`);
         page.style.setProperty("--sotf-thumb-width", `${Math.round(targetThumbWidth)}px`);
@@ -341,7 +362,13 @@
     }, 600);
 
     function applySharedSearch(value: string) {
-        const forceClearReload = value.trim() === "" && onlineSelected && hasLoadedOnce && filtered.length === 0 && !isLoading && !catalogError;
+        const forceClearReload =
+            value.trim() === "" &&
+            onlineSelected &&
+            hasLoadedOnce &&
+            filtered.length === 0 &&
+            !isLoading &&
+            !catalogError;
         if (value === filterTerm && !forceClearReload) {
             return;
         }
@@ -479,8 +506,13 @@
         await refreshMods();
         await tick();
 
-        if (isDestroyed || generation !== detailGeneration || !selectedKey
-            || !selectedDetailMod || modIdentityKey(selectedDetailMod) !== selectedKey) {
+        if (
+            isDestroyed ||
+            generation !== detailGeneration ||
+            !selectedKey ||
+            !selectedDetailMod ||
+            modIdentityKey(selectedDetailMod) !== selectedKey
+        ) {
             return;
         }
 
@@ -520,13 +552,17 @@
         try {
             let detailMod = detailModCache.get(lookupKey);
             if (!detailMod) {
-                detailMod = await ModDatabase.fetchMod(lookupKey) ?? undefined;
+                detailMod = (await ModDatabase.fetchMod(lookupKey)) ?? undefined;
                 if (detailMod) {
                     detailModCache.set(lookupKey, detailMod);
                 }
             }
 
-            if (lookupToken !== detailModLookupToken || !selectedDetailMod || modIdentityKey(selectedDetailMod) !== modIdentityKey(mod)) {
+            if (
+                lookupToken !== detailModLookupToken ||
+                !selectedDetailMod ||
+                modIdentityKey(selectedDetailMod) !== modIdentityKey(mod)
+            ) {
                 return;
             }
 
@@ -556,7 +592,9 @@
             return;
         }
 
-        selectedDetailPreviewIndex = (selectedDetailPreviewIndex + direction + selectedDetailPreviewUrls.length) % selectedDetailPreviewUrls.length;
+        selectedDetailPreviewIndex =
+            (selectedDetailPreviewIndex + direction + selectedDetailPreviewUrls.length) %
+            selectedDetailPreviewUrls.length;
     }
 
     function handleDetailImageError(event: Event) {
@@ -626,11 +664,11 @@
 
     function findLoadedDependency(id: string): Mod | undefined {
         const needle = id.trim().toLowerCase();
-        return filtered.find(mod => [
-            mod.mod_id,
-            mod.slug,
-            mod.name
-        ].some(value => typeof value === "string" && value.trim().toLowerCase() === needle));
+        return filtered.find(mod =>
+            [mod.mod_id, mod.slug, mod.name].some(
+                value => typeof value === "string" && value.trim().toLowerCase() === needle
+            )
+        );
     }
 
     function detailDependencyRow(id: string, mod: Mod): DetailDependencyRow {
@@ -691,14 +729,17 @@
         let result = 0;
 
         if (selectedSort === "downloads") {
-            result = numericModValue(right.downloads ?? right.lastWeekDownloads) - numericModValue(left.downloads ?? left.lastWeekDownloads);
+            result =
+                numericModValue(right.downloads ?? right.lastWeekDownloads) -
+                numericModValue(left.downloads ?? left.lastWeekDownloads);
         } else if (selectedSort === "favorites") {
             result = numericModValue(right.favoritesCount) - numericModValue(left.favoritesCount);
         } else if (selectedSort === "comments") {
             result = numericModValue(right.commentsCount) - numericModValue(left.commentsCount);
         } else if (selectedSort === "rating") {
-            result = numericModValue(right.averageRating) - numericModValue(left.averageRating)
-                || numericModValue(right.reviewsCount) - numericModValue(left.reviewsCount);
+            result =
+                numericModValue(right.averageRating) - numericModValue(left.averageRating) ||
+                numericModValue(right.reviewsCount) - numericModValue(left.reviewsCount);
         } else if (selectedSort === "name") {
             result = left.name.localeCompare(right.name, undefined, { sensitivity: "base" });
         } else {
@@ -765,17 +806,20 @@
 
     function matchesClientFilters(mod: Mod): boolean {
         const search = filterTerm.trim().toLowerCase();
-        if (search && ![
-            mod.name,
-            mod.shortDescription ?? "",
-            mod.user?.name ?? "",
-            mod.latestVersion ?? "",
-            mod.type ?? "",
-            mod.category?.name ?? "",
-            mod.installedMod?.manifest?.id ?? "",
-            mod.installedMod?.vortexPackage ?? "",
-            mod.installedMod?.store ?? ""
-        ].some(value => value.toLowerCase().includes(search))) {
+        if (
+            search &&
+            ![
+                mod.name,
+                mod.shortDescription ?? "",
+                mod.user?.name ?? "",
+                mod.latestVersion ?? "",
+                mod.type ?? "",
+                mod.category?.name ?? "",
+                mod.installedMod?.manifest?.id ?? "",
+                mod.installedMod?.vortexPackage ?? "",
+                mod.installedMod?.store ?? ""
+            ].some(value => value.toLowerCase().includes(search))
+        ) {
             return false;
         }
 
@@ -801,26 +845,55 @@
 
         return true;
     }
-
 </script>
 
 <div
     class="column mods-page"
     class:sotf-embedded-store-preview={embeddedStorePreview}
-    class:sotf-embedded-controls-needed={embeddedStorePreview && (embeddedControlsExpanded || installedSelected || hasActiveLocalModViewOptions)}
+    class:sotf-embedded-controls-needed={embeddedStorePreview &&
+        (embeddedControlsExpanded || installedSelected || hasActiveLocalModViewOptions)}
     bind:this={modsPageElement}
 >
     {#if $isPathValid}
         <div class="mods-toolbar">
             <span class="catalog-heading">SOTF Mods</span>
             {#if showEmbeddedSearch}
-                <input class="generic-input search-input" aria-label="Search SOTF Mods" placeholder="Search SOTF Mods" type="text" value={filterTerm} on:input={(event) => handleSearchInput((event.currentTarget as HTMLInputElement).value)} />
+                <input
+                    class="generic-input search-input"
+                    aria-label="Search SOTF Mods"
+                    placeholder="Search SOTF Mods"
+                    type="text"
+                    value={filterTerm}
+                    on:input={event => handleSearchInput((event.currentTarget as HTMLInputElement).value)}
+                />
             {/if}
             <div class="mode-buttons" role="group" aria-label="SOTF Mods view">
-                <button type="button" class="cat-btn" class:cat-btn-selected={onlineSelected} aria-pressed={onlineSelected} on:click={toggleOnline}>Online</button>
-                <button type="button" class="cat-btn" class:cat-btn-selected={installedSelected} aria-pressed={installedSelected} on:click={toggleInstalled}>Installed</button>
+                <button
+                    type="button"
+                    class="cat-btn"
+                    class:cat-btn-selected={onlineSelected}
+                    aria-pressed={onlineSelected}
+                    on:click={toggleOnline}
+                >
+                    Online
+                </button>
+                <button
+                    type="button"
+                    class="cat-btn"
+                    class:cat-btn-selected={installedSelected}
+                    aria-pressed={installedSelected}
+                    on:click={toggleInstalled}
+                >
+                    Installed
+                </button>
             </div>
-            <button type="button" class="refresh-small icon-text-button" disabled={isLoading || isScanningInventory} on:click={refreshMods} title="Refresh mods">
+            <button
+                type="button"
+                class="refresh-small icon-text-button"
+                disabled={isLoading || isScanningInventory}
+                on:click={refreshMods}
+                title="Refresh mods"
+            >
                 <LucideRefreshCw aria-hidden="true" />
                 <span>Refresh</span>
             </button>
@@ -865,11 +938,21 @@
                     <option value="name">Name</option>
                 </select>
             </label>
-            <button type="button" class="filter-clear" disabled={!hasActiveModViewOptions || isLoading} on:click={clearModFilters}>Reset filters</button>
+            <button
+                type="button"
+                class="filter-clear"
+                disabled={!hasActiveModViewOptions || isLoading}
+                on:click={clearModFilters}
+            >
+                Reset filters
+            </button>
         </div>
 
         <div class="mods-note">
-            <span class="result-count"><strong>{visibleMods.length}</strong> shown <span>of {filtered.length} {onlineSelected ? "loaded" : "installed"}</span></span>
+            <span class="result-count">
+                <strong>{visibleMods.length}</strong> shown
+                <span>of {filtered.length} {onlineSelected ? "loaded" : "installed"}</span>
+            </span>
             {#if isScanningInventory}<span>Checking installed mods…</span>{/if}
             {#if selectedSort !== "updated"}
                 <span>Sorted by {selectedSortLabel()}</span>
@@ -898,15 +981,15 @@
         <div class="scroller" class:grid={isGrid} bind:this={catalogScroller}>
             <!-- A malformed listing replaces only its own card; the outer boundary catches errors from the
                  list itself. -->
-            <svelte:boundary onerror={(error) => console.warn("The catalog list failed to render", error)}>
+            <svelte:boundary onerror={error => console.warn("The catalog list failed to render", error)}>
                 {#each visibleMods as mod (modIdentityKey(mod))}
-                    <svelte:boundary onerror={(error) => console.warn("A catalog card failed to render", error)}>
+                    <svelte:boundary onerror={error => console.warn("A catalog card failed to render", error)}>
                         <ModCard
-                            mod={mod}
+                            {mod}
                             actionsDisabled={!inventoryReady}
                             sortMetricLabel={activeSortMetricLabel}
                             sortMetricValue={rowSortMetricValue(mod, selectedSort)}
-                            on:details={(event) => openModDetails(event.detail)}
+                            on:details={event => openModDetails(event.detail)}
                             on:refreshMods={refreshMods}
                         />
 
@@ -932,8 +1015,20 @@
             {:else if hasLoadedOnce && !catalogError && visibleMods.length === 0}
                 <div class="catalog-empty" role="status">
                     <LucidePackage aria-hidden="true" />
-                    <h2>{hasActiveModFilters ? "No matching mods" : installedSelected ? "No installed mods" : "No mods available"}</h2>
-                    <p>{hasActiveModFilters ? "Try a different search or reset the filters." : installedSelected ? "Mods installed for this game will appear here." : "Refresh the catalog to check for available mods."}</p>
+                    <h2>
+                        {hasActiveModFilters
+                            ? "No matching mods"
+                            : installedSelected
+                              ? "No installed mods"
+                              : "No mods available"}
+                    </h2>
+                    <p>
+                        {hasActiveModFilters
+                            ? "Try a different search or reset the filters."
+                            : installedSelected
+                              ? "Mods installed for this game will appear here."
+                              : "Refresh the catalog to check for available mods."}
+                    </p>
                     {#if hasActiveModViewOptions}
                         <button type="button" on:click={clearModFilters}>Reset filters</button>
                     {/if}
@@ -945,19 +1040,42 @@
                 loading={isLoading}
                 contentKey={`${visibleMods.length}:${isGrid}`}
                 threshold={100}
-                on:loadMore={loadMore} />
+                on:loadMore={loadMore}
+            />
         </div>
 
         {#if selectedDetailMod}
             <div class="sotf-detail-backdrop">
-                <button class="sotf-detail-backdrop-dismiss" type="button" tabindex="-1" aria-label="Close SOTF Mods details" on:click={closeModDetails}></button>
-                <div class="sotf-detail-panel" role="dialog" aria-modal="true" aria-labelledby="sotf-detail-title" tabindex="-1" use:modalFocus={{ generation: detailGeneration, close: closeModDetails }}>
+                <button
+                    class="sotf-detail-backdrop-dismiss"
+                    type="button"
+                    tabindex="-1"
+                    aria-label="Close SOTF Mods details"
+                    on:click={closeModDetails}
+                ></button>
+                <div
+                    class="sotf-detail-panel"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="sotf-detail-title"
+                    tabindex="-1"
+                    use:modalFocus={{ generation: detailGeneration, close: closeModDetails }}
+                >
                     <header class="sotf-detail-header">
                         <div class="sotf-detail-title">
                             <h2 id="sotf-detail-title">{selectedDetailMod.name}</h2>
-                            <small>{detailCategoryLabel(selectedDetailMod)} · {detailLoaderLabel(selectedDetailMod)} · {detailAuthorName(selectedDetailMod)}</small>
+                            <small>
+                                {detailCategoryLabel(selectedDetailMod)} · {detailLoaderLabel(selectedDetailMod)} · {detailAuthorName(
+                                    selectedDetailMod
+                                )}
+                            </small>
                         </div>
-                        <button class="sotf-detail-close" type="button" aria-label="Close SOTF Mods details" on:click={closeModDetails}>
+                        <button
+                            class="sotf-detail-close"
+                            type="button"
+                            aria-label="Close SOTF Mods details"
+                            on:click={closeModDetails}
+                        >
                             <LucideX aria-hidden="true" />
                         </button>
                     </header>
@@ -965,21 +1083,37 @@
                     <div class="sotf-detail-grid">
                         <div class="sotf-detail-main">
                             <div class="sotf-detail-media" aria-label={`${selectedDetailMod.name} preview images`}>
-                                <img src={selectedDetailPreviewUrl} on:error={handleDetailImageError} alt={`Preview for ${selectedDetailMod.name}`} />
+                                <img
+                                    src={selectedDetailPreviewUrl}
+                                    on:error={handleDetailImageError}
+                                    alt={`Preview for ${selectedDetailMod.name}`}
+                                />
                                 <div
                                     class="sotf-detail-preview-count"
                                     class:sotf-detail-preview-fallback={selectedDetailPreviewUrls.length === 0}
-                                    aria-label={selectedDetailPreviewUrls.length > 0 ? `${selectedDetailMod.name} preview image ${selectedDetailPreviewIndex + 1} of ${selectedDetailPreviewUrls.length}` : `${selectedDetailMod.name} uses the local fallback preview image`}
+                                    aria-label={selectedDetailPreviewUrls.length > 0
+                                        ? `${selectedDetailMod.name} preview image ${selectedDetailPreviewIndex + 1} of ${selectedDetailPreviewUrls.length}`
+                                        : `${selectedDetailMod.name} uses the local fallback preview image`}
                                 >
                                     <LucideImages aria-hidden="true" />
                                     <span>{selectedDetailPreviewLabel}</span>
                                 </div>
                                 {#if selectedDetailPreviewUrls.length > 1}
                                     <div class="sotf-detail-preview-controls">
-                                        <button type="button" aria-label={`Previous preview image for ${selectedDetailMod.name}`} title="Previous preview image" on:click={() => cycleSelectedDetailPreview(-1)}>
+                                        <button
+                                            type="button"
+                                            aria-label={`Previous preview image for ${selectedDetailMod.name}`}
+                                            title="Previous preview image"
+                                            on:click={() => cycleSelectedDetailPreview(-1)}
+                                        >
                                             <LucideChevronLeft aria-hidden="true" />
                                         </button>
-                                        <button type="button" aria-label={`Next preview image for ${selectedDetailMod.name}`} title="Next preview image" on:click={() => cycleSelectedDetailPreview(1)}>
+                                        <button
+                                            type="button"
+                                            aria-label={`Next preview image for ${selectedDetailMod.name}`}
+                                            title="Next preview image"
+                                            on:click={() => cycleSelectedDetailPreview(1)}
+                                        >
                                             <LucideChevronRight aria-hidden="true" />
                                         </button>
                                     </div>
@@ -991,7 +1125,9 @@
                                 {#if selectedDetailIsLoading}
                                     <small class="sotf-detail-description-note">Loading full author description…</small>
                                 {:else if selectedDetailLoadError}
-                                    <small class="sotf-detail-description-note sotf-detail-description-warning">{selectedDetailLoadError}</small>
+                                    <small class="sotf-detail-description-note sotf-detail-description-warning">
+                                        {selectedDetailLoadError}
+                                    </small>
                                 {/if}
                                 <div class="sotf-rich-text">
                                     {@html selectedDetailDescriptionHtml}
@@ -1004,10 +1140,22 @@
                                 <span>Source <b>{detailSourceLabel(selectedDetailMod)}</b></span>
                                 <span>State <b>{detailInstallStateLabel(selectedDetailMod)}</b></span>
                                 <span>Version <b>{selectedDetailMod.latestVersion ?? "-"}</b></span>
-                                <span>Updated <b>{selectedDetailMod.lastReleasedAt ? formatDate(selectedDetailMod.lastReleasedAt) : "-"}</b></span>
+                                <span>
+                                    Updated <b>
+                                        {selectedDetailMod.lastReleasedAt
+                                            ? formatDate(selectedDetailMod.lastReleasedAt)
+                                            : "-"}
+                                    </b>
+                                </span>
                                 <span>Category <b>{detailCategoryLabel(selectedDetailMod)}</b></span>
                                 <span>Compatibility <b>{detailCompatibilityLabel(selectedDetailMod)}</b></span>
-                                <span>Downloads <b>{formatCount(selectedDetailMod.downloads ?? selectedDetailMod.lastWeekDownloads)}</b></span>
+                                <span>
+                                    Downloads <b>
+                                        {formatCount(
+                                            selectedDetailMod.downloads ?? selectedDetailMod.lastWeekDownloads
+                                        )}
+                                    </b>
+                                </span>
                                 <span>Author <b>{detailAuthorName(selectedDetailMod)}</b></span>
                             </div>
 
@@ -1040,7 +1188,13 @@
                                 <span class="sotf-detail-section-title">Install Target</span>
                                 <div>
                                     <span>Type <b>{detailLoaderLabel(selectedDetailMod)}</b></span>
-                                    <span>Package <b>{selectedDetailMod.installedMod?.vortexPackage ?? selectedDetailMod.slug ?? selectedDetailMod.mod_id}</b></span>
+                                    <span>
+                                        Package <b>
+                                            {selectedDetailMod.installedMod?.vortexPackage ??
+                                                selectedDetailMod.slug ??
+                                                selectedDetailMod.mod_id}
+                                        </b>
+                                    </span>
                                 </div>
                             </div>
 
@@ -1051,9 +1205,12 @@
                                         {#each selectedDetailDependencyRows as dependency}
                                             <div
                                                 class="sotf-detail-dependency-row"
-                                                class:sotf-detail-dependency-installed={dependency.state === "installed"}
-                                                class:sotf-detail-dependency-available={dependency.state === "available"}
-                                                class:sotf-detail-dependency-review={dependency.state === "missing" || dependency.state === "error"}
+                                                class:sotf-detail-dependency-installed={dependency.state ===
+                                                    "installed"}
+                                                class:sotf-detail-dependency-available={dependency.state ===
+                                                    "available"}
+                                                class:sotf-detail-dependency-review={dependency.state === "missing" ||
+                                                    dependency.state === "error"}
                                             >
                                                 <div class="sotf-detail-dependency-head">
                                                     <span>{dependency.mod?.name ?? dependency.id}</span>
@@ -1062,8 +1219,16 @@
                                                 <small>{detailDependencySubtitle(dependency)}</small>
                                                 {#if dependency.mod}
                                                     <div class="sotf-detail-dependency-actions">
-                                                        <button type="button" on:click={() => openDependencyDetails(dependency)}>Details</button>
-                                                        <button type="button" on:click={() => openDependencyPage(dependency)}>
+                                                        <button
+                                                            type="button"
+                                                            on:click={() => openDependencyDetails(dependency)}
+                                                        >
+                                                            Details
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            on:click={() => openDependencyPage(dependency)}
+                                                        >
                                                             <LucideExternalLink aria-hidden="true" />
                                                             <span>Open Page</span>
                                                         </button>
@@ -1082,7 +1247,10 @@
                                 {#if selectedDetailVersions.length > 0}
                                     <div class="sotf-detail-version-list">
                                         {#each selectedDetailVersions as version}
-                                            <div class="sotf-detail-version-row" class:sotf-detail-version-latest={version.isLatest}>
+                                            <div
+                                                class="sotf-detail-version-row"
+                                                class:sotf-detail-version-latest={version.isLatest}
+                                            >
                                                 <div class="sotf-detail-version-head">
                                                     <span>{version.version}</span>
                                                     <b>{version.isLatest ? "Latest" : detailVersionDate(version)}</b>
@@ -1099,7 +1267,9 @@
                                             </div>
                                         {/each}
                                         {#if selectedDetailHiddenVersionCount > 0}
-                                            <small class="sotf-detail-version-more">+{selectedDetailHiddenVersionCount} older versions on SOTF Mods.</small>
+                                            <small class="sotf-detail-version-more">
+                                                +{selectedDetailHiddenVersionCount} older versions on SOTF Mods.
+                                            </small>
                                         {/if}
                                     </div>
                                 {:else}
@@ -1112,7 +1282,9 @@
                     <footer class="sotf-detail-footer">
                         <div class="sotf-detail-footer-copy">
                             <span class="sotf-detail-section-title">Installation</span>
-                            <small>{detailInstallStateLabel(selectedDetailMod)} · {detailLoaderLabel(selectedDetailMod)}</small>
+                            <small>
+                                {detailInstallStateLabel(selectedDetailMod)} · {detailLoaderLabel(selectedDetailMod)}
+                            </small>
                         </div>
                         <div class="sotf-detail-footer-actions">
                             <ModCard
@@ -1130,7 +1302,6 @@
                 </div>
             </div>
         {/if}
-
     {:else}
         <div class="catalog-empty installation-empty" role="status">
             <LucidePackage aria-hidden="true" />
@@ -1138,7 +1309,6 @@
             <p>Set the game path in Overview to browse and manage your mods.</p>
         </div>
     {/if}
-    
 </div>
 
 <style>
@@ -1157,12 +1327,23 @@
         text-align: left;
         width: 100%;
     }
-    .sotf-embedded-store-preview { gap: 8px; }
+    .sotf-embedded-store-preview {
+        gap: 8px;
+    }
     .sotf-embedded-store-preview:not(.sotf-embedded-controls-needed) .mods-toolbar,
-    .sotf-embedded-store-preview:not(.sotf-embedded-controls-needed) .filter-row { display: none; }
-    .sotf-embedded-store-preview .catalog-heading { display: none; }
-    .sotf-embedded-store-preview .mods-note { padding: 0 2px; }
-    .sotf-embedded-store-preview .scroller { overscroll-behavior-y: auto; padding-bottom: 4px; }
+    .sotf-embedded-store-preview:not(.sotf-embedded-controls-needed) .filter-row {
+        display: none;
+    }
+    .sotf-embedded-store-preview .catalog-heading {
+        display: none;
+    }
+    .sotf-embedded-store-preview .mods-note {
+        padding: 0 2px;
+    }
+    .sotf-embedded-store-preview .scroller {
+        overscroll-behavior-y: auto;
+        padding-bottom: 4px;
+    }
     .sotf-embedded-store-preview :global(.description-content.header-desc) {
         display: -webkit-box;
         -webkit-box-orient: vertical;
@@ -1171,7 +1352,9 @@
         overflow: hidden;
     }
     .sotf-embedded-store-preview :global(.fact-row),
-    .sotf-embedded-store-preview :global(.meta-row) { display: none; }
+    .sotf-embedded-store-preview :global(.meta-row) {
+        display: none;
+    }
 
     .mods-toolbar {
         align-items: center;
@@ -1188,7 +1371,12 @@
         font-weight: 600;
         margin-right: auto;
     }
-    .search-input { flex: 1 1 180px; font-size: 13px; margin: 0; min-width: 140px; }
+    .search-input {
+        flex: 1 1 180px;
+        font-size: 13px;
+        margin: 0;
+        min-width: 140px;
+    }
     .mode-buttons {
         background: var(--surface-panel, #171a21);
         border: 1px solid var(--border-subtle, #2b303a);
@@ -1212,8 +1400,13 @@
         min-width: 76px;
         padding: 0 14px;
     }
-    .cat-btn:hover { color: var(--text-primary, #eef0f4); }
-    .cat-btn-selected { background: var(--surface-raised, #20242c); color: var(--text-primary, #eef0f4); }
+    .cat-btn:hover {
+        color: var(--text-primary, #eef0f4);
+    }
+    .cat-btn-selected {
+        background: var(--surface-raised, #20242c);
+        color: var(--text-primary, #eef0f4);
+    }
     .refresh-small {
         align-items: center;
         background: transparent;
@@ -1230,8 +1423,14 @@
         min-height: 0;
         padding: 0 12px;
     }
-    .refresh-small:hover:not(:disabled) { background: var(--surface-raised, #20242c); color: var(--text-primary, #eef0f4); }
-    .icon-text-button :global(svg) { height: 14px; width: 14px; }
+    .refresh-small:hover:not(:disabled) {
+        background: var(--surface-raised, #20242c);
+        color: var(--text-primary, #eef0f4);
+    }
+    .icon-text-button :global(svg) {
+        height: 14px;
+        width: 14px;
+    }
     .filter-row {
         align-items: end;
         background: var(--surface-panel, #171a21);
@@ -1246,8 +1445,19 @@
         padding: 12px;
         width: 100%;
     }
-    .filter-row label { display: flex; flex-direction: column; gap: 7px; min-width: 0; text-align: left; }
-    .filter-row label > span { color: var(--text-secondary, #9da6b6); font-size: 11px; font-weight: 500; line-height: 1.2; }
+    .filter-row label {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        min-width: 0;
+        text-align: left;
+    }
+    .filter-row label > span {
+        color: var(--text-secondary, #9da6b6);
+        font-size: 11px;
+        font-weight: 500;
+        line-height: 1.2;
+    }
     .filter-row select {
         background: var(--surface-base, #101217);
         border: 1px solid var(--border-subtle, #2b303a);
@@ -1276,7 +1486,10 @@
         padding: 0 6px;
         white-space: nowrap;
     }
-    .filter-clear:hover:not(:disabled) { background: var(--surface-raised, #20242c); color: var(--accent, #eeb66b); }
+    .filter-clear:hover:not(:disabled) {
+        background: var(--surface-raised, #20242c);
+        color: var(--accent, #eeb66b);
+    }
     .mods-note {
         align-items: center;
         color: var(--text-secondary, #9da6b6);
@@ -1289,10 +1502,20 @@
         min-height: 18px;
         padding: 0 2px;
     }
-    .result-count { color: var(--text-primary, #eef0f4); margin-right: auto; }
-    .result-count strong { font-weight: 600; }
-    .result-count > span { color: var(--text-secondary, #9da6b6); margin-left: 3px; }
-    .active-filter-note { color: var(--accent, #eeb66b); }
+    .result-count {
+        color: var(--text-primary, #eef0f4);
+        margin-right: auto;
+    }
+    .result-count strong {
+        font-weight: 600;
+    }
+    .result-count > span {
+        color: var(--text-secondary, #9da6b6);
+        margin-left: 3px;
+    }
+    .active-filter-note {
+        color: var(--accent, #eeb66b);
+    }
     .scroller {
         box-sizing: border-box;
         flex: 1 1 var(--sotf-scroller-target-height);
@@ -1308,7 +1531,11 @@
         scrollbar-gutter: stable;
         width: 100%;
     }
-    .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+    .grid {
+        display: grid;
+        gap: 12px;
+        grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    }
     .catalog-error {
         align-items: center;
         background: rgba(238, 182, 107, 0.06);
@@ -1326,9 +1553,19 @@
         text-align: left;
         width: 100%;
     }
-    .catalog-error > span { min-width: 0; overflow-wrap: anywhere; }
-    .catalog-error button { flex: 0 0 auto; font-size: 12px; margin: 0; padding: 7px 12px; }
-    .warning-note { color: #d7b887; }
+    .catalog-error > span {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+    .catalog-error button {
+        flex: 0 0 auto;
+        font-size: 12px;
+        margin: 0;
+        padding: 7px 12px;
+    }
+    .warning-note {
+        color: #d7b887;
+    }
     .catalog-loading {
         align-items: center;
         color: var(--text-secondary, #9da6b6);
@@ -1339,7 +1576,11 @@
         min-height: 90px;
         padding: 16px;
     }
-    .catalog-loading :global(svg) { color: var(--accent, #eeb66b); height: 24px; width: 24px; }
+    .catalog-loading :global(svg) {
+        color: var(--accent, #eeb66b);
+        height: 24px;
+        width: 24px;
+    }
     .catalog-empty {
         align-items: center;
         box-sizing: border-box;
@@ -1350,11 +1591,36 @@
         padding: 28px;
         text-align: center;
     }
-    .catalog-empty > :global(svg) { color: var(--accent, #eeb66b); height: 28px; margin-bottom: 14px; width: 28px; }
-    .catalog-empty h2 { color: var(--text-primary, #eef0f4); font-size: 17px; font-weight: 600; margin: 0; }
-    .catalog-empty p { color: var(--text-secondary, #9da6b6); font-size: 13px; line-height: 1.6; margin: 8px 0 0; max-width: 350px; }
-    .catalog-empty button { font-size: 12px; margin: 18px 0 0; padding: 8px 14px; }
-    .installation-empty { background: var(--surface-panel, #171a21); border: 1px dashed var(--border-subtle, #2b303a); border-radius: 12px; flex: 1 1 auto; }
+    .catalog-empty > :global(svg) {
+        color: var(--accent, #eeb66b);
+        height: 28px;
+        margin-bottom: 14px;
+        width: 28px;
+    }
+    .catalog-empty h2 {
+        color: var(--text-primary, #eef0f4);
+        font-size: 17px;
+        font-weight: 600;
+        margin: 0;
+    }
+    .catalog-empty p {
+        color: var(--text-secondary, #9da6b6);
+        font-size: 13px;
+        line-height: 1.6;
+        margin: 8px 0 0;
+        max-width: 350px;
+    }
+    .catalog-empty button {
+        font-size: 12px;
+        margin: 18px 0 0;
+        padding: 8px 14px;
+    }
+    .installation-empty {
+        background: var(--surface-panel, #171a21);
+        border: 1px dashed var(--border-subtle, #2b303a);
+        border-radius: 12px;
+        flex: 1 1 auto;
+    }
 
     .sotf-detail-backdrop {
         align-items: center;
@@ -1404,35 +1670,183 @@
         width: 1180px;
         z-index: 1;
     }
-    .sotf-detail-header { align-items: flex-start; display: flex; flex: 0 0 auto; gap: 20px; justify-content: space-between; min-width: 0; }
-    .sotf-detail-title { display: flex; flex: 1 1 auto; flex-direction: column; gap: 7px; min-width: 0; }
-    .sotf-detail-title h2 { color: var(--text-primary, #eef0f4); font-size: 25px; font-weight: 650; letter-spacing: -0.025em; line-height: 1.2; margin: 0; overflow-wrap: anywhere; }
-    .sotf-detail-title small { color: var(--text-secondary, #9da6b6); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+    .sotf-detail-header {
+        align-items: flex-start;
+        display: flex;
+        flex: 0 0 auto;
+        gap: 20px;
+        justify-content: space-between;
+        min-width: 0;
+    }
+    .sotf-detail-title {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        gap: 7px;
+        min-width: 0;
+    }
+    .sotf-detail-title h2 {
+        color: var(--text-primary, #eef0f4);
+        font-size: 25px;
+        font-weight: 650;
+        letter-spacing: -0.025em;
+        line-height: 1.2;
+        margin: 0;
+        overflow-wrap: anywhere;
+    }
+    .sotf-detail-title small {
+        color: var(--text-secondary, #9da6b6);
+        font-size: 12px;
+        line-height: 1.4;
+        overflow-wrap: anywhere;
+    }
     .sotf-detail-close,
-    .sotf-detail-open-page { align-items: center; display: inline-flex; flex: 0 0 auto; gap: 7px; justify-content: center; margin: 0; }
-    .sotf-detail-close { background: var(--surface-raised, #20242c); border: 1px solid var(--border-subtle, #2b303a); border-radius: 8px; color: var(--text-secondary, #9da6b6); height: 34px; min-height: 0; min-width: 34px; padding: 0; width: 34px; }
-    .sotf-detail-close:hover { color: var(--text-primary, #eef0f4); }
+    .sotf-detail-open-page {
+        align-items: center;
+        display: inline-flex;
+        flex: 0 0 auto;
+        gap: 7px;
+        justify-content: center;
+        margin: 0;
+    }
+    .sotf-detail-close {
+        background: var(--surface-raised, #20242c);
+        border: 1px solid var(--border-subtle, #2b303a);
+        border-radius: 8px;
+        color: var(--text-secondary, #9da6b6);
+        height: 34px;
+        min-height: 0;
+        min-width: 34px;
+        padding: 0;
+        width: 34px;
+    }
+    .sotf-detail-close:hover {
+        color: var(--text-primary, #eef0f4);
+    }
     .sotf-detail-close :global(svg),
-    .sotf-detail-open-page :global(svg) { flex: 0 0 auto; height: 16px; width: 16px; }
-    .sotf-detail-grid { display: grid; flex: 1 1 auto; gap: 20px; grid-template-columns: minmax(0, 1.5fr) minmax(290px, 1fr); min-height: 0; min-width: 0; overflow: hidden; }
+    .sotf-detail-open-page :global(svg) {
+        flex: 0 0 auto;
+        height: 16px;
+        width: 16px;
+    }
+    .sotf-detail-grid {
+        display: grid;
+        flex: 1 1 auto;
+        gap: 20px;
+        grid-template-columns: minmax(0, 1.5fr) minmax(290px, 1fr);
+        min-height: 0;
+        min-width: 0;
+        overflow: hidden;
+    }
     .sotf-detail-main,
-    .sotf-detail-side { display: flex; flex-direction: column; gap: 16px; min-height: 0; min-width: 0; overflow-y: auto; padding-right: 3px; scrollbar-gutter: stable; }
-    .sotf-detail-media { background: var(--surface-panel, #171a21); border: 1px solid var(--border-subtle, #2b303a); border-radius: 10px; flex: 0 0 auto; height: clamp(190px, 28vh, 300px); min-height: 0; overflow: hidden; position: relative; }
-    .sotf-detail-media img { display: block; height: 100%; object-fit: contain; width: 100%; }
+    .sotf-detail-side {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        min-height: 0;
+        min-width: 0;
+        overflow-y: auto;
+        padding-right: 3px;
+        scrollbar-gutter: stable;
+    }
+    .sotf-detail-media {
+        background: var(--surface-panel, #171a21);
+        border: 1px solid var(--border-subtle, #2b303a);
+        border-radius: 10px;
+        flex: 0 0 auto;
+        height: clamp(190px, 28vh, 300px);
+        min-height: 0;
+        overflow: hidden;
+        position: relative;
+    }
+    .sotf-detail-media img {
+        display: block;
+        height: 100%;
+        object-fit: contain;
+        width: 100%;
+    }
     .sotf-detail-preview-count,
-    .sotf-detail-preview-controls { align-items: center; display: flex; gap: 5px; position: absolute; z-index: 2; }
-    .sotf-detail-preview-count { background: rgba(16, 18, 23, 0.82); border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 6px; color: #eef0f4; font-size: 11px; left: 12px; padding: 6px 8px; top: 12px; }
-    .sotf-detail-preview-count :global(svg) { height: 13px; width: 13px; }
-    .sotf-detail-preview-fallback { color: #bcc3cf; }
-    .sotf-detail-preview-controls { bottom: 12px; right: 12px; }
-    .sotf-detail-preview-controls button { align-items: center; background: rgba(16, 18, 23, 0.88); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 7px; color: #eef0f4; display: inline-flex; height: 32px; justify-content: center; margin: 0; min-height: 0; min-width: 32px; padding: 0; width: 32px; }
-    .sotf-detail-preview-controls button:hover { border-color: var(--accent, #eeb66b); color: var(--accent, #eeb66b); }
-    .sotf-detail-preview-controls :global(svg) { height: 16px; width: 16px; }
-    .sotf-detail-description { flex: 0 0 auto; min-height: 0; min-width: 0; padding: 2px 1px 12px; }
-    .sotf-detail-section-title { color: var(--text-primary, #eef0f4); font-size: 13px; font-weight: 600; line-height: 1.4; }
-    .sotf-rich-text { color: #bec5d1; font-size: 13px; line-height: 1.65; margin: 12px 0 0; min-width: 0; overflow-wrap: anywhere; }
-    .sotf-detail-description-note { color: var(--text-secondary, #9da6b6); display: block; font-size: 12px; line-height: 1.5; margin-top: 8px; }
-    .sotf-detail-description-warning { color: var(--accent, #eeb66b); }
+    .sotf-detail-preview-controls {
+        align-items: center;
+        display: flex;
+        gap: 5px;
+        position: absolute;
+        z-index: 2;
+    }
+    .sotf-detail-preview-count {
+        background: rgba(16, 18, 23, 0.82);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        border-radius: 6px;
+        color: #eef0f4;
+        font-size: 11px;
+        left: 12px;
+        padding: 6px 8px;
+        top: 12px;
+    }
+    .sotf-detail-preview-count :global(svg) {
+        height: 13px;
+        width: 13px;
+    }
+    .sotf-detail-preview-fallback {
+        color: #bcc3cf;
+    }
+    .sotf-detail-preview-controls {
+        bottom: 12px;
+        right: 12px;
+    }
+    .sotf-detail-preview-controls button {
+        align-items: center;
+        background: rgba(16, 18, 23, 0.88);
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        border-radius: 7px;
+        color: #eef0f4;
+        display: inline-flex;
+        height: 32px;
+        justify-content: center;
+        margin: 0;
+        min-height: 0;
+        min-width: 32px;
+        padding: 0;
+        width: 32px;
+    }
+    .sotf-detail-preview-controls button:hover {
+        border-color: var(--accent, #eeb66b);
+        color: var(--accent, #eeb66b);
+    }
+    .sotf-detail-preview-controls :global(svg) {
+        height: 16px;
+        width: 16px;
+    }
+    .sotf-detail-description {
+        flex: 0 0 auto;
+        min-height: 0;
+        min-width: 0;
+        padding: 2px 1px 12px;
+    }
+    .sotf-detail-section-title {
+        color: var(--text-primary, #eef0f4);
+        font-size: 13px;
+        font-weight: 600;
+        line-height: 1.4;
+    }
+    .sotf-rich-text {
+        color: #bec5d1;
+        font-size: 13px;
+        line-height: 1.65;
+        margin: 12px 0 0;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+    .sotf-detail-description-note {
+        color: var(--text-secondary, #9da6b6);
+        display: block;
+        font-size: 12px;
+        line-height: 1.5;
+        margin-top: 8px;
+    }
+    .sotf-detail-description-warning {
+        color: var(--accent, #eeb66b);
+    }
     .sotf-rich-text :global(p),
     .sotf-rich-text :global(ul),
     .sotf-rich-text :global(ol),
@@ -1763,90 +2177,306 @@
         min-width: 0;
         padding: 15px;
     }
-    .sotf-detail-facts { display: grid; gap: 15px 18px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .sotf-detail-facts {
+        display: grid;
+        gap: 15px 18px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
     .sotf-detail-facts span,
     .sotf-detail-community-grid span,
-    .sotf-detail-install-target span { color: var(--text-secondary, #9da6b6); font-size: 11px; line-height: 1.5; min-width: 0; overflow-wrap: anywhere; }
+    .sotf-detail-install-target span {
+        color: var(--text-secondary, #9da6b6);
+        font-size: 11px;
+        line-height: 1.5;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
     .sotf-detail-facts b,
     .sotf-detail-community-grid b,
-    .sotf-detail-install-target b { color: var(--text-primary, #eef0f4); display: block; font-size: 12px; font-weight: 500; margin-top: 3px; min-width: 0; overflow-wrap: anywhere; }
-    .sotf-detail-community-grid { display: grid; gap: 14px 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); min-width: 0; }
+    .sotf-detail-install-target b {
+        color: var(--text-primary, #eef0f4);
+        display: block;
+        font-size: 12px;
+        font-weight: 500;
+        margin-top: 3px;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+    .sotf-detail-community-grid {
+        display: grid;
+        gap: 14px 10px;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        min-width: 0;
+    }
     .sotf-detail-community-actions,
-    .sotf-detail-dependency-actions { display: flex; flex-wrap: wrap; gap: 7px; min-width: 0; }
+    .sotf-detail-dependency-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 7px;
+        min-width: 0;
+    }
     .sotf-detail-community-actions button,
-    .sotf-detail-dependency-actions button { align-items: center; background: var(--surface-raised, #20242c); border: 1px solid var(--border-subtle, #2b303a); border-radius: 7px; color: var(--text-primary, #eef0f4); display: inline-flex; flex: 1 1 auto; font-size: 11px; gap: 6px; justify-content: center; margin: 0; min-height: 32px; min-width: 0; padding: 6px 9px; }
+    .sotf-detail-dependency-actions button {
+        align-items: center;
+        background: var(--surface-raised, #20242c);
+        border: 1px solid var(--border-subtle, #2b303a);
+        border-radius: 7px;
+        color: var(--text-primary, #eef0f4);
+        display: inline-flex;
+        flex: 1 1 auto;
+        font-size: 11px;
+        gap: 6px;
+        justify-content: center;
+        margin: 0;
+        min-height: 32px;
+        min-width: 0;
+        padding: 6px 9px;
+    }
     .sotf-detail-community-actions :global(svg),
-    .sotf-detail-dependency-actions :global(svg) { flex: 0 0 auto; height: 13px; width: 13px; }
+    .sotf-detail-dependency-actions :global(svg) {
+        flex: 0 0 auto;
+        height: 13px;
+        width: 13px;
+    }
     .sotf-detail-community small,
     .sotf-detail-dependencies > small,
-    .sotf-detail-versions > small { color: var(--text-secondary, #9da6b6); font-size: 11px; line-height: 1.55; overflow-wrap: anywhere; }
-    .sotf-detail-install-target > div { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .sotf-detail-versions > small {
+        color: var(--text-secondary, #9da6b6);
+        font-size: 11px;
+        line-height: 1.55;
+        overflow-wrap: anywhere;
+    }
+    .sotf-detail-install-target > div {
+        display: grid;
+        gap: 12px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
     .sotf-detail-dependency-list,
-    .sotf-detail-version-list { display: grid; gap: 9px; min-width: 0; }
+    .sotf-detail-version-list {
+        display: grid;
+        gap: 9px;
+        min-width: 0;
+    }
     .sotf-detail-dependency-row,
-    .sotf-detail-version-row { background: var(--surface-base, #101217); border: 1px solid var(--border-subtle, #2b303a); border-radius: 7px; display: grid; gap: 8px; min-width: 0; padding: 11px; }
+    .sotf-detail-version-row {
+        background: var(--surface-base, #101217);
+        border: 1px solid var(--border-subtle, #2b303a);
+        border-radius: 7px;
+        display: grid;
+        gap: 8px;
+        min-width: 0;
+        padding: 11px;
+    }
     .sotf-detail-dependency-installed,
-    .sotf-detail-version-latest { border-color: rgba(136, 183, 155, 0.3); }
-    .sotf-detail-dependency-available { border-color: #3a4352; }
-    .sotf-detail-dependency-review { border-color: rgba(238, 182, 107, 0.3); }
+    .sotf-detail-version-latest {
+        border-color: rgba(136, 183, 155, 0.3);
+    }
+    .sotf-detail-dependency-available {
+        border-color: #3a4352;
+    }
+    .sotf-detail-dependency-review {
+        border-color: rgba(238, 182, 107, 0.3);
+    }
     .sotf-detail-dependency-head,
-    .sotf-detail-version-head { align-items: flex-start; display: flex; gap: 12px; justify-content: space-between; min-width: 0; }
+    .sotf-detail-version-head {
+        align-items: flex-start;
+        display: flex;
+        gap: 12px;
+        justify-content: space-between;
+        min-width: 0;
+    }
     .sotf-detail-dependency-head span,
-    .sotf-detail-version-head span { color: var(--text-primary, #eef0f4); font-size: 12px; font-weight: 550; line-height: 1.4; min-width: 0; overflow-wrap: anywhere; }
+    .sotf-detail-version-head span {
+        color: var(--text-primary, #eef0f4);
+        font-size: 12px;
+        font-weight: 550;
+        line-height: 1.4;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
     .sotf-detail-dependency-head b,
-    .sotf-detail-version-head b { color: #9dc7ab; flex: 0 0 auto; font-size: 10px; font-weight: 500; line-height: 1.6; }
-    .sotf-detail-dependency-review .sotf-detail-dependency-head b { color: var(--accent, #eeb66b); }
+    .sotf-detail-version-head b {
+        color: #9dc7ab;
+        flex: 0 0 auto;
+        font-size: 10px;
+        font-weight: 500;
+        line-height: 1.6;
+    }
+    .sotf-detail-dependency-review .sotf-detail-dependency-head b {
+        color: var(--accent, #eeb66b);
+    }
     .sotf-detail-dependency-row small,
     .sotf-detail-version-row small,
-    .sotf-detail-version-more { color: var(--text-secondary, #9da6b6); font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
-    .sotf-version-rich-text { color: #bec5d1; font-size: 12px; line-height: 1.55; min-width: 0; overflow-wrap: anywhere; }
+    .sotf-detail-version-more {
+        color: var(--text-secondary, #9da6b6);
+        font-size: 11px;
+        line-height: 1.5;
+        overflow-wrap: anywhere;
+    }
+    .sotf-version-rich-text {
+        color: #bec5d1;
+        font-size: 12px;
+        line-height: 1.55;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
     .sotf-version-rich-text :global(p),
     .sotf-version-rich-text :global(ul),
-    .sotf-version-rich-text :global(ol) { margin: 6px 0 0; }
+    .sotf-version-rich-text :global(ol) {
+        margin: 6px 0 0;
+    }
     .sotf-version-rich-text :global(p:first-child),
     .sotf-version-rich-text :global(ul:first-child),
-    .sotf-version-rich-text :global(ol:first-child) { margin-top: 0; }
+    .sotf-version-rich-text :global(ol:first-child) {
+        margin-top: 0;
+    }
     .sotf-version-rich-text :global(ul),
-    .sotf-version-rich-text :global(ol) { padding-left: 18px; }
-    .sotf-version-rich-text :global(a) { color: var(--accent, #eeb66b); overflow-wrap: anywhere; }
-    .sotf-version-rich-text :global(code) { background: var(--surface-raised, #20242c); border-radius: 4px; color: var(--text-primary, #eef0f4); font-family: Consolas, "Liberation Mono", monospace; padding: 2px 4px; }
-    .sotf-detail-footer { align-items: center; border-top: 1px solid var(--border-subtle, #2b303a); display: flex; flex: 0 0 auto; gap: 18px; justify-content: space-between; min-width: 0; padding-top: 16px; }
-    .sotf-detail-footer-copy { display: flex; flex: 0 1 auto; flex-direction: column; gap: 4px; min-width: 0; }
-    .sotf-detail-footer-copy small { color: var(--text-secondary, #9da6b6); font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
-    .sotf-detail-footer-actions { align-items: center; display: flex; flex: 1 1 auto; gap: 10px; justify-content: flex-end; min-width: 0; }
-    .sotf-detail-open-page { background: var(--surface-raised, #20242c); border: 1px solid var(--border-subtle, #2b303a); border-radius: 8px; color: var(--text-primary, #eef0f4); font-size: 12px; min-height: 36px; padding: 8px 12px; }
+    .sotf-version-rich-text :global(ol) {
+        padding-left: 18px;
+    }
+    .sotf-version-rich-text :global(a) {
+        color: var(--accent, #eeb66b);
+        overflow-wrap: anywhere;
+    }
+    .sotf-version-rich-text :global(code) {
+        background: var(--surface-raised, #20242c);
+        border-radius: 4px;
+        color: var(--text-primary, #eef0f4);
+        font-family: Consolas, "Liberation Mono", monospace;
+        padding: 2px 4px;
+    }
+    .sotf-detail-footer {
+        align-items: center;
+        border-top: 1px solid var(--border-subtle, #2b303a);
+        display: flex;
+        flex: 0 0 auto;
+        gap: 18px;
+        justify-content: space-between;
+        min-width: 0;
+        padding-top: 16px;
+    }
+    .sotf-detail-footer-copy {
+        display: flex;
+        flex: 0 1 auto;
+        flex-direction: column;
+        gap: 4px;
+        min-width: 0;
+    }
+    .sotf-detail-footer-copy small {
+        color: var(--text-secondary, #9da6b6);
+        font-size: 11px;
+        line-height: 1.5;
+        overflow-wrap: anywhere;
+    }
+    .sotf-detail-footer-actions {
+        align-items: center;
+        display: flex;
+        flex: 1 1 auto;
+        gap: 10px;
+        justify-content: flex-end;
+        min-width: 0;
+    }
+    .sotf-detail-open-page {
+        background: var(--surface-raised, #20242c);
+        border: 1px solid var(--border-subtle, #2b303a);
+        border-radius: 8px;
+        color: var(--text-primary, #eef0f4);
+        font-size: 12px;
+        min-height: 36px;
+        padding: 8px 12px;
+    }
 
     @media (max-width: 1100px) {
-        .filter-row { gap: 8px; padding: 10px; }
-        .filter-row select { font-size: 11px; padding-left: 7px; }
-        .sotf-detail-panel { gap: 16px; padding: 18px; }
-        .sotf-detail-grid { gap: 16px; grid-template-columns: minmax(0, 1.35fr) minmax(280px, 1fr); }
-        .sotf-detail-community-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .filter-row {
+            gap: 8px;
+            padding: 10px;
+        }
+        .filter-row select {
+            font-size: 11px;
+            padding-left: 7px;
+        }
+        .sotf-detail-panel {
+            gap: 16px;
+            padding: 18px;
+        }
+        .sotf-detail-grid {
+            gap: 16px;
+            grid-template-columns: minmax(0, 1.35fr) minmax(280px, 1fr);
+        }
+        .sotf-detail-community-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
     }
     @media (max-height: 720px) {
-        .mods-page { gap: 9px; }
-        .sotf-embedded-store-preview { gap: 7px; }
-        .sotf-detail-panel { gap: 14px; padding: 18px; }
-        .sotf-detail-media { height: 185px; }
-        .sotf-detail-footer { padding-top: 12px; }
+        .mods-page {
+            gap: 9px;
+        }
+        .sotf-embedded-store-preview {
+            gap: 7px;
+        }
+        .sotf-detail-panel {
+            gap: 14px;
+            padding: 18px;
+        }
+        .sotf-detail-media {
+            height: 185px;
+        }
+        .sotf-detail-footer {
+            padding-top: 12px;
+        }
     }
     @media (max-width: 920px) {
-        .sotf-detail-panel { overflow-y: auto; }
-        .sotf-detail-grid { flex: 1 0 auto; grid-template-columns: 1fr; overflow: visible; }
+        .sotf-detail-panel {
+            overflow-y: auto;
+        }
+        .sotf-detail-grid {
+            flex: 1 0 auto;
+            grid-template-columns: 1fr;
+            overflow: visible;
+        }
         .sotf-detail-main,
-        .sotf-detail-side { overflow: visible; padding-right: 0; }
-        .sotf-detail-media { height: 270px; }
-        .sotf-detail-footer { align-items: stretch; flex-direction: column; }
-        .sotf-detail-footer-actions { justify-content: stretch; }
+        .sotf-detail-side {
+            overflow: visible;
+            padding-right: 0;
+        }
+        .sotf-detail-media {
+            height: 270px;
+        }
+        .sotf-detail-footer {
+            align-items: stretch;
+            flex-direction: column;
+        }
+        .sotf-detail-footer-actions {
+            justify-content: stretch;
+        }
     }
     @media (max-width: 780px) {
-        .catalog-heading { flex-basis: 100%; }
-        .filter-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        .filter-clear { justify-self: start; }
-        .search-input { flex-basis: 100%; }
-        .sotf-detail-backdrop { padding: 44px 12px 12px; }
-        .sotf-detail-panel { height: calc(100vh - 56px); max-height: calc(100vh - 56px); max-width: calc(100vw - 24px); padding: 16px; }
-        .sotf-detail-title h2 { font-size: 22px; }
-        .sotf-detail-footer-actions { flex-wrap: wrap; }
+        .catalog-heading {
+            flex-basis: 100%;
+        }
+        .filter-row {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .filter-clear {
+            justify-self: start;
+        }
+        .search-input {
+            flex-basis: 100%;
+        }
+        .sotf-detail-backdrop {
+            padding: 44px 12px 12px;
+        }
+        .sotf-detail-panel {
+            height: calc(100vh - 56px);
+            max-height: calc(100vh - 56px);
+            max-width: calc(100vw - 24px);
+            padding: 16px;
+        }
+        .sotf-detail-title h2 {
+            font-size: 22px;
+        }
+        .sotf-detail-footer-actions {
+            flex-wrap: wrap;
+        }
     }
 </style>

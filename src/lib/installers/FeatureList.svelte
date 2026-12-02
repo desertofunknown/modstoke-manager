@@ -9,7 +9,7 @@
 <div class="column feature-list">
     {#if $isPathValid}
         {#each features as feature}
-            <InstallFeature feature={feature} />
+            <InstallFeature {feature} />
         {/each}
     {:else}
         <div class="unavailable" role="status">

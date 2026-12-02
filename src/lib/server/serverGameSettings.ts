@@ -35,8 +35,17 @@ export function readServerGameSettings(executable: string, installationId: strin
 }
 
 export function writeServerGameSettings(
-    executable: string, installationId: string, expectedRevision: string, expectedConfigRevision: string,
+    executable: string,
+    installationId: string,
+    expectedRevision: string,
+    expectedConfigRevision: string,
     change: GameSettingsChange
 ): Promise<ServerConfigChange> {
-    return invoke("write_server_game_settings", { executable, installationId, expectedRevision, expectedConfigRevision, change });
+    return invoke("write_server_game_settings", {
+        executable,
+        installationId,
+        expectedRevision,
+        expectedConfigRevision,
+        change
+    });
 }

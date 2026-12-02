@@ -131,7 +131,11 @@ pub fn nexus_begin_sign_in() -> Result<SignInStarted, String> {
         sign_outs: SIGN_OUTS.load(Ordering::SeqCst),
     });
     let opened = crate::system::shell_execute("open", std::ffi::OsStr::new(url.as_str())).is_ok();
-    Ok(SignInStarted { attempt, url: url.into(), opened })
+    Ok(SignInStarted {
+        attempt,
+        url: url.into(),
+        opened,
+    })
 }
 
 // Picks the sign-in callback out of a second launch's arguments and finishes the sign-in in the
@@ -140,7 +144,9 @@ pub fn receive_arguments(app: &tauri::AppHandle, arguments: &[String]) {
     if arguments.len() != 2 {
         return;
     }
-    let Some(query) = callback_query(&arguments[1]) else { return };
+    let Some(query) = callback_query(&arguments[1]) else {
+        return;
+    };
     match take_pending(&query) {
         Some(pending) => finish_in_background(app.clone(), pending, query),
         // Usually the Continue link of an earlier attempt. The page only notes it, since any web page
@@ -172,7 +178,11 @@ pub fn nexus_finish_sign_in(app: tauri::AppHandle, pasted: String) -> Result<(),
 }
 
 // The page hears first that the attempt is being finished, then how it ended.
-fn finish_in_background(app: tauri::AppHandle, pending: PendingSignIn, query: HashMap<String, String>) {
+fn finish_in_background(
+    app: tauri::AppHandle,
+    pending: PendingSignIn,
+    query: HashMap<String, String>,
+) {
     let attempt = pending.attempt;
     let _ = app.emit("nexus-sign-in-received", SignInReceived { attempt });
     tauri::async_runtime::spawn(async move {
@@ -207,7 +217,10 @@ fn pasted_query(pasted: &str) -> Option<HashMap<String, String>> {
         .iter()
         .find_map(|engine| engine.decode(pasted).ok())?;
     let copied: Copied = serde_json::from_slice(&json).ok()?;
-    Some(HashMap::from([("code".to_string(), copied.authorization_code), ("state".to_string(), copied.state)]))
+    Some(HashMap::from([
+        ("code".to_string(), copied.authorization_code),
+        ("state".to_string(), copied.state),
+    ]))
 }
 
 fn waiting() -> bool {
@@ -224,7 +237,10 @@ fn take_pending(query: &HashMap<String, String>) -> Option<PendingSignIn> {
     pending.take()
 }
 
-async fn complete_sign_in(pending: PendingSignIn, query: &HashMap<String, String>) -> Result<(), String> {
+async fn complete_sign_in(
+    pending: PendingSignIn,
+    query: &HashMap<String, String>,
+) -> Result<(), String> {
     if pending.started.elapsed() > SIGN_IN_WINDOW {
         return Err("The sign-in took too long. Start it again from the Manager.".into());
     }
@@ -235,7 +251,9 @@ async fn complete_sign_in(pending: PendingSignIn, query: &HashMap<String, String
             format!("Nexus Mods refused the sign-in ({error}).")
         });
     }
-    let code = query.get("code").filter(|code| !code.is_empty())
+    let code = query
+        .get("code")
+        .filter(|code| !code.is_empty())
         .ok_or("Nexus Mods did not return a sign-in code.")?;
     let tokens = request_tokens(&[
         ("grant_type", "authorization_code"),
@@ -249,7 +267,10 @@ async fn complete_sign_in(pending: PendingSignIn, query: &HashMap<String, String
         TokenFailure::Refused(reason) => format!("Nexus Mods did not accept the sign-in: {reason}"),
         TokenFailure::Failed(error) => error,
     })?;
-    let refresh_token = tokens.refresh_token.clone().ok_or("Nexus Mods did not return a refresh token.")?;
+    let refresh_token = tokens
+        .refresh_token
+        .clone()
+        .ok_or("Nexus Mods did not return a refresh token.")?;
 
     let mut session = session().lock().await;
     if SIGN_OUTS.load(Ordering::SeqCst) != pending.sign_outs {
@@ -260,7 +281,9 @@ async fn complete_sign_in(pending: PendingSignIn, query: &HashMap<String, String
         Some(current) => Some(current.refresh_token.clone()),
         None => read_refresh_token().ok().flatten(),
     };
-    refresh_token_entry()?.set_password(&refresh_token).map_err(credential_error)?;
+    refresh_token_entry()?
+        .set_password(&refresh_token)
+        .map_err(credential_error)?;
     *session = Some(Session::new(&tokens, refresh_token.clone()));
     drop(session);
     // Signing in again, possibly as someone else, retires the token it replaces.
@@ -273,7 +296,10 @@ async fn complete_sign_in(pending: PendingSignIn, query: &HashMap<String, String
 // The current access token, refreshed first when it is close to expiry. None means signed out.
 pub(crate) async fn access_token() -> Result<Option<String>, String> {
     let mut session = session().lock().await;
-    if let Some(current) = session.as_ref().filter(|current| Instant::now() < current.refresh_after) {
+    if let Some(current) = session
+        .as_ref()
+        .filter(|current| Instant::now() < current.refresh_after)
+    {
         return Ok(Some(current.access_token.clone()));
     }
     let refresh_token = match session.as_ref() {
@@ -291,10 +317,14 @@ pub(crate) async fn access_token() -> Result<Option<String>, String> {
     .await
     {
         Ok(tokens) => {
-            let next = tokens.refresh_token.clone().unwrap_or_else(|| refresh_token.clone());
+            let next = tokens
+                .refresh_token
+                .clone()
+                .unwrap_or_else(|| refresh_token.clone());
             if next != refresh_token {
                 // If this fails, the rotated token still works from memory until the Manager closes.
-                let _ = refresh_token_entry().and_then(|entry| entry.set_password(&next).map_err(credential_error));
+                let _ = refresh_token_entry()
+                    .and_then(|entry| entry.set_password(&next).map_err(credential_error));
             }
             let current = Session::new(&tokens, next);
             let value = current.access_token.clone();
@@ -330,7 +360,10 @@ pub async fn nexus_sign_out() -> Result<(), String> {
     }
     let mut session = session().lock().await;
     let stored = read_refresh_token()?;
-    let refresh_token = session.take().map(|current| current.refresh_token).or(stored);
+    let refresh_token = session
+        .take()
+        .map(|current| current.refresh_token)
+        .or(stored);
     delete_refresh_token()?;
     drop(session);
     // Revoking is a courtesy to Nexus; the token is already gone from this machine.
@@ -360,34 +393,53 @@ impl Session {
 
 async fn request_tokens(form: &[(&str, &str)]) -> Result<TokenResponse, TokenFailure> {
     let client = client().map_err(TokenFailure::Failed)?;
-    let response = client.post(TOKEN_URL).form(form).send().await
+    let response = client
+        .post(TOKEN_URL)
+        .form(form)
+        .send()
+        .await
         .map_err(|error| TokenFailure::Failed(format!("Could not reach Nexus Mods: {error}")))?;
     let status = response.status();
     if status.is_client_error() {
         let refusal = response.json::<OAuthError>().await.ok();
-        let code = refusal.as_ref().and_then(|refusal| refusal.error.clone()).unwrap_or_default();
+        let code = refusal
+            .as_ref()
+            .and_then(|refusal| refusal.error.clone())
+            .unwrap_or_default();
         let reason = refusal
             .and_then(|refusal| refusal.error_description.or(refusal.error))
             .unwrap_or_else(|| status.to_string());
         // Only an OAuth refusal ends a sign-in. Throttling, timeouts and proxy pages are worth retrying.
-        return Err(if matches!(code.as_str(), "invalid_grant" | "invalid_client" | "unauthorized_client") {
-            TokenFailure::Refused(reason)
-        } else {
-            TokenFailure::Failed(format!("Nexus Mods sign-in failed: {reason}"))
-        });
+        return Err(
+            if matches!(
+                code.as_str(),
+                "invalid_grant" | "invalid_client" | "unauthorized_client"
+            ) {
+                TokenFailure::Refused(reason)
+            } else {
+                TokenFailure::Failed(format!("Nexus Mods sign-in failed: {reason}"))
+            },
+        );
     }
     if !status.is_success() {
-        return Err(TokenFailure::Failed(format!("Nexus Mods sign-in failed: {status}")));
+        return Err(TokenFailure::Failed(format!(
+            "Nexus Mods sign-in failed: {status}"
+        )));
     }
-    response.json::<TokenResponse>().await
-        .map_err(|_| TokenFailure::Failed("Nexus Mods returned an unreadable sign-in response.".into()))
+    response.json::<TokenResponse>().await.map_err(|_| {
+        TokenFailure::Failed("Nexus Mods returned an unreadable sign-in response.".into())
+    })
 }
 
 async fn revoke(token: String) {
     if let Ok(client) = client() {
         let _ = client
             .post(REVOKE_URL)
-            .form(&[("token", token.as_str()), ("client_id", CLIENT_ID), ("token_type_hint", "refresh_token")])
+            .form(&[
+                ("token", token.as_str()),
+                ("client_id", CLIENT_ID),
+                ("token_type_hint", "refresh_token"),
+            ])
             .send()
             .await;
     }
@@ -395,8 +447,14 @@ async fn revoke(token: String) {
 
 fn client() -> Result<reqwest::Client, String> {
     let mut headers = reqwest::header::HeaderMap::new();
-    headers.insert("Application-Name", reqwest::header::HeaderValue::from_static(crate::nexus::NEXUS_APPLICATION_NAME));
-    headers.insert("Application-Version", reqwest::header::HeaderValue::from_static(crate::nexus::NEXUS_APPLICATION_VERSION));
+    headers.insert(
+        "Application-Name",
+        reqwest::header::HeaderValue::from_static(crate::nexus::NEXUS_APPLICATION_NAME),
+    );
+    headers.insert(
+        "Application-Version",
+        reqwest::header::HeaderValue::from_static(crate::nexus::NEXUS_APPLICATION_VERSION),
+    );
     reqwest::Client::builder()
         .user_agent(crate::nexus::NEXUS_USER_AGENT)
         .default_headers(headers)
@@ -409,7 +467,8 @@ fn client() -> Result<reqwest::Client, String> {
 
 fn random_text(bytes: usize) -> Result<String, String> {
     let mut buffer = vec![0u8; bytes];
-    getrandom::getrandom(&mut buffer).map_err(|_| "Could not start the sign-in securely.".to_string())?;
+    getrandom::getrandom(&mut buffer)
+        .map_err(|_| "Could not start the sign-in securely.".to_string())?;
     Ok(URL_SAFE_NO_PAD.encode(buffer))
 }
 

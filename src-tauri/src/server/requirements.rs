@@ -56,7 +56,10 @@ pub fn parse_server_requirements(text: String) -> Result<ServerRequirements, Str
         validate_text(&package.id, "Package ID", 256)?;
         validate_text(&package.version, "Package version", 128)?;
         if !ids.insert(package.id.to_lowercase()) {
-            return Err(format!("Duplicate package ID (case-insensitive): {}", package.id));
+            return Err(format!(
+                "Duplicate package ID (case-insensitive): {}",
+                package.id
+            ));
         }
     }
     let portable_json = serde_json::to_string_pretty(&document)

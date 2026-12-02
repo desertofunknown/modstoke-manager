@@ -26,12 +26,18 @@ pub struct DownloadProgress {
 // On Windows the app cache is also where the webview keeps its profile, so the webview only gets this
 // one subfolder of it.
 pub fn folder(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
-    Ok(app.path().app_cache_dir().map_err(|error| error.to_string())?.join("downloads"))
+    Ok(app
+        .path()
+        .app_cache_dir()
+        .map_err(|error| error.to_string())?
+        .join("downloads"))
 }
 
 // The URL crate has already resolved dot segments and lowercased the host, so a prefix check holds.
 fn trusted(url: &reqwest::Url) -> bool {
-    SOURCES.iter().any(|source| url.as_str().starts_with(source))
+    SOURCES
+        .iter()
+        .any(|source| url.as_str().starts_with(source))
 }
 
 fn too_large() -> String {
@@ -49,7 +55,10 @@ pub async fn download_to_cache(
 ) -> Result<String, String> {
     let url = reqwest::Url::parse(&url).map_err(|_| "The download link is not valid.")?;
     if !trusted(&url) {
-        return Err(format!("Downloads from {} are not allowed.", url.host_str().unwrap_or("this address")));
+        return Err(format!(
+            "Downloads from {} are not allowed.",
+            url.host_str().unwrap_or("this address")
+        ));
     }
     let client = reqwest::Client::builder()
         .user_agent(concat!("Modstoke-Manager/", env!("CARGO_PKG_VERSION")))
@@ -61,13 +70,23 @@ pub async fn download_to_cache(
             } else if trusted(attempt.url()) {
                 attempt.follow()
             } else {
-                let host = attempt.url().host_str().unwrap_or("an unknown address").to_owned();
-                attempt.error(format!("redirected to {host}, which is not an allowed download source"))
+                let host = attempt
+                    .url()
+                    .host_str()
+                    .unwrap_or("an unknown address")
+                    .to_owned();
+                attempt.error(format!(
+                    "redirected to {host}, which is not an allowed download source"
+                ))
             }
         }))
         .build()
         .map_err(|error| error.to_string())?;
-    let mut response = client.get(url).send().await.map_err(|error| format!("The download failed: {error}"))?;
+    let mut response = client
+        .get(url)
+        .send()
+        .await
+        .map_err(|error| format!("The download failed: {error}"))?;
     if !response.status().is_success() {
         return Err(format!("The download failed: {}", response.status()));
     }
@@ -85,13 +104,18 @@ pub async fn download_to_cache(
         .map_err(|error| format!("Could not create a download file: {error}"))?;
     let mut hasher = Sha256::new();
     let (mut received, mut reported) = (0u64, 0u64);
-    while let Some(chunk) = response.chunk().await.map_err(|error| format!("The download failed: {error}"))? {
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(|error| format!("The download failed: {error}"))?
+    {
         received += chunk.len() as u64;
         if received > MAX_DOWNLOAD_BYTES {
             return Err(too_large());
         }
         hasher.update(&chunk);
-        file.write_all(&chunk).map_err(|error| format!("Could not save the download: {error}"))?;
+        file.write_all(&chunk)
+            .map_err(|error| format!("Could not save the download: {error}"))?;
         if received - reported >= 256 * 1024 {
             reported = received;
             let _ = on_progress.send(DownloadProgress { received, total });
@@ -105,7 +129,11 @@ pub async fn download_to_cache(
             return Err(format!("The download does not match its published hash. Expected {expected}, got {actual}."));
         }
     }
-    file.as_file().sync_all().map_err(|error| format!("Could not save the download: {error}"))?;
-    let (_, path) = file.keep().map_err(|error| format!("Could not save the download: {error}"))?;
+    file.as_file()
+        .sync_all()
+        .map_err(|error| format!("Could not save the download: {error}"))?;
+    let (_, path) = file
+        .keep()
+        .map_err(|error| format!("Could not save the download: {error}"))?;
     Ok(path.to_string_lossy().into_owned())
 }

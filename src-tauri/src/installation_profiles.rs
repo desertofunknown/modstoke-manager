@@ -277,17 +277,35 @@ fn state(registry: Registry, revision: Option<String>) -> RegistryState {
 // removing entries. Text is never written there, so a script in the page can't plant a config file.
 fn allow_selected_folder(app: &tauri::AppHandle, state: &RegistryState) {
     static GRANTED: Mutex<Vec<String>> = Mutex::new(Vec::new());
-    let Some(root) = state.selected.as_ref().filter(|selected| selected.available).and_then(|selected| selected.root.clone()) else {
+    let Some(root) = state
+        .selected
+        .as_ref()
+        .filter(|selected| selected.available)
+        .and_then(|selected| selected.root.clone())
+    else {
         return;
     };
-    let mut granted = GRANTED.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut granted = GRANTED
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     if granted.contains(&root) {
         return;
     }
     let folder = glob_escape(&root);
-    let scope = vec![serde_json::json!({ "path": folder }), serde_json::json!({ "path": format!("{folder}/**") })];
-    let mut capability = CapabilityBuilder::new(format!("installation-{}", granted.len())).window("main");
-    for permission in ["fs:allow-exists", "fs:allow-read-dir", "fs:allow-read-text-file", "fs:allow-mkdir", "fs:allow-remove", "fs:allow-rename"] {
+    let scope = vec![
+        serde_json::json!({ "path": folder }),
+        serde_json::json!({ "path": format!("{folder}/**") }),
+    ];
+    let mut capability =
+        CapabilityBuilder::new(format!("installation-{}", granted.len())).window("main");
+    for permission in [
+        "fs:allow-exists",
+        "fs:allow-read-dir",
+        "fs:allow-read-text-file",
+        "fs:allow-mkdir",
+        "fs:allow-remove",
+        "fs:allow-rename",
+    ] {
         capability = capability.permission_scoped(permission, scope.clone(), Vec::new());
     }
     if app.add_capability(capability).is_ok() {
@@ -297,10 +315,12 @@ fn allow_selected_folder(app: &tauri::AppHandle, state: &RegistryState) {
 
 // Scope entries are glob patterns, so brackets in a folder name have to be escaped.
 fn glob_escape(path: &str) -> String {
-    path.chars().map(|c| match c {
-        '[' | ']' | '*' | '?' => format!("[{c}]"),
-        _ => c.to_string(),
-    }).collect()
+    path.chars()
+        .map(|c| match c {
+            '[' | ']' | '*' | '?' => format!("[{c}]"),
+            _ => c.to_string(),
+        })
+        .collect()
 }
 
 fn config_folder(app: &tauri::AppHandle) -> Result<PathBuf, String> {
@@ -311,9 +331,11 @@ fn config_folder(app: &tauri::AppHandle) -> Result<PathBuf, String> {
 
 fn acquire_lock(folder: &Path) -> Result<File, String> {
     safe_fs::validate_target(folder, Path::new(LOCK_FILE))?;
-    let lock = safe_fs::exclusive_lock_options().open(folder.join(LOCK_FILE)).map_err(|error| {
-        format!("Could not lock installation profiles. Another save may be running: {error}")
-    })?;
+    let lock = safe_fs::exclusive_lock_options()
+        .open(folder.join(LOCK_FILE))
+        .map_err(|error| {
+            format!("Could not lock installation profiles. Another save may be running: {error}")
+        })?;
     let metadata = lock.metadata().map_err(|error| error.to_string())?;
     if safe_fs::is_linked(&metadata) || !metadata.is_file() {
         return Err("The installation profile lock is not an ordinary file.".into());
@@ -330,7 +352,9 @@ pub async fn read_installation_profiles(app: tauri::AppHandle) -> Result<Registr
     let state = tauri::async_runtime::spawn_blocking(move || {
         let (registry, revision) = read_registry(&folder)?;
         Ok::<_, String>(state(registry, revision))
-    }).await.map_err(|error| error.to_string())??;
+    })
+    .await
+    .map_err(|error| error.to_string())??;
     allow_selected_folder(&app, &state);
     Ok(state)
 }
@@ -338,7 +362,8 @@ pub async fn read_installation_profiles(app: tauri::AppHandle) -> Result<Registr
 #[tauri::command]
 pub async fn inspect_installation_target(executable: String) -> Result<InspectedTarget, String> {
     tauri::async_runtime::spawn_blocking(move || inspect_target(&executable))
-        .await.map_err(|error| error.to_string())?
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 pub(crate) fn inspect_target(executable: &str) -> Result<InspectedTarget, String> {
@@ -404,13 +429,20 @@ pub async fn write_installation_profiles(
     registry: Registry,
 ) -> Result<RegistryState, String> {
     let folder = config_folder(&app)?;
-    let state = tauri::async_runtime::spawn_blocking(move || write_registry(&folder, expected_revision, registry))
-        .await.map_err(|error| error.to_string())??;
+    let state = tauri::async_runtime::spawn_blocking(move || {
+        write_registry(&folder, expected_revision, registry)
+    })
+    .await
+    .map_err(|error| error.to_string())??;
     allow_selected_folder(&app, &state);
     Ok(state)
 }
 
-fn write_registry(folder: &Path, expected_revision: Option<String>, registry: Registry) -> Result<RegistryState, String> {
+fn write_registry(
+    folder: &Path,
+    expected_revision: Option<String>,
+    registry: Registry,
+) -> Result<RegistryState, String> {
     validate_registry(&registry)?;
     let bytes = serde_json::to_vec_pretty(&registry).map_err(|error| error.to_string())?;
     if bytes.len() as u64 > MAX_BYTES {

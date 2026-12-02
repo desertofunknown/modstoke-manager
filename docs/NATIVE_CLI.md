@@ -4,10 +4,10 @@
 
 Version 0.1.0 is published on modstoke.com:
 
-| Build | SHA-256 |
-|---|---|
+| Build                                                                                                                             | SHA-256                                                            |
+| --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | [Windows x64](https://modstoke.com/downloads/modstoke-native/0.1.0/modstoke-native-0.1.0-windows-x64.exe), signed by OpenACAI Inc | `7c1478ad843df72f6e45bfc7fa1693e81ab09d8ba21804b2442948f3b6fe649d` |
-| [Linux x64](https://modstoke.com/downloads/modstoke-native/0.1.0/modstoke-native-0.1.0-linux-x64), static, no dependencies | `efe6877dbb83d52d578b1204c827b2bbbab32f95601215d0a19d358ffaed6a48` |
+| [Linux x64](https://modstoke.com/downloads/modstoke-native/0.1.0/modstoke-native-0.1.0-linux-x64), static, no dependencies        | `efe6877dbb83d52d578b1204c827b2bbbab32f95601215d0a19d358ffaed6a48` |
 
 [SHA256SUMS.txt](https://modstoke.com/downloads/modstoke-native/0.1.0/SHA256SUMS.txt) lists both, for `sha256sum -c`. Mark the Linux file executable after downloading it.
 
@@ -29,15 +29,15 @@ Windows builds are signed like the Manager before they are published. The tool r
 modstoke-native <command> --root <server-root> [options]
 ```
 
-| Option | Meaning |
-|---|---|
-| `--root` | Folder with `SonsOfTheForestDS.exe` (or `SonsOfTheForest.exe`). Links in this path and in `--zip` are resolved; links inside the folder are refused |
-| `--server-stopped` | The host agent states the server is stopped; overrides host-status.json |
-| `--requested-by <label>` | Actor label, up to 64 printable characters, recorded on queued requests |
-| `--request-id <id>` | Echoed as `requestId`, up to 64 printable characters |
-| `--kind native\|redloader` | Overrides the kind detected from the archive |
-| `--source <type:value>` | `store:<id>` or `upload:<label>`, kept with the installed mod as `source` |
-| `--progress ndjson` | Progress lines on stderr |
+| Option                     | Meaning                                                                                                                                             |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--root`                   | Folder with `SonsOfTheForestDS.exe` (or `SonsOfTheForest.exe`). Links in this path and in `--zip` are resolved; links inside the folder are refused |
+| `--server-stopped`         | The host agent states the server is stopped; overrides host-status.json                                                                             |
+| `--requested-by <label>`   | Actor label, up to 64 printable characters, recorded on queued requests                                                                             |
+| `--request-id <id>`        | Echoed as `requestId`, up to 64 printable characters                                                                                                |
+| `--kind native\|redloader` | Overrides the kind detected from the archive                                                                                                        |
+| `--source <type:value>`    | `store:<id>` or `upload:<label>`, kept with the installed mod as `source`                                                                           |
+| `--progress ndjson`        | Progress lines on stderr                                                                                                                            |
 
 stdout carries exactly one JSON object, UTF-8 on one line. stderr is for logs and, with `--progress ndjson`, one `{"phase":"verify|stage|commit|apply","done":n,"total":n,"file":"optional"}` line per step. `apply` lines count queued requests and name each request's mod.
 
@@ -49,44 +49,44 @@ Exit codes: `0` ok, `1` internal error, `2` refused, `3` server running or state
 
 ```json
 {
-  "schema": 1,
-  "tool": "modstoke-native",
-  "toolVersion": "0.1.0",
-  "command": "install",
-  "requestId": "panel-4821",
-  "ok": true,
-  "durationMs": 1840,
-  "root": "/srv/servers/abc/game",
-  "modsFolder": "Modstoke/Mods",
-  "serverState": "stopped",
-  "result": { },
-  "error": null
+    "schema": 1,
+    "tool": "modstoke-native",
+    "toolVersion": "0.1.0",
+    "command": "install",
+    "requestId": "panel-4821",
+    "ok": true,
+    "durationMs": 1840,
+    "root": "/srv/servers/abc/game",
+    "modsFolder": "Modstoke/Mods",
+    "serverState": "stopped",
+    "result": {},
+    "error": null
 }
 ```
 
 On failure `ok` is `false`, `result` is `null`, and `error` is `{"code", "message", "path"?, "violations"?}`. `message` is plain English for people; programs branch on `code`.
 
-| code | Meaning |
-|---|---|
-| `invalid-arguments` | Bad or missing options |
-| `not-a-server-root` | No game or dedicated-server executable in `--root` |
-| `server-running` | host-status.json is fresh and `--server-stopped` was not given |
-| `server-state-unknown` | No host-status.json and no `--server-stopped` |
-| `busy` | Another installer, or an `apply`, holds `.openacai-native-update.lock` |
-| `hash-mismatch` | The archive's SHA-256 differs from `--sha256` |
-| `invalid-archive` | Layout, manifest, ids, limits or paths are invalid; `violations` lists them |
-| `policy-violation` | Forbidden content such as game files, executables, Loader files or protected paths; `violations` lists them |
-| `unsupported-kind` | A BepInEx plugin, which is listed but not installed in version 1 |
-| `missing-dependency` | A required mod is not installed or queued at the exact version it names |
-| `conflict` | The mod conflicts with an installed or queued one, or another mod requires it |
-| `not-installed` | No installed mod with that id |
-| `not-queued` | No queued request with that id (`cancel`) |
-| `not-owned` | Manual or Vortex-managed files, which are never touched |
-| `no-history` | No kept archive for that rollback |
-| `pending-unfinished` | An interrupted change must be recovered first, with `recover` or `apply` |
-| `queue-full` | 64 requests are already queued |
-| `io` | File system error, with `path` when one is known |
-| `internal` | A fault in the tool itself (exit `1`) |
+| code                   | Meaning                                                                                                     |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `invalid-arguments`    | Bad or missing options                                                                                      |
+| `not-a-server-root`    | No game or dedicated-server executable in `--root`                                                          |
+| `server-running`       | host-status.json is fresh and `--server-stopped` was not given                                              |
+| `server-state-unknown` | No host-status.json and no `--server-stopped`                                                               |
+| `busy`                 | Another installer, or an `apply`, holds `.openacai-native-update.lock`                                      |
+| `hash-mismatch`        | The archive's SHA-256 differs from `--sha256`                                                               |
+| `invalid-archive`      | Layout, manifest, ids, limits or paths are invalid; `violations` lists them                                 |
+| `policy-violation`     | Forbidden content such as game files, executables, Loader files or protected paths; `violations` lists them |
+| `unsupported-kind`     | A BepInEx plugin, which is listed but not installed in version 1                                            |
+| `missing-dependency`   | A required mod is not installed or queued at the exact version it names                                     |
+| `conflict`             | The mod conflicts with an installed or queued one, or another mod requires it                               |
+| `not-installed`        | No installed mod with that id                                                                               |
+| `not-queued`           | No queued request with that id (`cancel`)                                                                   |
+| `not-owned`            | Manual or Vortex-managed files, which are never touched                                                     |
+| `no-history`           | No kept archive for that rollback                                                                           |
+| `pending-unfinished`   | An interrupted change must be recovered first, with `recover` or `apply`                                    |
+| `queue-full`           | 64 requests are already queued                                                                              |
+| `io`                   | File system error, with `path` when one is known                                                            |
+| `internal`             | A fault in the tool itself (exit `1`)                                                                       |
 
 A change that was made but whose sidecar record could not be written, or whose recovery data could not be cleaned up afterwards, still succeeds; its `result` then has `notices`, a list of plain-English lines. Leftover recovery data is finished by the next `recover` or `apply`, and until then native installs answer `pending-unfinished`.
 
@@ -105,11 +105,11 @@ A native mod whose `minLoaderVersion` is above the installed Loader's version (f
 
 ## Kinds
 
-| kind | Archive layout | Install |
-|---|---|---|
-| `native` | `Modstoke/Mods/<Folder>/`, or `OpenACAI/Mods/<Folder>/`, which installs into the active Mods folder. `Mods` is spelled exactly | Yes |
-| `redloader` | Only `Mods/` and `Libs/`, spelled exactly, with exactly one `manifest.json` 3 to 6 levels deep | Yes; the files it installs are recorded with their hashes in `modstoke-native-installs.json`, and it never replaces a file it did not install, one another RedLoader mod owns, or one that changed since it installed it. A path that differs only in letter case from one already in the folder, or from another path in the same archive, is refused on every system, and so is an update while `Mods/<name>.dll.disabled` exists |
-| `bepinex` | `BepInEx/plugins/` | Listed only |
+| kind        | Archive layout                                                                                                                 | Install                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `native`    | `Modstoke/Mods/<Folder>/`, or `OpenACAI/Mods/<Folder>/`, which installs into the active Mods folder. `Mods` is spelled exactly | Yes                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `redloader` | Only `Mods/` and `Libs/`, spelled exactly, with exactly one `manifest.json` 3 to 6 levels deep                                 | Yes; the files it installs are recorded with their hashes in `modstoke-native-installs.json`, and it never replaces a file it did not install, one another RedLoader mod owns, or one that changed since it installed it. A path that differs only in letter case from one already in the folder, or from another path in the same archive, is refused on every system, and so is an update while `Mods/<name>.dll.disabled` exists |
+| `bepinex`   | `BepInEx/plugins/`                                                                                                             | Listed only                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 Entry names written with backslashes, as some Windows tools write them, are read as folders on every platform. Spelling rules matter because Linux folders are case-sensitive: `mods/` beside `Mods/` would be a second folder the game never reads.
 
@@ -119,8 +119,8 @@ Neither kind may install programs or scripts (`.exe`, `.com`, `.bat`, `.cmd`, `.
 
 - `Modstoke/UserData` and `OpenACAI/UserData` are never removed.
 - `Modstoke.Virginia/assets/` under either Mods folder is private content, not part of the Virginia package. Nothing under it is written, replaced, deleted or listed.
-  - A plan path under it is refused as `policy-violation`, whatever the ownership records say.
-  - Removing Virginia leaves its folder in place while `assets/` remains.
+    - A plan path under it is refused as `policy-violation`, whatever the ownership records say.
+    - Removing Virginia leaves its folder in place while `assets/` remains.
 - The Manager enforces the same rules.
 
 ## Records
@@ -132,6 +132,7 @@ Neither kind may install programs or scripts (`.exe`, `.com`, `.bat`, `.cmd`, `.
 ### Moved folders
 
 The profile names the folder it was written for. When the server folder has been moved or restored to another path:
+
 - Read-only commands read it as if it named the new folder, and change nothing.
 - The first command that changes mods (`install`, `remove`, `enable`, `disable`, `rollback`, `apply` or `recover`) points it at the new folder. That includes a folder prepared on the other operating system and uploaded, and a moved folder with a link left at its old path. The Manager's recovery point cannot follow, because its backups are tied to the old path, so it is released and its backups are deleted.
 - It is never re-pointed when the old path still leads to the same folder by another route, such as a network path or a second mount; that is refused as `conflict`, naming the recorded path to pass as `--root`. On Windows an old path that still exists is treated this way too, since a copy cannot be told apart from the same folder. Linux under WSL reaching a folder the Manager recorded by its Windows path is refused the same way.
@@ -164,6 +165,7 @@ Read-only, so it runs any time. It lists every mod in the installation and the q
 Every row has the same fields, whatever its `kind`; those that don't apply are `null`. `state` is the Loader's view of the package. For native rows it is `candidate` (complete and loadable), `disabled`, `library`, `metadata-only`, `incomplete` or `ambiguous`; for RedLoader and BepInEx rows it is `enabled` or `disabled`. `enabled` only says whether the package is renamed to be skipped; only a native `candidate` is loaded. A RedLoader row's `sizeOnDisk` counts the files the tool recorded for it, under `Mods/` and `Libs/` alike. RedLoader mods this tool installed are listed even without a `Mods/<name>.dll`, for example libraries under `Libs/`. Manifests under Virginia's `assets/` are never listed.
 
 `owner` is one of:
+
 - `manager`: installed by the Manager or by this tool, so it can be updated and removed;
 - `manual`: files with no record, never touched;
 - `vortex`: deployed by Vortex, never touched;
@@ -191,6 +193,7 @@ Read-only, so it runs any time. It runs every check that `install` would, and ch
 ```
 
 Manifest fields are filled as far as the mod's manifest declares them:
+
 - `author` comes from `author`, `creator`, `createdBy`, `created_by` or `owner`.
 - `description` is the manifest's `description`, which the Loader shows in its `mods` list.
 - `minimumLoader` is the manifest's `minLoaderVersion` (`major.minor.patch` with an optional `-pre-release`), or `null`. Dependencies are exact versions.
@@ -200,6 +203,7 @@ Manifest fields are filled as far as the mod's manifest declares them:
 ### install --zip <path> --sha256 <hex>
 
 Needs the server stopped. It runs every check `inspect` runs, then installs or updates one mod.
+
 - A disabled mod must be enabled before it is updated.
 - If the install fails after it recorded its plan, it is rolled back with the Manager's recovery point before the command returns, so the folder is as it was. The exception is a server that starts while the install runs: the install stops as `server-running`, and the next `apply` or `recover` rolls the plan back.
 - With an unfinished native install recorded, even for the same archive, every change, RedLoader ones included, answers `pending-unfinished` until `recover` or `apply` runs.
@@ -215,6 +219,7 @@ Each install keeps its archive in `Modstoke/Runtime/native-history/<modid>/<vers
 ### remove --id <modId>
 
 Needs the server stopped. It removes only the files recorded for that mod.
+
 - Another installed mod that requires it, or a recorded file that changed, stops the removal before anything changes.
 - A disabled mod is removed where it is, and stays disabled if the removal fails.
 - The record is dropped only once the files are gone. After a crash in between, removing the mod again finishes the job.
@@ -226,6 +231,7 @@ Needs the server stopped. It removes only the files recorded for that mod.
 ### enable --id / disable --id
 
 Needs the server stopped. `result` is `{ "modId", "enabled", "changed" }`, with `changed` false when the mod already was in that state.
+
 - A disabled native mod is its folder renamed to `<Folder>.disabled`.
 - A disabled RedLoader mod has `.disabled` added to its `Mods/<name>.dll`. A RedLoader mod without one cannot be disabled.
 - The records keep the enabled location; the sidecar notes the mod as disabled.
@@ -245,6 +251,7 @@ queue rollback --id <modId> [--to <version>]
 ```
 
 Runs while the server runs or is stopped. It takes the update lock, so it answers `busy` while an `apply` runs.
+
 - It checks everything the direct command would check without the server stopped, against the state the queue will have reached by then: it plays the queued requests forward from the installed mods, so a dependency must be installed and enabled, or queued earlier, at its exact version; a removal must not leave a mod installed or queued earlier that requires it, even a disabled one; and a RedLoader install may not ship a file an earlier queued RedLoader install ships, put a file where one installs a folder or the reverse, or spell such a folder differently. Files of a mod with an earlier queued removal are free to take. For enable, disable and rollback it checks that the mod's files are there and, for a rollback, that it is enabled.
 - For an install it copies the archive to `Modstoke/Runtime/pending/archives/<sha256>.zip` and writes a request. `--kind`, `--source` and `--request-id` are kept with the request and used when it is applied.
 - A new request for a mod replaces that mod's queued requests. It takes the earliest one's place in the order when the queue still works with it there, and goes last otherwise; when neither works it is refused. A queue that already fails without it is not held against it.
@@ -257,6 +264,7 @@ Runs while the server runs or is stopped. It takes the update lock, so it answer
 ### apply
 
 Needs the server stopped. It first runs `recover`, then applies the queued requests in file-name order.
+
 - Each request is one transaction with staging and rollback, and is deleted once applied.
 - It stops at the first failure; that request and everything after it stay queued.
 - Rerunning is safe. After a crash, the next `apply` first resumes or restores the interrupted change.
@@ -295,20 +303,20 @@ Read-only. Returns `{ "serverState", "hostStatusUpdatedAt", "modsFolder", "pendi
 
 ```json
 {
-  "schema": 1,
-  "kind": "modstoke.pending-native-change",
-  "id": "8f3c0d1e9a7b4c21",
-  "action": "install",
-  "modId": "virginia",
-  "version": "0.1.2",
-  "archiveSha256": "<64 lowercase hex>",
-  "archivePath": "pending/archives/<64 lowercase hex>.zip",
-  "queuedUtc": "2026-11-05T14:02:11.482Z",
-  "requestedBy": "alex (panel)",
-  "packageKind": "native",
-  "source": { "type": "store", "id": "virginia" },
-  "requestId": "panel-4821",
-  "requires": [ { "id": "sonsaxlib", "version": "1.2.0" } ]
+    "schema": 1,
+    "kind": "modstoke.pending-native-change",
+    "id": "8f3c0d1e9a7b4c21",
+    "action": "install",
+    "modId": "virginia",
+    "version": "0.1.2",
+    "archiveSha256": "<64 lowercase hex>",
+    "archivePath": "pending/archives/<64 lowercase hex>.zip",
+    "queuedUtc": "2026-11-05T14:02:11.482Z",
+    "requestedBy": "alex (panel)",
+    "packageKind": "native",
+    "source": { "type": "store", "id": "virginia" },
+    "requestId": "panel-4821",
+    "requires": [{ "id": "sonsaxlib", "version": "1.2.0" }]
 }
 ```
 

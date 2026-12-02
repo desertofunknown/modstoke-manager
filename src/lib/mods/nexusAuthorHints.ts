@@ -71,7 +71,11 @@ export function extractAuthorInstructions(sources: AuthorRequirementSource[]): A
                 continue;
             }
 
-            const dedupeKey = detail.toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]+/g, " ").trim().slice(0, 180);
+            const dedupeKey = detail
+                .toLowerCase()
+                .replace(/[^a-z0-9\u4e00-\u9fff]+/g, " ")
+                .trim()
+                .slice(0, 180);
             if (!dedupeKey || seen.has(dedupeKey)) {
                 continue;
             }
@@ -94,7 +98,9 @@ export function extractAuthorInstructions(sources: AuthorRequirementSource[]): A
 function authorInstructionBlocks(text: string): string[] {
     return text
         .replace(/\n\s*[-*]\s+/g, "\n- ")
-        .split(/\n{2,}|\n(?=(?:install(?:ation)?|setup|usage|how to|requirements?|warning|important|配置|安装|使用|说明|要求|注意)[:：]?)/i)
+        .split(
+            /\n{2,}|\n(?=(?:install(?:ation)?|setup|usage|how to|requirements?|warning|important|配置|安装|使用|说明|要求|注意)[:：]?)/i
+        )
         .map(block => block.replace(/\s+/g, " ").trim())
         .filter(Boolean);
 }
@@ -103,23 +109,43 @@ function authorInstructionKind(block: string, nextBlock: string): AuthorInstruct
     const headingLike = authorInstructionHeadingLike(block);
     const value = headingLike ? `${block} ${nextBlock.slice(0, 180)}` : block;
 
-    if (/^(?:install(?:ation|ing)?|setup|how to install|deploy|安装|安装步骤|安装方法|部署)\b|(?:\b(?:extract|copy|place|put|drop|move|drag)\b.{0,80}\b(?:plugins?|mods?|libs?|folder|directory|game folder|\.dll|zip)\b)|(?:\bdownload\b.{0,80}\b(?:bepinex|redloader|zip|archive|\.dll)\b)|(?:下载.{0,80}(?:BepInEx|RedLoader|zip|\.dll|压缩包)|解压|(?:复制|移动).{0,80}(?:文件夹|目录|BepInEx|RedLoader|plugins?|mods?|\.dll)|放入|放到|拖入|找到游戏文件夹)/i.test(value)) {
+    if (
+        /^(?:install(?:ation|ing)?|setup|how to install|deploy|安装|安装步骤|安装方法|部署)\b|(?:\b(?:extract|copy|place|put|drop|move|drag)\b.{0,80}\b(?:plugins?|mods?|libs?|folder|directory|game folder|\.dll|zip)\b)|(?:\bdownload\b.{0,80}\b(?:bepinex|redloader|zip|archive|\.dll)\b)|(?:下载.{0,80}(?:BepInEx|RedLoader|zip|\.dll|压缩包)|解压|(?:复制|移动).{0,80}(?:文件夹|目录|BepInEx|RedLoader|plugins?|mods?|\.dll)|放入|放到|拖入|找到游戏文件夹)/i.test(
+            value
+        )
+    ) {
         return "install";
     }
 
-    if (/^(?:usage|use|how to use|controls?|使用|说明|教程)\b|(?:\b(?:press|open menu|launch|start|toggle|command)\b.{0,80}\b(?:menu|game|mod|feature|tab|key)\b)|(?:按.{0,12}打开|启动|切换|命令)/i.test(value)) {
+    if (
+        /^(?:usage|use|how to use|controls?|使用|说明|教程)\b|(?:\b(?:press|open menu|launch|start|toggle|command)\b.{0,80}\b(?:menu|game|mod|feature|tab|key)\b)|(?:按.{0,12}打开|启动|切换|命令)/i.test(
+            value
+        )
+    ) {
         return "usage";
     }
 
-    if (/\b(?:warning|important|caution|do not|don't|dont|must not|should not|before installing|before install|remove before|delete before|uninstall|disable)\b|(?:注意|警告|重要|请勿|不要|不可|先删除|先移除|卸载|禁用)/i.test(value)) {
+    if (
+        /\b(?:warning|important|caution|do not|don't|dont|must not|should not|before installing|before install|remove before|delete before|uninstall|disable)\b|(?:注意|警告|重要|请勿|不要|不可|先删除|先移除|卸载|禁用)/i.test(
+            value
+        )
+    ) {
         return "warning";
     }
 
-    if (/^(?:requirements?|dependencies?|prereq(?:uisites?)?|要求|依赖|前置)\b|(?:\b(?:requires?|needed|must have|needs)\b.{0,80}\b(?:runtime|framework|library|bepinex|redloader|sonssdk|harmony|\.net|dotnet)\b)|(?:需要.{0,30}(?:运行库|框架|BepInEx|RedLoader|SonsSdk))/i.test(value)) {
+    if (
+        /^(?:requirements?|dependencies?|prereq(?:uisites?)?|要求|依赖|前置)\b|(?:\b(?:requires?|needed|must have|needs)\b.{0,80}\b(?:runtime|framework|library|bepinex|redloader|sonssdk|harmony|\.net|dotnet)\b)|(?:需要.{0,30}(?:运行库|框架|BepInEx|RedLoader|SonsSdk))/i.test(
+            value
+        )
+    ) {
         return "requirement";
     }
 
-    if (/^(?:config(?:ure|uration)?|settings?|options?|配置|设置|选项)\b|(?:\b(?:ini|json|toml|yaml|keybind|hotkey)\b)|(?:快捷键|热键)/i.test(value)) {
+    if (
+        /^(?:config(?:ure|uration)?|settings?|options?|配置|设置|选项)\b|(?:\b(?:ini|json|toml|yaml|keybind|hotkey)\b)|(?:快捷键|热键)/i.test(
+            value
+        )
+    ) {
         return "configure";
     }
 
@@ -127,18 +153,18 @@ function authorInstructionKind(block: string, nextBlock: string): AuthorInstruct
 }
 
 function authorInstructionHeadingLike(block: string): boolean {
-    return block.length <= 90
-        && /^(?:install(?:ation|ing)?|setup|usage|use|how to|requirements?|dependencies?|config(?:ure|uration)?|settings?|warning|important|note|安装|部署|使用|说明|教程|要求|依赖|前置|配置|设置|注意|警告|重要)[:：]?$/i.test(block.trim());
+    return (
+        block.length <= 90 &&
+        /^(?:install(?:ation|ing)?|setup|usage|use|how to|requirements?|dependencies?|config(?:ure|uration)?|settings?|warning|important|note|安装|部署|使用|说明|教程|要求|依赖|前置|配置|设置|注意|警告|重要)[:：]?$/i.test(
+            block.trim()
+        )
+    );
 }
 
 function authorInstructionExcerpt(block: string, nextBlock: string, kind: AuthorInstructionKind): string {
     const headingLike = authorInstructionHeadingLike(block);
-    const value = headingLike && nextBlock
-        ? `${block.replace(/[:：]?\s*$/, "")}: ${nextBlock}`
-        : block;
-    const context = !headingLike && value.length > 320
-        ? authorInstructionContext(value, kind)
-        : value;
+    const value = headingLike && nextBlock ? `${block.replace(/[:：]?\s*$/, "")}: ${nextBlock}` : block;
+    const context = !headingLike && value.length > 320 ? authorInstructionContext(value, kind) : value;
     return context
         .replace(/\s+-\s+/g, "; ")
         .replace(/\s+/g, " ")
@@ -148,11 +174,15 @@ function authorInstructionExcerpt(block: string, nextBlock: string, kind: Author
 
 function authorInstructionContext(value: string, kind: AuthorInstructionKind): string {
     const pattern = {
-        configure: /\b(?:config(?:ure|uration)?|settings?|options?|ini|json|toml|yaml|keybind|hotkey)\b|(?:配置|设置|选项|快捷键|热键)/i,
-        install: /\b(?:install(?:ation|ing)?|setup|deploy|extract|copy|place|put|drop|move|drag)\b.{0,90}\b(?:plugins?|mods?|libs?|folder|directory|game folder|\.dll|zip)\b|(?:安装步骤|安装方法|部署|下载.{0,80}(?:BepInEx|RedLoader|zip|\.dll|压缩包)|解压|(?:复制|移动).{0,80}(?:文件夹|目录|BepInEx|RedLoader|plugins?|mods?|\.dll)|放入|放到|拖入|找到游戏文件夹)/i,
-        requirement: /\b(?:requirements?|dependencies?|requires?|needed|must have|runtime|framework|library|bepinex|redloader|sonssdk|harmony|\.net|dotnet)\b|(?:要求|依赖|前置|需要|运行库|框架)/i,
+        configure:
+            /\b(?:config(?:ure|uration)?|settings?|options?|ini|json|toml|yaml|keybind|hotkey)\b|(?:配置|设置|选项|快捷键|热键)/i,
+        install:
+            /\b(?:install(?:ation|ing)?|setup|deploy|extract|copy|place|put|drop|move|drag)\b.{0,90}\b(?:plugins?|mods?|libs?|folder|directory|game folder|\.dll|zip)\b|(?:安装步骤|安装方法|部署|下载.{0,80}(?:BepInEx|RedLoader|zip|\.dll|压缩包)|解压|(?:复制|移动).{0,80}(?:文件夹|目录|BepInEx|RedLoader|plugins?|mods?|\.dll)|放入|放到|拖入|找到游戏文件夹)/i,
+        requirement:
+            /\b(?:requirements?|dependencies?|requires?|needed|must have|runtime|framework|library|bepinex|redloader|sonssdk|harmony|\.net|dotnet)\b|(?:要求|依赖|前置|需要|运行库|框架)/i,
         usage: /\b(?:usage|use|how to|controls?|open menu|press|launch|start|toggle|command)\b|(?:使用|说明|教程|按.{0,12}打开|启动|切换|命令)/i,
-        warning: /\b(?:warning|important|caution|do not|don't|dont|must not|before install|uninstall|disable)\b|(?:注意|警告|重要|请勿|不要|不可|卸载|禁用)/i
+        warning:
+            /\b(?:warning|important|caution|do not|don't|dont|must not|before install|uninstall|disable)\b|(?:注意|警告|重要|请勿|不要|不可|卸载|禁用)/i
     }[kind];
     const match = value.match(pattern);
     const index = match?.index ?? -1;
@@ -183,9 +213,10 @@ function authorInstructionSentenceContext(value: string, index: number, matchLen
     const after = value.slice(afterStart);
     const endMatch = after.match(/[。.!?；;]\s*/);
     const start = Math.max(0, startBoundary + 1);
-    const end = endMatch?.index !== undefined
-        ? Math.min(value.length, afterStart + endMatch.index + endMatch[0].length)
-        : Math.min(value.length, afterStart + 150);
+    const end =
+        endMatch?.index !== undefined
+            ? Math.min(value.length, afterStart + endMatch.index + endMatch[0].length)
+            : Math.min(value.length, afterStart + 150);
     const sentence = value.slice(start, end).trim();
     return sentence.length >= 16 ? sentence : null;
 }
@@ -225,7 +256,11 @@ function authorInstructionTarget(sourceKey: string): AuthorInstructionTarget {
     return "description";
 }
 
-export function extractAuthorRequirements(sources: AuthorRequirementSource[], currentModId: number | undefined, entries: InstalledInventoryEntry[]): AuthorRequirementLink[] {
+export function extractAuthorRequirements(
+    sources: AuthorRequirementSource[],
+    currentModId: number | undefined,
+    entries: InstalledInventoryEntry[]
+): AuthorRequirementLink[] {
     const candidates: AuthorRequirementLink[] = [];
     const seen = new Set<string>();
     let linkedCount = 0;
@@ -297,7 +332,11 @@ export function extractAuthorRequirements(sources: AuthorRequirementSource[], cu
     return candidates.slice(0, MAX_AUTHOR_REQUIREMENT_HINTS);
 }
 
-function inferAuthorRuntimeRequirements(source: string, sourceLocation: string, entries: InstalledInventoryEntry[]): AuthorRequirementLink[] {
+function inferAuthorRuntimeRequirements(
+    source: string,
+    sourceLocation: string,
+    entries: InstalledInventoryEntry[]
+): AuthorRequirementLink[] {
     const text = plainText(source);
     if (!text) {
         return [];
@@ -320,7 +359,10 @@ function inferAuthorRuntimeRequirements(source: string, sourceLocation: string, 
 
         seen.add(key);
         const context = authorRequirementMatchContext(text, matched);
-        if (!context.warning && !authorRequirementContextLooksLikeActionableDependency(context.excerpt ?? matched[0] ?? "")) {
+        if (
+            !context.warning &&
+            !authorRequirementContextLooksLikeActionableDependency(context.excerpt ?? matched[0] ?? "")
+        ) {
             return;
         }
 
@@ -336,8 +378,8 @@ function inferAuthorRuntimeRequirements(source: string, sourceLocation: string, 
             detail: warningDetail
                 ? `${warningDetail}${match ? ` Local match detected as ${describeInstallSource(match)} in ${match.expectedLocation}.` : ""}`
                 : match
-                ? `Found in ${sourceLocation}. Detected locally as ${describeInstallSource(match)} in ${match.expectedLocation}.`
-                : `Found in ${sourceLocation}. ${reviewDetail}`,
+                  ? `Found in ${sourceLocation}. Detected locally as ${describeInstallSource(match)} in ${match.expectedLocation}.`
+                  : `Found in ${sourceLocation}. ${reviewDetail}`,
             excerpt: context.excerpt
         });
     };
@@ -347,7 +389,11 @@ function inferAuthorRuntimeRequirements(source: string, sourceLocation: string, 
         "BepInEx / IL2CPP runtime",
         "Author runtime hint",
         /\b(?:bepinex|bepex|il2cpp|unity\.?il2cpp|bepinex\s*6|bepinex6)\b/i,
-        entry => entry.loaderType === "bepinex-plugin" || /bepinex|il2cpp|openacai\s*loader|modstoke\s*loader|redloaderbepinexcompat/i.test(authorRequirementEntryText(entry)),
+        entry =>
+            entry.loaderType === "bepinex-plugin" ||
+            /bepinex|il2cpp|openacai\s*loader|modstoke\s*loader|redloaderbepinexcompat/i.test(
+                authorRequirementEntryText(entry)
+            ),
         "Author text mentions BepInEx or IL2CPP. Confirm the BepInEx runtime is installed before Vortex deployment."
     );
     addRuntimeHint(
@@ -355,7 +401,10 @@ function inferAuthorRuntimeRequirements(source: string, sourceLocation: string, 
         "RedLoader",
         "Author runtime hint",
         /\b(?:red\s*loader|redloader)\b/i,
-        entry => entry.loaderType === "redloader-mod" || entry.loaderType === "redloader-library" || /red\s*loader|redloader/i.test(authorRequirementEntryText(entry)),
+        entry =>
+            entry.loaderType === "redloader-mod" ||
+            entry.loaderType === "redloader-library" ||
+            /red\s*loader|redloader/i.test(authorRequirementEntryText(entry)),
         "Author text mentions RedLoader. Confirm RedLoader-compatible loader support is installed before Vortex deployment."
     );
     addRuntimeHint(
@@ -379,7 +428,10 @@ function inferAuthorRuntimeRequirements(source: string, sourceLocation: string, 
         ".NET runtime",
         "Author runtime hint",
         /\b(?:\.net|dotnet|net\s*(?:6|7|8|9|10|11)|netstandard)\b/i,
-        entry => /\.net|dotnet|net\s*(?:6|7|8|9|10|11)|openacai\s*loader|modstoke\s*loader/i.test(authorRequirementEntryText(entry)),
+        entry =>
+            /\.net|dotnet|net\s*(?:6|7|8|9|10|11)|openacai\s*loader|modstoke\s*loader/i.test(
+                authorRequirementEntryText(entry)
+            ),
         "Author text mentions a .NET runtime requirement. Confirm the loader/runtime track matches this game install."
     );
     addRuntimeHint(
@@ -387,7 +439,10 @@ function inferAuthorRuntimeRequirements(source: string, sourceLocation: string, 
         "Modstoke Loader",
         "Author loader hint",
         /\b(?:openacai(?:\s+endnight)?\s+loader|openacailoader|modstoke\s+loader|modstokeloader)\b/i,
-        entry => /openacai\s*(?:endnight)?\s*loader|openacailoader|modstoke\s*loader/i.test(authorRequirementEntryText(entry)),
+        entry =>
+            /openacai\s*(?:endnight)?\s*loader|openacailoader|modstoke\s*loader/i.test(
+                authorRequirementEntryText(entry)
+            ),
         "Author text mentions Modstoke Loader support. Confirm the public loader is installed and healthy in Overview."
     );
 
@@ -416,18 +471,30 @@ function authorRequirementMatchContext(text: string, match: RegExpMatchArray): {
 }
 
 function authorRequirementContextLooksLikeWarning(value: string): boolean {
-    return /\b(?:cannot|can't|cant|must\s+not|should\s+not|do\s+not|don't|dont|not\s+compatible|incompatible|conflicts?|conflicting|cannot\s+coexist|can't\s+coexist|will\s+not\s+work|won't\s+work|does\s+not\s+work|remove|delete|uninstall|disable|only\s+one|not\s+supported|must\s+first\s+delete|must\s+first\s+remove)\b|(?:不能|不可|不兼容|冲突|删除|移除|卸载|禁用|无法|不会|只允许|必须先删除|必须先移除)/i.test(value);
+    return /\b(?:cannot|can't|cant|must\s+not|should\s+not|do\s+not|don't|dont|not\s+compatible|incompatible|conflicts?|conflicting|cannot\s+coexist|can't\s+coexist|will\s+not\s+work|won't\s+work|does\s+not\s+work|remove|delete|uninstall|disable|only\s+one|not\s+supported|must\s+first\s+delete|must\s+first\s+remove)\b|(?:不能|不可|不兼容|冲突|删除|移除|卸载|禁用|无法|不会|只允许|必须先删除|必须先移除)/i.test(
+        value
+    );
 }
 
 function authorRequirementContextLooksLikeActionableDependency(value: string): boolean {
-    if (/\b(?:credits?|credit\s+to|thanks?|thank\s+you|contributors?|attribution|acknowledgements?|license|licensed|pardeike|used\s+throughout\s+many\s+unity\s+modding)\b|(?:鸣谢|致谢|贡献者|署名|许可)/i.test(value)) {
+    if (
+        /\b(?:credits?|credit\s+to|thanks?|thank\s+you|contributors?|attribution|acknowledgements?|license|licensed|pardeike|used\s+throughout\s+many\s+unity\s+modding)\b|(?:鸣谢|致谢|贡献者|署名|许可)/i.test(
+            value
+        )
+    ) {
         return false;
     }
 
-    return /\b(?:requires?|requirements?|dependenc(?:y|ies)|prereq(?:uisites?)?|needed|needs|must\s+have|install\s+first|depends?\s+on|before\s+install(?:ing)?|download\s+and\s+install|install(?:ed|ing)?\s+(?:bepinex|redloader|sonssdk|harmony|doorstop|\.net|dotnet|runtime|framework|library|loader)|runtime|framework|library|required\s+loader|loader\s+required)\b|(?:要求|依赖|前置|需要|必须|安装|下载|运行库|框架|库文件)/i.test(value);
+    return /\b(?:requires?|requirements?|dependenc(?:y|ies)|prereq(?:uisites?)?|needed|needs|must\s+have|install\s+first|depends?\s+on|before\s+install(?:ing)?|download\s+and\s+install|install(?:ed|ing)?\s+(?:bepinex|redloader|sonssdk|harmony|doorstop|\.net|dotnet|runtime|framework|library|loader)|runtime|framework|library|required\s+loader|loader\s+required)\b|(?:要求|依赖|前置|需要|必须|安装|下载|运行库|框架|库文件)/i.test(
+        value
+    );
 }
 
-function authorRequirementCompatibilityWarningDetail(label: string, sourceLocation: string, excerpt?: string): string | null {
+function authorRequirementCompatibilityWarningDetail(
+    label: string,
+    sourceLocation: string,
+    excerpt?: string
+): string | null {
     if (!excerpt || !authorRequirementContextLooksLikeWarning(excerpt)) {
         return null;
     }
@@ -447,11 +514,15 @@ function authorRequirementEntryText(entry: InstalledInventoryEntry): string {
         entry.packagePath,
         entry.assemblyPath,
         ...entry.matchKeys
-    ].filter(Boolean).join(" ");
+    ]
+        .filter(Boolean)
+        .join(" ");
 }
 
 function looksLikeRequirementContext(value: string): boolean {
-    return /\b(require(?:d|ment|s)?|dependenc(?:y|ies)|prereq(?:uisite)?|needed|install first|runtime|framework|library|bepinex|redloader|sonssdk|harmony|doorstop|\.net|dotnet)\b/i.test(value);
+    return /\b(require(?:d|ment|s)?|dependenc(?:y|ies)|prereq(?:uisite)?|needed|install first|runtime|framework|library|bepinex|redloader|sonssdk|harmony|doorstop|\.net|dotnet)\b/i.test(
+        value
+    );
 }
 
 function authorRequirementLabel(value: string | undefined, url: string, nexusModId: number | null): string {

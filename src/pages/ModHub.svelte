@@ -85,10 +85,15 @@
     }
 
     function handleSearchShortcut(event: KeyboardEvent) {
-        if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "f"
-            && modHubElement?.getClientRects().length) {
-            const hasVisibleDialog = Array.from(modHubElement.querySelectorAll<HTMLElement>('[role="dialog"]'))
-                .some(dialog => dialog.getClientRects().length > 0);
+        if (
+            (event.ctrlKey || event.metaKey) &&
+            !event.altKey &&
+            event.key.toLowerCase() === "f" &&
+            modHubElement?.getClientRects().length
+        ) {
+            const hasVisibleDialog = Array.from(modHubElement.querySelectorAll<HTMLElement>('[role="dialog"]')).some(
+                dialog => dialog.getClientRects().length > 0
+            );
             if (hasVisibleDialog) return;
             event.preventDefault();
             searchInput?.focus();
@@ -125,14 +130,9 @@
             return fallback;
         }
 
-        const countLabel = summary.total > 0
-            ? `${summary.visible}/${summary.total}`
-            : `${summary.visible}`;
-        const status = summary.attention > 0
-            ? `${summary.attention} attention`
-            : summary.activeFilters
-                ? "filters"
-                : summary.note;
+        const countLabel = summary.total > 0 ? `${summary.visible}/${summary.total}` : `${summary.visible}`;
+        const status =
+            summary.attention > 0 ? `${summary.attention} attention` : summary.activeFilters ? "filters" : summary.note;
         return [countLabel, summary.mode, status].filter(Boolean).join(" · ");
     }
 
@@ -144,9 +144,7 @@
             return searchTerm.trim() ? "Shared search" : "Unified catalogs";
         }
 
-        return attention > 0
-            ? `${visible}/${total} shown · ${attention} attention`
-            : `${visible}/${total} shown`;
+        return attention > 0 ? `${visible}/${total} shown · ${attention} attention` : `${visible}/${total} shown`;
     }
 
     function setupHubLayoutObserver() {
@@ -260,7 +258,12 @@
                 bind:this={searchInput}
                 aria-label="Search mods"
                 title="Search mods (Ctrl+F)"
-                on:keydown={(event) => { if (event.key === "Escape" && sharedSearchTerm) { event.stopPropagation(); clearSharedSearch(); } }}
+                on:keydown={event => {
+                    if (event.key === "Escape" && sharedSearchTerm) {
+                        event.stopPropagation();
+                        clearSharedSearch();
+                    }
+                }}
                 placeholder="Search the library"
                 type="text"
                 value={sharedSearchTerm}
@@ -333,94 +336,120 @@
     </div>
 
     <div class="source-panel" class:all-source-panel={activeSource === "all"} bind:this={sourcePanelElement}>
-            <section class="source-section" class:focused-source={activeSource !== "all"} hidden={activeSource === "nexus" || activeSource === "native"}>
-                <div class="source-section-head" hidden={activeSource !== "all"}>
-                    <span class="source-section-title">
-                        <span class="source-section-name"><LucideStore aria-hidden="true" /> SOTF Mods</span>
-                        <small>{sourceSummaryLine(sotfSummary, "Native store")}</small>
-                    </span>
-                    <span class="source-section-actions">
-                        <button
-                            type="button"
-                            class:source-section-toggle-active={allStoresSotfControlsExpanded}
-                            aria-label={allStoresSotfControlsExpanded ? "Hide SOTF Mods controls" : "Show SOTF Mods controls"}
-                            aria-pressed={allStoresSotfControlsExpanded}
-                            on:click={() => allStoresSotfControlsExpanded = !allStoresSotfControlsExpanded}
-                            title={allStoresSotfControlsExpanded ? "Hide SOTF Mods controls" : "Show SOTF Mods controls"}
-                        >
-                            <LucideSlidersHorizontal aria-hidden="true" />
-                        </button>
-                        <button type="button" on:click={() => selectSource("sotf")} title="Open SOTF Mods source" aria-label="Open SOTF Mods source">
-                            <LucideMaximize2 aria-hidden="true" />
-                        </button>
-                    </span>
-                </div>
-                <div class="source-section-body">
-                    {#key $gameExePath}
+        <section
+            class="source-section"
+            class:focused-source={activeSource !== "all"}
+            hidden={activeSource === "nexus" || activeSource === "native"}
+        >
+            <div class="source-section-head" hidden={activeSource !== "all"}>
+                <span class="source-section-title">
+                    <span class="source-section-name"><LucideStore aria-hidden="true" /> SOTF Mods</span>
+                    <small>{sourceSummaryLine(sotfSummary, "Native store")}</small>
+                </span>
+                <span class="source-section-actions">
+                    <button
+                        type="button"
+                        class:source-section-toggle-active={allStoresSotfControlsExpanded}
+                        aria-label={allStoresSotfControlsExpanded
+                            ? "Hide SOTF Mods controls"
+                            : "Show SOTF Mods controls"}
+                        aria-pressed={allStoresSotfControlsExpanded}
+                        on:click={() => (allStoresSotfControlsExpanded = !allStoresSotfControlsExpanded)}
+                        title={allStoresSotfControlsExpanded ? "Hide SOTF Mods controls" : "Show SOTF Mods controls"}
+                    >
+                        <LucideSlidersHorizontal aria-hidden="true" />
+                    </button>
+                    <button
+                        type="button"
+                        on:click={() => selectSource("sotf")}
+                        title="Open SOTF Mods source"
+                        aria-label="Open SOTF Mods source"
+                    >
+                        <LucideMaximize2 aria-hidden="true" />
+                    </button>
+                </span>
+            </div>
+            <div class="source-section-body">
+                {#key $gameExePath}
                     <SOTFMods
                         embeddedStorePreview={activeSource === "all"}
                         embeddedControlsExpanded={allStoresSotfControlsExpanded}
-                        sharedSearchTerm={sharedSearchTerm}
-                        sharedSearchVersion={sharedSearchVersion}
+                        {sharedSearchTerm}
+                        {sharedSearchVersion}
                         showEmbeddedSearch={false}
-                        on:searchChange={(event) => setSharedSearchTerm(event.detail)}
-                        on:summaryChange={(event) => updateSourceSummary("sotf", event.detail)}
+                        on:searchChange={event => setSharedSearchTerm(event.detail)}
+                        on:summaryChange={event => updateSourceSummary("sotf", event.detail)}
                     />
-                    {/key}
-                </div>
-            </section>
+                {/key}
+            </div>
+        </section>
 
-            <section class="source-section" class:focused-source={activeSource !== "all"} hidden={activeSource === "sotf" || activeSource === "native"}>
-                <div class="source-section-head" hidden={activeSource !== "all"}>
-                    <span class="source-section-title">
-                        <span class="source-section-name"><LucideCloudDownload aria-hidden="true" /> Nexus &amp; Vortex</span>
-                        <small>{sourceSummaryLine(nexusSummary, "Nexus catalog")}</small>
+        <section
+            class="source-section"
+            class:focused-source={activeSource !== "all"}
+            hidden={activeSource === "sotf" || activeSource === "native"}
+        >
+            <div class="source-section-head" hidden={activeSource !== "all"}>
+                <span class="source-section-title">
+                    <span class="source-section-name">
+                        <LucideCloudDownload aria-hidden="true" /> Nexus &amp; Vortex
                     </span>
-                    <span class="source-section-actions">
-                        <button
-                            type="button"
-                            class:source-section-toggle-active={allStoresNexusControlsExpanded}
-                            aria-label={allStoresNexusControlsExpanded ? "Hide Nexus / Vortex controls" : "Show Nexus / Vortex controls"}
-                            aria-pressed={allStoresNexusControlsExpanded}
-                            on:click={() => allStoresNexusControlsExpanded = !allStoresNexusControlsExpanded}
-                            title={allStoresNexusControlsExpanded ? "Hide Nexus / Vortex controls" : "Show Nexus / Vortex controls"}
-                        >
-                            <LucideSlidersHorizontal aria-hidden="true" />
-                        </button>
-                        <button type="button" on:click={() => selectSource("nexus")} title="Open Nexus / Vortex source" aria-label="Open Nexus / Vortex source">
-                            <LucideMaximize2 aria-hidden="true" />
-                        </button>
-                    </span>
-                </div>
-                <div class="source-section-body nexus-source-section-body">
-                    {#key $gameExePath}
+                    <small>{sourceSummaryLine(nexusSummary, "Nexus catalog")}</small>
+                </span>
+                <span class="source-section-actions">
+                    <button
+                        type="button"
+                        class:source-section-toggle-active={allStoresNexusControlsExpanded}
+                        aria-label={allStoresNexusControlsExpanded
+                            ? "Hide Nexus / Vortex controls"
+                            : "Show Nexus / Vortex controls"}
+                        aria-pressed={allStoresNexusControlsExpanded}
+                        on:click={() => (allStoresNexusControlsExpanded = !allStoresNexusControlsExpanded)}
+                        title={allStoresNexusControlsExpanded
+                            ? "Hide Nexus / Vortex controls"
+                            : "Show Nexus / Vortex controls"}
+                    >
+                        <LucideSlidersHorizontal aria-hidden="true" />
+                    </button>
+                    <button
+                        type="button"
+                        on:click={() => selectSource("nexus")}
+                        title="Open Nexus / Vortex source"
+                        aria-label="Open Nexus / Vortex source"
+                    >
+                        <LucideMaximize2 aria-hidden="true" />
+                    </button>
+                </span>
+            </div>
+            <div class="source-section-body nexus-source-section-body">
+                {#key $gameExePath}
                     <NexusVortex
                         isActive={isMounted && isActive && (activeSource === "all" || activeSource === "nexus")}
                         embeddedStorePreview={activeSource === "all"}
                         embeddedControlsExpanded={allStoresNexusControlsExpanded}
-                        sharedSearchTerm={sharedSearchTerm}
-                        sharedSearchVersion={sharedSearchVersion}
+                        {sharedSearchTerm}
+                        {sharedSearchVersion}
                         showEmbeddedSearch={false}
-                        on:searchChange={(event) => setSharedSearchTerm(event.detail)}
-                        on:summaryChange={(event) => updateSourceSummary("nexus", event.detail)}
+                        on:searchChange={event => setSharedSearchTerm(event.detail)}
+                        on:summaryChange={event => updateSourceSummary("nexus", event.detail)}
                     />
-                    {/key}
-                </div>
-            </section>
+                {/key}
+            </div>
+        </section>
 
-            {#if activeSource === "native"}
-                <section class="source-section focused-source native-source">
-                    {#if $selectedInstallation?.available && $selectedInstallation.target.kind === "player" && $selectedInstallation.root}
-                        <NativePackages gameRoot={$selectedInstallation.root} searchTerm={sharedSearchTerm} />
-                    {:else}
-                        <div class="native-empty" role="status">
-                            <LucidePackage aria-hidden="true" />
-                            <h2>Choose a player installation</h2>
-                            <p>Select an available player installation to view its native packages.</p>
-                        </div>
-                    {/if}
-                </section>
-            {/if}
+        {#if activeSource === "native"}
+            <section class="source-section focused-source native-source">
+                {#if $selectedInstallation?.available && $selectedInstallation.target.kind === "player" && $selectedInstallation.root}
+                    <NativePackages gameRoot={$selectedInstallation.root} searchTerm={sharedSearchTerm} />
+                {:else}
+                    <div class="native-empty" role="status">
+                        <LucidePackage aria-hidden="true" />
+                        <h2>Choose a player installation</h2>
+                        <p>Select an available player installation to view its native packages.</p>
+                    </div>
+                {/if}
+            </section>
+        {/if}
     </div>
 </div>
 
@@ -447,7 +476,9 @@
         min-width: 0;
     }
 
-    .hub-heading { min-width: 0; }
+    .hub-heading {
+        min-width: 0;
+    }
     .hub-eyebrow {
         color: var(--accent, #eeb66b);
         display: block;
@@ -483,7 +514,9 @@
         gap: 10px;
         min-width: 240px;
         padding: 0 12px;
-        transition: border-color 150ms, box-shadow 150ms;
+        transition:
+            border-color 150ms,
+            box-shadow 150ms;
     }
     .hub-search > :global(svg) {
         color: var(--text-secondary, #9da6b6);
@@ -511,7 +544,10 @@
         padding: 0;
         width: 100%;
     }
-    .hub-search input::placeholder { color: var(--text-secondary, #9da6b6); opacity: 0.8; }
+    .hub-search input::placeholder {
+        color: var(--text-secondary, #9da6b6);
+        opacity: 0.8;
+    }
     .hub-search kbd {
         border: 1px solid var(--border-subtle, #2b303a);
         border-radius: 4px;
@@ -538,8 +574,14 @@
         padding: 0;
         width: 28px;
     }
-    .hub-search button :global(svg) { height: 15px; width: 15px; }
-    .hub-search button:hover { background: var(--surface-raised, #20242c); color: var(--text-primary, #eef0f4); }
+    .hub-search button :global(svg) {
+        height: 15px;
+        width: 15px;
+    }
+    .hub-search button:hover {
+        background: var(--surface-raised, #20242c);
+        color: var(--text-primary, #eef0f4);
+    }
 
     .hub-toolbar {
         align-items: center;
@@ -587,11 +629,23 @@
         position: absolute;
         right: 12px;
     }
-    .source-switch button :global(svg) { flex: 0 0 auto; height: 16px; width: 16px; }
-    .source-switch button:hover { color: var(--text-primary, #eef0f4); }
-    .source-switch button.source-selected { color: var(--accent, #eeb66b); }
-    .source-switch button.source-selected::after { background: var(--accent, #eeb66b); }
-    .source-switch-copy { min-width: 0; }
+    .source-switch button :global(svg) {
+        flex: 0 0 auto;
+        height: 16px;
+        width: 16px;
+    }
+    .source-switch button:hover {
+        color: var(--text-primary, #eef0f4);
+    }
+    .source-switch button.source-selected {
+        color: var(--accent, #eeb66b);
+    }
+    .source-switch button.source-selected::after {
+        background: var(--accent, #eeb66b);
+    }
+    .source-switch-copy {
+        min-width: 0;
+    }
     .hub-summary {
         color: var(--text-secondary, #9da6b6);
         font-size: 11px;
@@ -632,7 +686,9 @@
         padding: 12px;
         width: 100%;
     }
-    .all-source-panel .source-section { scroll-margin-top: 8px; }
+    .all-source-panel .source-section {
+        scroll-margin-top: 8px;
+    }
     .source-section-head {
         align-items: center;
         display: flex;
@@ -641,7 +697,13 @@
         justify-content: space-between;
         min-width: 0;
     }
-    .source-section-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-width: 0; }
+    .source-section-title {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 14px;
+        min-width: 0;
+    }
     .source-section-name {
         align-items: center;
         color: var(--text-primary, #eef0f4);
@@ -651,7 +713,11 @@
         gap: 8px;
         min-width: 0;
     }
-    .source-section-name :global(svg) { color: var(--accent, #eeb66b); height: 16px; width: 16px; }
+    .source-section-name :global(svg) {
+        color: var(--accent, #eeb66b);
+        height: 16px;
+        width: 16px;
+    }
     .source-section-title small {
         color: var(--text-secondary, #9da6b6);
         font-size: 11px;
@@ -661,7 +727,11 @@
         text-overflow: ellipsis;
         white-space: nowrap;
     }
-    .source-section-actions { display: inline-flex; flex: 0 0 auto; gap: 6px; }
+    .source-section-actions {
+        display: inline-flex;
+        flex: 0 0 auto;
+        gap: 6px;
+    }
     .source-section-head button {
         align-items: center;
         background: transparent;
@@ -678,17 +748,34 @@
         padding: 0;
         width: 29px;
     }
-    .source-section-head button :global(svg) { height: 14px; width: 14px; }
-    .source-section-head button:hover { background: var(--surface-raised, #20242c); color: var(--text-primary, #eef0f4); }
+    .source-section-head button :global(svg) {
+        height: 14px;
+        width: 14px;
+    }
+    .source-section-head button:hover {
+        background: var(--surface-raised, #20242c);
+        color: var(--text-primary, #eef0f4);
+    }
     .source-section-head button.source-section-toggle-active {
         background: var(--accent-soft, rgba(238, 182, 107, 0.1));
         border-color: rgba(238, 182, 107, 0.3);
         color: var(--accent, #eeb66b);
     }
-    .source-section-body { min-height: 0; min-width: 0; overflow: hidden; }
-    .all-source-panel .source-section-body { height: var(--all-sotf-preview-height, 270px); }
-    .all-source-panel .nexus-source-section-body { height: var(--all-nexus-preview-height, 330px); }
-    .source-section[hidden], .source-section-head[hidden] { display: none; }
+    .source-section-body {
+        min-height: 0;
+        min-width: 0;
+        overflow: hidden;
+    }
+    .all-source-panel .source-section-body {
+        height: var(--all-sotf-preview-height, 270px);
+    }
+    .all-source-panel .nexus-source-section-body {
+        height: var(--all-nexus-preview-height, 330px);
+    }
+    .source-section[hidden],
+    .source-section-head[hidden] {
+        display: none;
+    }
     .source-section.focused-source {
         background: transparent;
         border: 0;
@@ -696,8 +783,14 @@
         flex: 1 1 0;
         padding: 0;
     }
-    .focused-source .source-section-body { flex: 1 1 0; height: auto; }
-    .source-section.focused-source.native-source { overflow-y: auto; padding-bottom: var(--app-bottom-safe-area, 12px); }
+    .focused-source .source-section-body {
+        flex: 1 1 0;
+        height: auto;
+    }
+    .source-section.focused-source.native-source {
+        overflow-y: auto;
+        padding-bottom: var(--app-bottom-safe-area, 12px);
+    }
     .native-empty {
         align-items: center;
         background: var(--surface-panel, #171a21);
@@ -711,31 +804,92 @@
         padding: 28px;
         text-align: center;
     }
-    .native-empty :global(svg) { color: var(--accent, #eeb66b); height: 28px; margin-bottom: 14px; width: 28px; }
-    .native-empty h2 { color: var(--text-primary, #eef0f4); font-size: 17px; font-weight: 600; margin: 0; }
-    .native-empty p { color: var(--text-secondary, #9da6b6); font-size: 13px; line-height: 1.6; margin: 8px 0 0; max-width: 370px; }
+    .native-empty :global(svg) {
+        color: var(--accent, #eeb66b);
+        height: 28px;
+        margin-bottom: 14px;
+        width: 28px;
+    }
+    .native-empty h2 {
+        color: var(--text-primary, #eef0f4);
+        font-size: 17px;
+        font-weight: 600;
+        margin: 0;
+    }
+    .native-empty p {
+        color: var(--text-secondary, #9da6b6);
+        font-size: 13px;
+        line-height: 1.6;
+        margin: 8px 0 0;
+        max-width: 370px;
+    }
 
     @media (max-width: 1100px) {
-        .hub-header { gap: 18px; }
-        .hub-search { flex-basis: 290px; min-width: 220px; }
-        .source-switch { gap: 1px; }
-        .source-switch button { gap: 6px; padding-left: 9px; padding-right: 9px; }
-        .hub-summary { display: none; }
+        .hub-header {
+            gap: 18px;
+        }
+        .hub-search {
+            flex-basis: 290px;
+            min-width: 220px;
+        }
+        .source-switch {
+            gap: 1px;
+        }
+        .source-switch button {
+            gap: 6px;
+            padding-left: 9px;
+            padding-right: 9px;
+        }
+        .hub-summary {
+            display: none;
+        }
     }
     @media (max-width: 780px) {
-        .hub-header { align-items: stretch; flex-direction: column; gap: 14px; }
-        .hub-search { flex: 0 0 auto; min-width: 0; }
-        .source-switch { justify-content: space-between; width: 100%; }
-        .source-switch button { font-size: 11px; padding-left: 6px; padding-right: 6px; }
+        .hub-header {
+            align-items: stretch;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .hub-search {
+            flex: 0 0 auto;
+            min-width: 0;
+        }
+        .source-switch {
+            justify-content: space-between;
+            width: 100%;
+        }
+        .source-switch button {
+            font-size: 11px;
+            padding-left: 6px;
+            padding-right: 6px;
+        }
     }
     @media (max-height: 720px) {
-        .mod-hub { gap: 12px; }
-        .hub-eyebrow { display: none; }
-        .hub-heading p { margin-top: 5px; }
-        .hub-heading h1 { font-size: 25px; }
-        .hub-search input { height: 40px; }
-        .source-switch button { height: 38px; padding-bottom: 8px; }
-        .all-source-panel { gap: 10px; }
-        .source-section { gap: 8px; padding: 10px; }
+        .mod-hub {
+            gap: 12px;
+        }
+        .hub-eyebrow {
+            display: none;
+        }
+        .hub-heading p {
+            margin-top: 5px;
+        }
+        .hub-heading h1 {
+            font-size: 25px;
+        }
+        .hub-search input {
+            height: 40px;
+        }
+        .source-switch button {
+            height: 38px;
+            padding-bottom: 8px;
+        }
+        .all-source-panel {
+            gap: 10px;
+        }
+        .source-section {
+            gap: 8px;
+            padding: 10px;
+        }
     }
 </style>

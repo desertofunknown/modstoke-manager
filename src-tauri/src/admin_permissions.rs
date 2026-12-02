@@ -161,7 +161,10 @@ pub struct PermissionsSave {
 }
 
 #[tauri::command]
-pub async fn read_admin_permissions(executable: String, installation_id: String) -> Result<PermissionsState, String> {
+pub async fn read_admin_permissions(
+    executable: String,
+    installation_id: String,
+) -> Result<PermissionsState, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let root = require_installation(&executable, &installation_id)?;
         Ok(snapshot(Path::new(&root), &installation_id))
@@ -171,7 +174,11 @@ pub async fn read_admin_permissions(executable: String, installation_id: String)
 }
 
 #[tauri::command]
-pub async fn check_admin_permissions(executable: String, installation_id: String, policy: Policy) -> Result<PolicyCheck, String> {
+pub async fn check_admin_permissions(
+    executable: String,
+    installation_id: String,
+    policy: Policy,
+) -> Result<PolicyCheck, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let root = require_installation(&executable, &installation_id)?;
         let (nodes, _) = read_nodes(&Path::new(&root).join(FOLDER));
@@ -193,11 +200,19 @@ pub async fn write_admin_permissions(
     expected_revision: String,
     policy: Policy,
 ) -> Result<PermissionsSave, String> {
-    let backups = app.path().app_config_dir()
+    let backups = app
+        .path()
+        .app_config_dir()
         .map_err(|error| format!("Could not find Manager's settings folder: {error}"))?
         .join(BACKUP_FOLDER);
     tauri::async_runtime::spawn_blocking(move || {
-        write_policy(&backups, &executable, &installation_id, &expected_revision, &policy)
+        write_policy(
+            &backups,
+            &executable,
+            &installation_id,
+            &expected_revision,
+            &policy,
+        )
     })
     .await
     .map_err(|error| format!("Could not save staff permissions: {error}"))?
@@ -207,7 +222,9 @@ fn require_installation(executable: &str, installation_id: &str) -> Result<Strin
     let selected = installation_profiles::require_selected(executable, installation_id, None,
         "The installation is unavailable.",
         "The installation no longer matches its saved identity. Select it again before changing staff permissions.")?;
-    selected.root.ok_or_else(|| "The installation has no resolved folder.".into())
+    selected
+        .root
+        .ok_or_else(|| "The installation has no resolved folder.".into())
 }
 
 // Short-lived and matched immediately, so the large Parsed variant isn't boxed.
@@ -230,10 +247,14 @@ fn read_policy(folder: &Path) -> Stored {
     // Look at the format first, so a newer file gets a version message rather than a field error.
     let header: serde_json::Value = match serde_json::from_slice(body) {
         Ok(value) => value,
-        Err(error) => return Stored::Unreadable(format!("permissions.json is not valid JSON: {error}.")),
+        Err(error) => {
+            return Stored::Unreadable(format!("permissions.json is not valid JSON: {error}."))
+        }
     };
     if header.get("format").and_then(|value| value.as_str()) != Some(FORMAT) {
-        return Stored::Unreadable("permissions.json is not a Modstoke Admin permissions file.".into());
+        return Stored::Unreadable(
+            "permissions.json is not a Modstoke Admin permissions file.".into(),
+        );
     }
     match header.get("schemaVersion").and_then(|value| value.as_u64()) {
         Some(1) => {}
@@ -243,7 +264,9 @@ fn read_policy(folder: &Path) -> Stored {
     }
     match serde_json::from_slice(body) {
         Ok(policy) => Stored::Parsed { revision, policy },
-        Err(error) => Stored::Unreadable(format!("permissions.json does not match the permissions format: {error}.")),
+        Err(error) => Stored::Unreadable(format!(
+            "permissions.json does not match the permissions format: {error}."
+        )),
     }
 }
 
@@ -253,9 +276,14 @@ fn read_nodes(folder: &Path) -> (Option<Vec<PermissionNode>>, Option<String>) {
         Ok(None) => return (None, None),
         Err(problem) => return (None, Some(problem)),
     };
-    match serde_json::from_slice::<NodeCatalog>(bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&bytes)) {
+    match serde_json::from_slice::<NodeCatalog>(
+        bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&bytes),
+    ) {
         Ok(NodeCatalog::List(nodes) | NodeCatalog::Wrapped { nodes }) => (Some(nodes), None),
-        Err(error) => (None, Some(format!("permission-nodes.json could not be read: {error}."))),
+        Err(error) => (
+            None,
+            Some(format!("permission-nodes.json could not be read: {error}.")),
+        ),
     }
 }
 
@@ -265,15 +293,30 @@ fn read_status(folder: &Path) -> (Option<AdminStatus>, Option<String>) {
         Ok(None) => return (None, None),
         Err(problem) => return (None, Some(problem)),
     };
-    match serde_json::from_slice::<AdminStatus>(bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&bytes)) {
-        Ok(status) if status.format == STATUS_FORMAT && status.schema_version == 1 => (Some(status), None),
-        Ok(_) => (None, Some("permissions-status.json has a format this Manager does not know.".into())),
-        Err(error) => (None, Some(format!("permissions-status.json could not be read: {error}."))),
+    match serde_json::from_slice::<AdminStatus>(
+        bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&bytes),
+    ) {
+        Ok(status) if status.format == STATUS_FORMAT && status.schema_version == 1 => {
+            (Some(status), None)
+        }
+        Ok(_) => (
+            None,
+            Some("permissions-status.json has a format this Manager does not know.".into()),
+        ),
+        Err(error) => (
+            None,
+            Some(format!(
+                "permissions-status.json could not be read: {error}."
+            )),
+        ),
     }
 }
 
 fn installed_admin(root: &Path) -> Option<String> {
-    let manifest = format!("{}/{ADMIN_MANIFEST}", native_root::resolve_native_root(root, "Mods"));
+    let manifest = format!(
+        "{}/{ADMIN_MANIFEST}",
+        native_root::resolve_native_root(root, "Mods")
+    );
     let bytes = safe_fs::read_bounded(root, Path::new(&manifest), 64 * 1024).ok()??;
     let manifest: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
     manifest.get("version")?.as_str().map(str::to_owned)
@@ -320,7 +363,11 @@ fn snapshot(root: &Path, installation_id: &str) -> PermissionsState {
         }
         Stored::Parsed { revision, policy } => {
             (state.problems, state.warnings) = check(&policy, nodes.as_deref());
-            state.state = if state.problems.is_empty() { "valid" } else { "invalid" };
+            state.state = if state.problems.is_empty() {
+                "valid"
+            } else {
+                "invalid"
+            };
             state.revision = Some(revision);
             state.policy = Some(policy);
         }
@@ -331,9 +378,13 @@ fn snapshot(root: &Path, installation_id: &str) -> PermissionsState {
 
 fn valid_role_id(id: &str) -> bool {
     let mut characters = id.chars();
-    characters.next().is_some_and(|first| first.is_ascii_lowercase())
+    characters
+        .next()
+        .is_some_and(|first| first.is_ascii_lowercase())
         && id.len() <= 32
-        && characters.all(|character| character.is_ascii_lowercase() || character.is_ascii_digit() || character == '-')
+        && characters.all(|character| {
+            character.is_ascii_lowercase() || character.is_ascii_digit() || character == '-'
+        })
 }
 
 // Segments of [a-z0-9][a-z0-9-]{0,31} joined by dots, with an optional trailing ".*", or a bare "*".
@@ -344,8 +395,12 @@ fn valid_pattern(pattern: &str) -> bool {
     let exact = pattern.strip_suffix(".*").unwrap_or(pattern);
     exact.split('.').all(|segment| {
         (1..=32).contains(&segment.len())
-            && segment.starts_with(|character: char| character.is_ascii_lowercase() || character.is_ascii_digit())
-            && segment.chars().all(|character| character.is_ascii_lowercase() || character.is_ascii_digit() || character == '-')
+            && segment.starts_with(|character: char| {
+                character.is_ascii_lowercase() || character.is_ascii_digit()
+            })
+            && segment.chars().all(|character| {
+                character.is_ascii_lowercase() || character.is_ascii_digit() || character == '-'
+            })
     })
 }
 
@@ -353,22 +408,39 @@ fn valid_pattern(pattern: &str) -> bool {
 fn valid_steam_id(value: &str) -> bool {
     value.len() == 17
         && value.bytes().all(|byte| byte.is_ascii_digit())
-        && value.parse::<u64>().is_ok_and(|id| (76561197960265728..=76561202255233023).contains(&id))
+        && value
+            .parse::<u64>()
+            .is_ok_and(|id| (76561197960265728..=76561202255233023).contains(&id))
 }
 
 // UTC in the form yyyy-MM-ddTHH:mm:ssZ.
 fn valid_timestamp(value: &str) -> bool {
     let bytes = value.as_bytes();
-    if bytes.len() != 20 || bytes[4] != b'-' || bytes[7] != b'-' || bytes[10] != b'T'
-        || bytes[13] != b':' || bytes[16] != b':' || bytes[19] != b'Z' {
+    if bytes.len() != 20
+        || bytes[4] != b'-'
+        || bytes[7] != b'-'
+        || bytes[10] != b'T'
+        || bytes[13] != b':'
+        || bytes[16] != b':'
+        || bytes[19] != b'Z'
+    {
         return false;
     }
     let number = |range: std::ops::Range<usize>| -> Option<u32> {
         let text = &value[range];
-        text.bytes().all(|byte| byte.is_ascii_digit()).then(|| text.parse().ok()).flatten()
+        text.bytes()
+            .all(|byte| byte.is_ascii_digit())
+            .then(|| text.parse().ok())
+            .flatten()
     };
-    let (Some(year), Some(month), Some(day), Some(hour), Some(minute), Some(second)) =
-        (number(0..4), number(5..7), number(8..10), number(11..13), number(14..16), number(17..19)) else {
+    let (Some(year), Some(month), Some(day), Some(hour), Some(minute), Some(second)) = (
+        number(0..4),
+        number(5..7),
+        number(8..10),
+        number(11..13),
+        number(14..16),
+        number(17..19),
+    ) else {
         return false;
     };
     let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
@@ -405,26 +477,43 @@ fn check(policy: &Policy, nodes: Option<&[PermissionNode]>) -> (Vec<String>, Vec
         _ => {}
     }
 
-    let catalog: Option<HashMap<&str, &PermissionNode>> =
-        nodes.map(|nodes| nodes.iter().map(|node| (node.node.as_str(), node)).collect());
-    let mut check_rules = |owner: &str, allow: &[String], deny: &[String], exact_allow: bool, limit: usize,
-        problems: &mut Vec<String>| {
+    let catalog: Option<HashMap<&str, &PermissionNode>> = nodes.map(|nodes| {
+        nodes
+            .iter()
+            .map(|node| (node.node.as_str(), node))
+            .collect()
+    });
+    let mut check_rules = |owner: &str,
+                           allow: &[String],
+                           deny: &[String],
+                           exact_allow: bool,
+                           limit: usize,
+                           problems: &mut Vec<String>| {
         for (list, rules) in [("allow", allow), ("deny", deny)] {
             if rules.len() > limit {
-                problems.push(format!("{owner} has {} {list} entries; the limit is {limit}.", rules.len()));
+                problems.push(format!(
+                    "{owner} has {} {list} entries; the limit is {limit}.",
+                    rules.len()
+                ));
             }
             let mut listed = HashSet::new();
             for rule in rules {
                 if !listed.insert(rule) {
-                    problems.push(format!("{owner}: {rule} is in the {list} list more than once."));
+                    problems.push(format!(
+                        "{owner}: {rule} is in the {list} list more than once."
+                    ));
                 }
                 if !valid_pattern(rule) {
-                    problems.push(format!("{owner}: \"{rule}\" is not a permission node or pattern."));
+                    problems.push(format!(
+                        "{owner}: \"{rule}\" is not a permission node or pattern."
+                    ));
                     continue;
                 }
                 let wildcard = rule.ends_with('*');
                 if list == "allow" && exact_allow && wildcard {
-                    problems.push(format!("{owner}: extra allow entries must name exact nodes, not \"{rule}\"."));
+                    problems.push(format!(
+                        "{owner}: extra allow entries must name exact nodes, not \"{rule}\"."
+                    ));
                     continue;
                 }
                 let Some(catalog) = &catalog else { continue };
@@ -443,7 +532,11 @@ fn check(policy: &Policy, nodes: Option<&[PermissionNode]>) -> (Vec<String>, Vec
     };
 
     let mut ranks: HashMap<u32, &str> = HashMap::new();
-    let roles: HashMap<&str, &Role> = policy.roles.iter().map(|role| (role.id.as_str(), role)).collect();
+    let roles: HashMap<&str, &Role> = policy
+        .roles
+        .iter()
+        .map(|role| (role.id.as_str(), role))
+        .collect();
     let mut seen = HashSet::new();
     for role in &policy.roles {
         let id = role.id.as_str();
@@ -461,10 +554,16 @@ fn check(policy: &Policy, nodes: Option<&[PermissionNode]>) -> (Vec<String>, Vec
         if role.rank > MAX_RANK {
             problems.push(format!("Role {id}: the rank must be from 0 to 999."));
         } else if let Some(other) = ranks.insert(role.rank, id) {
-            problems.push(format!("Roles {other} and {id} both have rank {}. Each role needs its own rank.", role.rank));
+            problems.push(format!(
+                "Roles {other} and {id} both have rank {}. Each role needs its own rank.",
+                role.rank
+            ));
         }
         if role.inherits.len() > 8 {
-            problems.push(format!("Role {id} inherits {} roles; the limit is 8.", role.inherits.len()));
+            problems.push(format!(
+                "Role {id} inherits {} roles; the limit is 8.",
+                role.inherits.len()
+            ));
         }
         let mut inherited = HashSet::new();
         for parent in &role.inherits {
@@ -472,14 +571,25 @@ fn check(policy: &Policy, nodes: Option<&[PermissionNode]>) -> (Vec<String>, Vec
                 problems.push(format!("Role {id} inherits {parent} more than once."));
             }
             match roles.get(parent.as_str()) {
-                None => problems.push(format!("Role {id} inherits {parent}, which does not exist.")),
+                None => problems.push(format!(
+                    "Role {id} inherits {parent}, which does not exist."
+                )),
                 // A strictly lower rank also rules out cycles.
-                Some(other) if other.rank >= role.rank =>
-                    problems.push(format!("Role {id} can only inherit roles ranked below it, and {parent} has rank {}.", other.rank)),
+                Some(other) if other.rank >= role.rank => problems.push(format!(
+                    "Role {id} can only inherit roles ranked below it, and {parent} has rank {}.",
+                    other.rank
+                )),
                 Some(_) => {}
             }
         }
-        check_rules(&format!("Role {id}"), &role.allow, &role.deny, false, 128, &mut problems);
+        check_rules(
+            &format!("Role {id}"),
+            &role.allow,
+            &role.deny,
+            false,
+            128,
+            &mut problems,
+        );
     }
 
     let mapped = [
@@ -504,7 +614,9 @@ fn check(policy: &Policy, nodes: Option<&[PermissionNode]>) -> (Vec<String>, Vec
         ("Guest", &policy.game_role_map.guest),
     ];
     for pair in order.windows(2) {
-        let [(above_label, above), (label, role)] = pair else { continue };
+        let [(above_label, above), (label, role)] = pair else {
+            continue;
+        };
         let Some(role) = role else { continue };
         match above {
             None => problems.push(format!("The game's {label} role can only be mapped when the game's {above_label} role is mapped too.")),
@@ -517,7 +629,10 @@ fn check(policy: &Policy, nodes: Option<&[PermissionNode]>) -> (Vec<String>, Vec
     }
 
     if policy.assignments.len() > 512 {
-        problems.push(format!("There are {} assignments; the limit is 512.", policy.assignments.len()));
+        problems.push(format!(
+            "There are {} assignments; the limit is 512.",
+            policy.assignments.len()
+        ));
     }
     let mut players = HashSet::new();
     for assignment in &policy.assignments {
@@ -528,22 +643,51 @@ fn check(policy: &Policy, nodes: Option<&[PermissionNode]>) -> (Vec<String>, Vec
             problems.push(format!("{steam_id} has more than one assignment."));
         }
         match &assignment.role {
-            Some(role) if !roles.contains_key(role.as_str()) =>
-                problems.push(format!("{steam_id} is assigned {role}, which does not exist.")),
-            None if assignment.allow.is_empty() && assignment.deny.is_empty() =>
-                problems.push(format!("{steam_id} needs a role or at least one extra allow or deny entry.")),
+            Some(role) if !roles.contains_key(role.as_str()) => problems.push(format!(
+                "{steam_id} is assigned {role}, which does not exist."
+            )),
+            None if assignment.allow.is_empty() && assignment.deny.is_empty() => problems.push(
+                format!("{steam_id} needs a role or at least one extra allow or deny entry."),
+            ),
             _ => {}
         }
-        check_rules(steam_id, &assignment.allow, &assignment.deny, true, 16, &mut problems);
-        if assignment.note.as_deref().is_some_and(|note| note.chars().count() > 120) {
-            problems.push(format!("{steam_id}: the note must be up to 120 characters."));
+        check_rules(
+            steam_id,
+            &assignment.allow,
+            &assignment.deny,
+            true,
+            16,
+            &mut problems,
+        );
+        if assignment
+            .note
+            .as_deref()
+            .is_some_and(|note| note.chars().count() > 120)
+        {
+            problems.push(format!(
+                "{steam_id}: the note must be up to 120 characters."
+            ));
         }
-        if assignment.added_by.as_deref().is_some_and(|added_by| !added_by.is_empty() && !printable(added_by, 64)) {
-            problems.push(format!("{steam_id}: addedBy must be up to 64 printable characters."));
+        if assignment
+            .added_by
+            .as_deref()
+            .is_some_and(|added_by| !added_by.is_empty() && !printable(added_by, 64))
+        {
+            problems.push(format!(
+                "{steam_id}: addedBy must be up to 64 printable characters."
+            ));
         }
-        for (label, value) in [("expiry", &assignment.expires_utc), ("added time", &assignment.added_utc)] {
-            if value.as_deref().is_some_and(|value| !valid_timestamp(value)) {
-                problems.push(format!("{steam_id}: the {label} must be a UTC time like 2026-12-31T00:00:00Z."));
+        for (label, value) in [
+            ("expiry", &assignment.expires_utc),
+            ("added time", &assignment.added_utc),
+        ] {
+            if value
+                .as_deref()
+                .is_some_and(|value| !valid_timestamp(value))
+            {
+                problems.push(format!(
+                    "{steam_id}: the {label} must be a UTC time like 2026-12-31T00:00:00Z."
+                ));
             }
         }
     }
@@ -562,7 +706,11 @@ impl Formatter for AdminFormatter {
     fn end_array<W: ?Sized + Write>(&mut self, writer: &mut W) -> io::Result<()> {
         self.0.end_array(writer)
     }
-    fn begin_array_value<W: ?Sized + Write>(&mut self, writer: &mut W, first: bool) -> io::Result<()> {
+    fn begin_array_value<W: ?Sized + Write>(
+        &mut self,
+        writer: &mut W,
+        first: bool,
+    ) -> io::Result<()> {
         self.0.begin_array_value(writer, first)
     }
     fn end_array_value<W: ?Sized + Write>(&mut self, writer: &mut W) -> io::Result<()> {
@@ -574,7 +722,11 @@ impl Formatter for AdminFormatter {
     fn end_object<W: ?Sized + Write>(&mut self, writer: &mut W) -> io::Result<()> {
         self.0.end_object(writer)
     }
-    fn begin_object_key<W: ?Sized + Write>(&mut self, writer: &mut W, first: bool) -> io::Result<()> {
+    fn begin_object_key<W: ?Sized + Write>(
+        &mut self,
+        writer: &mut W,
+        first: bool,
+    ) -> io::Result<()> {
         self.0.begin_object_key(writer, first)
     }
     fn begin_object_value<W: ?Sized + Write>(&mut self, writer: &mut W) -> io::Result<()> {
@@ -584,10 +736,16 @@ impl Formatter for AdminFormatter {
         self.0.end_object_value(writer)
     }
 
-    fn write_string_fragment<W: ?Sized + Write>(&mut self, writer: &mut W, fragment: &str) -> io::Result<()> {
+    fn write_string_fragment<W: ?Sized + Write>(
+        &mut self,
+        writer: &mut W,
+        fragment: &str,
+    ) -> io::Result<()> {
         let mut start = 0;
         for (index, character) in fragment.char_indices() {
-            if matches!(character, ' '..='~') && !matches!(character, '<' | '>' | '&' | '\'' | '+' | '`') {
+            if matches!(character, ' '..='~')
+                && !matches!(character, '<' | '>' | '&' | '\'' | '+' | '`')
+            {
                 continue;
             }
             writer.write_all(&fragment.as_bytes()[start..index])?;
@@ -599,7 +757,11 @@ impl Formatter for AdminFormatter {
         writer.write_all(&fragment.as_bytes()[start..])
     }
 
-    fn write_char_escape<W: ?Sized + Write>(&mut self, writer: &mut W, escape: CharEscape) -> io::Result<()> {
+    fn write_char_escape<W: ?Sized + Write>(
+        &mut self,
+        writer: &mut W,
+        escape: CharEscape,
+    ) -> io::Result<()> {
         writer.write_all(match escape {
             CharEscape::Quote => b"\\u0022",
             CharEscape::ReverseSolidus => b"\\\\",
@@ -625,8 +787,10 @@ fn canonical(policy: &Policy) -> Result<Vec<u8>, String> {
         }
     }
     let mut bytes = Vec::new();
-    let mut serializer = serde_json::Serializer::with_formatter(&mut bytes, AdminFormatter(PrettyFormatter::new()));
-    policy.serialize(&mut serializer)
+    let mut serializer =
+        serde_json::Serializer::with_formatter(&mut bytes, AdminFormatter(PrettyFormatter::new()));
+    policy
+        .serialize(&mut serializer)
         .map_err(|error| format!("Could not prepare permissions.json: {error}"))?;
     bytes.push(b'\n');
     Ok(bytes)
@@ -657,7 +821,8 @@ fn lock(folder: &Path) -> Result<File, String> {
         return Err("permissions.lock is not an ordinary file.".into());
     }
     #[cfg(not(windows))]
-    file.try_lock().map_err(|error| format!("Could not lock permissions.json: {error}"))?;
+    file.try_lock()
+        .map_err(|error| format!("Could not lock permissions.json: {error}"))?;
     Ok(file)
 }
 
@@ -672,8 +837,15 @@ fn require_revision(folder: &Path, expected: &str) -> Result<Vec<u8>, String> {
 
 // Staged without tempfile's usual FILE_ATTRIBUTE_TEMPORARY, which the rename would carry over.
 fn stage(folder: &Path, prefix: &str, bytes: &[u8]) -> io::Result<tempfile::TempPath> {
-    let mut file = tempfile::Builder::new().prefix(prefix)
-        .make_in(folder, |path| OpenOptions::new().read(true).write(true).create_new(true).open(path))?;
+    let mut file = tempfile::Builder::new()
+        .prefix(prefix)
+        .make_in(folder, |path| {
+            OpenOptions::new()
+                .read(true)
+                .write(true)
+                .create_new(true)
+                .open(path)
+        })?;
     file.write_all(bytes)?;
     file.as_file().sync_all()?;
     Ok(file.into_temp_path())
@@ -687,7 +859,10 @@ fn backup(directory: &Path, revision: &str, bytes: &[u8]) -> Result<PathBuf, Str
     let path = directory.join(&name);
     if safe_fs::validate_target(directory, Path::new(&name))? {
         // Rotation goes by modification time, so a revision backed up again counts as recent.
-        let _ = File::options().write(true).open(&path).and_then(|file| file.set_modified(SystemTime::now()));
+        let _ = File::options()
+            .write(true)
+            .open(&path)
+            .and_then(|file| file.set_modified(SystemTime::now()));
     } else {
         let temporary = stage(directory, ".backup-", bytes)
             .map_err(|error| format!("Could not write the permissions backup: {error}"))?;
@@ -701,7 +876,10 @@ fn backup(directory: &Path, revision: &str, bytes: &[u8]) -> Result<PathBuf, Str
         .filter_map(|entry| Some((entry.metadata().ok()?.modified().ok()?, entry.path())))
         .collect();
     entries.sort();
-    for (_, old) in entries.iter().take(entries.len().saturating_sub(MAX_BACKUPS)) {
+    for (_, old) in entries
+        .iter()
+        .take(entries.len().saturating_sub(MAX_BACKUPS))
+    {
         if old != &path {
             let _ = fs::remove_file(old);
         }
@@ -709,15 +887,23 @@ fn backup(directory: &Path, revision: &str, bytes: &[u8]) -> Result<PathBuf, Str
     Ok(path)
 }
 
-fn write_policy(backups: &Path, executable: &str, installation_id: &str, expected: &str, policy: &Policy)
-    -> Result<PermissionsSave, String> {
+fn write_policy(
+    backups: &Path,
+    executable: &str,
+    installation_id: &str,
+    expected: &str,
+    policy: &Policy,
+) -> Result<PermissionsSave, String> {
     let root = require_installation(executable, installation_id)?;
     let folder = Path::new(&root).join(FOLDER);
     safe_fs::validate_directory(&folder)?;
     let (nodes, _) = read_nodes(&folder);
     let (problems, _) = check(policy, nodes.as_deref());
     if !problems.is_empty() {
-        return Err(format!("The permissions have problems to fix first: {}", problems.join(" ")));
+        return Err(format!(
+            "The permissions have problems to fix first: {}",
+            problems.join(" ")
+        ));
     }
     let bytes = canonical(policy)?;
     if bytes.len() > MAX_POLICY_BYTES {
@@ -726,7 +912,9 @@ fn write_policy(backups: &Path, executable: &str, installation_id: &str, expecte
     let original = require_revision(&folder, expected)?;
     if original == bytes {
         return Ok(PermissionsSave {
-            changed: false, revision: expected.into(), backup_path: None,
+            changed: false,
+            revision: expected.into(),
+            backup_path: None,
             state: snapshot(Path::new(&root), installation_id),
         });
     }
@@ -746,13 +934,19 @@ fn write_policy(backups: &Path, executable: &str, installation_id: &str, expecte
                     attempt += 1;
                     thread::sleep(Duration::from_millis(100));
                 }
-                Err(error) => return Err(format!("Could not replace permissions.json; it was left as it was: {error}")),
+                Err(error) => {
+                    return Err(format!(
+                        "Could not replace permissions.json; it was left as it was: {error}"
+                    ))
+                }
             }
         }
     }
     let revision = sha256_hex(&bytes);
     Ok(PermissionsSave {
-        changed: true, revision, backup_path: Some(backup_path.to_string_lossy().into_owned()),
+        changed: true,
+        revision,
+        backup_path: Some(backup_path.to_string_lossy().into_owned()),
         state: snapshot(Path::new(&root), installation_id),
     })
 }

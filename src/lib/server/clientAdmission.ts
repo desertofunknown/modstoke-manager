@@ -22,7 +22,10 @@ export function readClientAdmission(executable: string, installationId: string):
 }
 
 export function writeClientAdmission(
-    executable: string, installationId: string, expectedRevision: string | null, enabled: boolean
+    executable: string,
+    installationId: string,
+    expectedRevision: string | null,
+    enabled: boolean
 ): Promise<ClientAdmissionState> {
     return invoke("write_client_admission", { executable, installationId, expectedRevision, enabled });
 }

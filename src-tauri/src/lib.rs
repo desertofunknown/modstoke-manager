@@ -12,6 +12,7 @@ mod downloads;
 #[cfg(feature = "app")]
 mod game_skin;
 mod hashing;
+pub mod headless;
 #[cfg(feature = "app")]
 mod installation_profiles;
 #[cfg(feature = "app")]
@@ -33,7 +34,6 @@ mod server;
 mod steam;
 #[cfg(feature = "app")]
 mod system;
-pub mod headless;
 
 #[cfg(feature = "app")]
 use tauri::Manager;
@@ -42,8 +42,10 @@ use tauri::Manager;
 #[cfg(feature = "app")]
 #[tauri::command(async)]
 fn unzip_handler(app: tauri::AppHandle, source: String, destination: String) -> Result<(), String> {
-    let archive = std::fs::canonicalize(&source).map_err(|_| "The downloaded archive is unavailable.")?;
-    let downloads = std::fs::canonicalize(downloads::folder(&app)?).map_err(|error| error.to_string())?;
+    let archive =
+        std::fs::canonicalize(&source).map_err(|_| "The downloaded archive is unavailable.")?;
+    let downloads =
+        std::fs::canonicalize(downloads::folder(&app)?).map_err(|error| error.to_string())?;
     if archive.parent() != Some(downloads.as_path()) || !archive.is_file() {
         return Err("Only archives the Manager downloaded can be installed this way.".into());
     }
@@ -57,12 +59,18 @@ fn fit_to_monitor(window: &tauri::WebviewWindow) -> tauri::Result<()> {
     let Some(monitor) = window.current_monitor()?.or(window.primary_monitor()?) else {
         return Ok(());
     };
-    let area = monitor.work_area().size.to_logical::<f64>(monitor.scale_factor());
+    let area = monitor
+        .work_area()
+        .size
+        .to_logical::<f64>(monitor.scale_factor());
     let min_width = 980f64.min((area.width - 24.0).max(760.0));
     let min_height = 680f64.min((area.height - 24.0).max(600.0));
     let max_width = min_width.max(1920f64.min(area.width - 16.0));
     let max_height = min_height.max(1240f64.min(area.height - 16.0));
-    window.set_min_size(Some(tauri::LogicalSize::new(min_width.round(), min_height.round())))?;
+    window.set_min_size(Some(tauri::LogicalSize::new(
+        min_width.round(),
+        min_height.round(),
+    )))?;
     window.set_size(tauri::LogicalSize::new(
         (area.width * 0.9).clamp(min_width, max_width).round(),
         (area.height * 0.94).clamp(min_height, max_height).round(),
@@ -74,8 +82,13 @@ fn fit_to_monitor(window: &tauri::WebviewWindow) -> tauri::Result<()> {
 pub fn run() {
     // Libraries loaded later by name follow the same rule as the exe's own imports.
     unsafe {
-        use windows::Win32::System::LibraryLoader::{SetDefaultDllDirectories, LOAD_LIBRARY_FLAGS, LOAD_LIBRARY_SEARCH_SYSTEM32, LOAD_LIBRARY_SEARCH_USER_DIRS};
-        SetDefaultDllDirectories(LOAD_LIBRARY_FLAGS(LOAD_LIBRARY_SEARCH_SYSTEM32.0 | LOAD_LIBRARY_SEARCH_USER_DIRS.0));
+        use windows::Win32::System::LibraryLoader::{
+            SetDefaultDllDirectories, LOAD_LIBRARY_FLAGS, LOAD_LIBRARY_SEARCH_SYSTEM32,
+            LOAD_LIBRARY_SEARCH_USER_DIRS,
+        };
+        SetDefaultDllDirectories(LOAD_LIBRARY_FLAGS(
+            LOAD_LIBRARY_SEARCH_SYSTEM32.0 | LOAD_LIBRARY_SEARCH_USER_DIRS.0,
+        ));
     }
     tauri::Builder::default()
         .manage(server::directory::PendingJoin::default())
@@ -90,7 +103,9 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_deep_link::init())
         .setup(|app| {
-            let args: Vec<String> = std::env::args_os().map(|arg| arg.to_string_lossy().into_owned()).collect();
+            let args: Vec<String> = std::env::args_os()
+                .map(|arg| arg.to_string_lossy().into_owned())
+                .collect();
             nexus_auth::remember_app(app.handle());
             server::directory::receive_arguments(app.handle(), &args);
             nexus_auth::receive_arguments(app.handle(), &args);

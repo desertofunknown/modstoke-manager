@@ -8,7 +8,11 @@ export type SkinChoice = "game" | Skin;
 export const SKIN_CHOICES: { id: SkinChoice; label: string; description: string }[] = [
     { id: "game", label: "Match the game", description: "Use the skin made for the game you're managing." },
     { id: "modstoke", label: "Modstoke", description: "Plain dark panels." },
-    { id: "sons", label: "Sons of the Forest", description: "The ragged frame and title screen backdrop from the game's menus, read from your game files." },
+    {
+        id: "sons",
+        label: "Sons of the Forest",
+        description: "The ragged frame and title screen backdrop from the game's menus, read from your game files."
+    }
 ];
 
 const SKIN_KEY = "openacai-manager-skin";
@@ -60,8 +64,11 @@ function applySkin(files: GameSkinFiles) {
     if (applied === files.revision) return;
     applied = files.revision;
     const url = (file: string) => `${convertFileSrc(file, "gameskin")}?v=${files.revision}`;
-    skinSheet.replaceSync(`:root { --sons-frame-mask: url("${url("frame-mask.png")}"); --sons-backdrop: url("${url("title-backdrop.png")}"); }`);
-    if (files.font) document.fonts.add(new FontFace("SonsRoboto", `url("${url("roboto.ttf")}")`, { weight: "400 900" }));
+    skinSheet.replaceSync(
+        `:root { --sons-frame-mask: url("${url("frame-mask.png")}"); --sons-backdrop: url("${url("title-backdrop.png")}"); }`
+    );
+    if (files.font)
+        document.fonts.add(new FontFace("SonsRoboto", `url("${url("roboto.ttf")}")`, { weight: "400 900" }));
 }
 
 async function readGameSkin(executable: string): Promise<void> {
@@ -101,7 +108,9 @@ derived([installationProfiles, profilesReady], values => values).subscribe(([sta
     } else if (!executable && !source) {
         gameSkin.set({
             status: "unavailable",
-            problem: state ? "Add your Sons of the Forest installation to use this skin." : "The Manager could not read your saved installations.",
+            problem: state
+                ? "Add your Sons of the Forest installation to use this skin."
+                : "The Manager could not read your saved installations."
         });
     }
 });

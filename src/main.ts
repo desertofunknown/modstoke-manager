@@ -5,11 +5,11 @@ import { mount } from "svelte";
 
 const target = document.getElementById("app");
 if (!target) {
-  throw new Error("Missing #app target element");
+    throw new Error("Missing #app target element");
 }
 
 const app = mount(App, {
-  target,
+    target
 });
 
 export default app;

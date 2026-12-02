@@ -7,7 +7,7 @@ import { unityExplorerInfo } from "./githubInfo";
 import * as path from "@tauri-apps/api/path";
 import semver from "semver";
 import { OpenAcaiLoaderInstaller } from "./openAcaiLoaderUpdater";
-import * as fs from "@tauri-apps/plugin-fs"
+import * as fs from "@tauri-apps/plugin-fs";
 
 export enum InstallMode {
     Install,
@@ -18,7 +18,7 @@ export enum InstallMode {
 export enum VersionResult {
     Equal,
     Greater,
-    Lesser,
+    Lesser
 }
 
 export class FeatureInstaller {
@@ -45,13 +45,12 @@ export class FeatureInstaller {
     }
 
     public async install(): Promise<void> {
-        if(!this._installer)
-        {
+        if (!this._installer) {
             return;
         }
 
         processName.set("Preparing " + this.getName() + "...");
-        if (!await this._installer.prepare()) {
+        if (!(await this._installer.prepare())) {
             processName.set(this.getName() + " installation canceled.");
             return;
         }
@@ -59,11 +58,10 @@ export class FeatureInstaller {
         processName.set("Installing " + this.getName() + "...");
         await this._installer.install();
 
-        if(this.additionalFoldersToCreate)
-        {
+        if (this.additionalFoldersToCreate) {
             for (const folder of this.additionalFoldersToCreate) {
                 const dir = await path.join(await getDirectoryPath(), folder);
-                if(!await fs.exists(dir)) {
+                if (!(await fs.exists(dir))) {
                     await fs.mkdir(dir);
                 }
             }
@@ -104,8 +102,7 @@ export class FeatureInstaller {
             return this.displayName;
         }
 
-        if(this._installer)
-        {
+        if (this._installer) {
             return this._installer.getName();
         }
 
@@ -116,7 +113,7 @@ export class FeatureInstaller {
         return this.currentMode;
     }
 
-    private setMode(mode: InstallMode){
+    private setMode(mode: InstallMode) {
         this.currentMode = mode;
     }
 
@@ -136,7 +133,10 @@ export class FeatureInstaller {
                 installAvailable = !!remoteVersion;
                 if (!installAvailable) {
                     releaseWarning = `Latest ${this.getName()} release information is unavailable.`;
-                } else if (installed && await this.checkRemoteVersion(gameRoot, remoteVersion) === VersionResult.Greater) {
+                } else if (
+                    installed &&
+                    (await this.checkRemoteVersion(gameRoot, remoteVersion)) === VersionResult.Greater
+                ) {
                     mode = InstallMode.Update;
                 }
             } catch (error) {
@@ -157,42 +157,38 @@ export class FeatureInstaller {
     }
 
     public async checkRemoteVersion(gameRoot?: string, targetVersion?: string | null): Promise<VersionResult | null> {
-        if(!this._versionCheckPath)
-        {
+        if (!this._versionCheckPath) {
             return null;
         }
 
         const localVersion = await this.getLocalVersion(gameRoot);
-        if(!localVersion)
-        {
+        if (!localVersion) {
             return null;
         }
 
         const remoteVersion = targetVersion === undefined ? await this._installer?.getTargetVersion() : targetVersion;
-        if(!remoteVersion)
-        {
+        if (!remoteVersion) {
             return null;
         }
 
-        if(semver.gt(remoteVersion, localVersion)) {
+        if (semver.gt(remoteVersion, localVersion)) {
             return VersionResult.Greater;
-        }else if(semver.lt(remoteVersion, localVersion)) {
+        } else if (semver.lt(remoteVersion, localVersion)) {
             return VersionResult.Lesser;
-        }else {
+        } else {
             return VersionResult.Equal;
         }
     }
 
     async getLocalVersion(gameRoot?: string): Promise<string | null> {
-        if(!this._versionCheckPath)
-        {
+        if (!this._versionCheckPath) {
             return null;
         }
 
         // The only version file left is the Loader's JSON manifest.
         try {
-            const manifestPath = await path.join(gameRoot ?? await getDirectoryPath(), this._versionCheckPath);
-            if (!await fs.exists(manifestPath)) {
+            const manifestPath = await path.join(gameRoot ?? (await getDirectoryPath()), this._versionCheckPath);
+            if (!(await fs.exists(manifestPath))) {
                 return null;
             }
 
@@ -205,8 +201,8 @@ export class FeatureInstaller {
         return null;
     }
 
-    public async canDoAction(mode: InstallMode = this.getMode()): Promise<boolean>{
-        if(this.expectedMode !== null && this.expectedMode !== mode){
+    public async canDoAction(mode: InstallMode = this.getMode()): Promise<boolean> {
+        if (this.expectedMode !== null && this.expectedMode !== mode) {
             return false;
         }
 
@@ -215,8 +211,7 @@ export class FeatureInstaller {
 
     public async getRemoteVersionString(withPrefix: boolean): Promise<string | null> {
         const version = this._remoteVersion;
-        if(!version)
-        {
+        if (!version) {
             return null;
         }
 
@@ -226,24 +221,24 @@ export class FeatureInstaller {
 
 const openAcaiLoaderInstaller = new OpenAcaiLoaderInstaller();
 
-const ueUninstaller = new BaseUninstaller([
-    "Mods\\sinai-dev-UnityExplorer",
-    "Mods\\UnityExplorer"
-], [
-    "Mods\\UnityExplorer.dll",
-], "UnityExplorer");
+const ueUninstaller = new BaseUninstaller(
+    ["Mods\\sinai-dev-UnityExplorer", "Mods\\UnityExplorer"],
+    ["Mods\\UnityExplorer.dll"],
+    "UnityExplorer"
+);
 const ueInstaller = new GithubInstaller(unityExplorerInfo, "UnityExplorer");
 
-const openAcaiLoaderUninstaller = new BaseUninstaller([
-    // Remove the pre-rebrand bridge folder so repaired installs cannot load both runtimes.
-    "BepInEx\\plugins\\RedLoaderBepInExCompat",
-    "BepInEx\\plugins\\OpenACAILoader",
-    "_Redloader",
-    "_RedLoader"
-], [
-    "dobby.dll",
-    "version.dll"
-], "Modstoke Loader");
+const openAcaiLoaderUninstaller = new BaseUninstaller(
+    [
+        // Remove the pre-rebrand bridge folder so repaired installs cannot load both runtimes.
+        "BepInEx\\plugins\\RedLoaderBepInExCompat",
+        "BepInEx\\plugins\\OpenACAILoader",
+        "_Redloader",
+        "_RedLoader"
+    ],
+    ["dobby.dll", "version.dll"],
+    "Modstoke Loader"
+);
 openAcaiLoaderUninstaller.overrideCheckFiles = [
     "BepInEx\\plugins\\OpenACAILoader\\openacai-loader-state.json",
     "BepInEx\\plugins\\OpenACAILoader\\openacai-loader.manifest.json",
@@ -251,23 +246,24 @@ openAcaiLoaderUninstaller.overrideCheckFiles = [
     "BepInEx\\plugins\\OpenACAILoader\\OpenACAI.Endnight.Loader.Core.dll"
 ];
 
-export const openAcaiLoaderFeature = new FeatureInstaller(openAcaiLoaderInstaller, openAcaiLoaderUninstaller, "BepInEx\\plugins\\OpenACAILoader\\openacai-loader.manifest.json");
+export const openAcaiLoaderFeature = new FeatureInstaller(
+    openAcaiLoaderInstaller,
+    openAcaiLoaderUninstaller,
+    "BepInEx\\plugins\\OpenACAILoader\\openacai-loader.manifest.json"
+);
 openAcaiLoaderFeature.displayName = "Modstoke Loader";
 openAcaiLoaderFeature.additionalFoldersToCreate = ["Mods"];
-openAcaiLoaderFeature.description = "Installs or repairs Modstoke Loader from a verified package while preserving existing user configuration.";
+openAcaiLoaderFeature.description =
+    "Installs or repairs Modstoke Loader from a verified package while preserving existing user configuration.";
 
 export const ueFeature = new FeatureInstaller(ueInstaller, ueUninstaller);
-ueFeature.description = "UnityExplorer is a modding tool which lets you analyze and manipulate the game at runtime."
+ueFeature.description = "UnityExplorer is a modding tool which lets you analyze and manipulate the game at runtime.";
 
-const melonUninstaller = new BaseUninstaller([
-    "MelonLoader",
-    "Mods",
-    "UserData",
-    "UserLibs"
-], [
-    "dobby.dll",
-    "version.dll",
-], "MelonLoader");
+const melonUninstaller = new BaseUninstaller(
+    ["MelonLoader", "Mods", "UserData", "UserLibs"],
+    ["dobby.dll", "version.dll"],
+    "MelonLoader"
+);
 melonUninstaller.overrideCheckFiles = ["MelonLoader"];
 export const melonFeature = new FeatureInstaller(null, melonUninstaller);
 melonFeature.expectedMode = InstallMode.Uninstall;

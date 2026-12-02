@@ -5,18 +5,18 @@ Modstoke Manager, by OpenACAI, is an OpenACAI-maintained fork of Toni Macaroni's
 ## Primary Upstream Project
 
 - **RedManager** by Toni Macaroni: `https://github.com/ToniMacaroni/RedManager`
-  - Provides the original Tauri/Svelte manager codebase and RedLoader-oriented install flow.
-  - License: Apache-2.0.
+    - Provides the original Tauri/Svelte manager codebase and RedLoader-oriented install flow.
+    - License: Apache-2.0.
 
 ## Managed Loader Upstreams
 
 The loader package installed by this manager is built around these open-source projects:
 
 - **BepInEx** by the BepInEx team: `https://github.com/BepInEx/BepInEx`
-  - License: LGPL-2.1.
+    - License: LGPL-2.1.
 
 - **RedLoader/SonsSdk** by Toni Macaroni: `https://github.com/ToniMacaroni/RedLoader`
-  - License: LGPL-2.1 according to the upstream repository license file.
+    - License: LGPL-2.1 according to the upstream repository license file.
 
 ## OpenACAI Changes
 

@@ -14,7 +14,14 @@
         <section class="tool-panel sdk-panel" aria-labelledby="sdk-heading">
             <div class="tool-heading">
                 <span class="tool-icon sdk-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                    <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    >
                         <path d="m8 7-5 5 5 5m8-10 5 5-5 5m-3-14-2 18" />
                     </svg>
                 </span>
@@ -27,11 +34,21 @@
             <div class="sdk-state">
                 <span class="state-badge"><span aria-hidden="true"></span>In development</span>
                 <h3>Templates under construction</h3>
-                <p>Project templates are being rebuilt for Modstoke Loader. Project creation is currently unavailable.</p>
+                <p>
+                    Project templates are being rebuilt for Modstoke Loader. Project creation is currently unavailable.
+                </p>
             </div>
             <div class="panel-footer">
                 <button class="project-button" disabled>
-                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                    <svg
+                        aria-hidden="true"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.7"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    >
                         <rect x="5" y="10" width="14" height="11" rx="2" />
                         <path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2" />
                     </svg>
@@ -43,7 +60,14 @@
         <section class="tool-panel inspection-panel" aria-labelledby="inspection-heading">
             <div class="tool-heading">
                 <span class="tool-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                    <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    >
                         <path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5" />
                     </svg>
                 </span>
@@ -59,7 +83,15 @@
     </div>
 
     <p class="workspace-note">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+        >
             <circle cx="12" cy="12" r="9" />
             <path d="M12 11v5m0-9v.01" />
         </svg>
@@ -142,12 +174,36 @@
         background: var(--surface-raised, #20242c);
     }
 
-    .tool-icon svg { width: 23px; height: 23px; }
-    .sdk-icon { color: var(--accent, #eeb66b); background: var(--accent-soft, rgba(238, 182, 107, 0.12)); border-color: rgba(238, 182, 107, 0.13); }
-    .tool-category { display: block; margin-bottom: 3px; color: var(--text-secondary, #9da6b6); font-size: 9px; font-weight: 700; line-height: 1.5; letter-spacing: 0.12em; }
-    .tool-heading h2 { margin: 0; color: var(--text-primary, #eef0f4); font-size: 18px; font-weight: 600; line-height: 1.4; letter-spacing: -0.02em; }
+    .tool-icon svg {
+        width: 23px;
+        height: 23px;
+    }
+    .sdk-icon {
+        color: var(--accent, #eeb66b);
+        background: var(--accent-soft, rgba(238, 182, 107, 0.12));
+        border-color: rgba(238, 182, 107, 0.13);
+    }
+    .tool-category {
+        display: block;
+        margin-bottom: 3px;
+        color: var(--text-secondary, #9da6b6);
+        font-size: 9px;
+        font-weight: 700;
+        line-height: 1.5;
+        letter-spacing: 0.12em;
+    }
+    .tool-heading h2 {
+        margin: 0;
+        color: var(--text-primary, #eef0f4);
+        font-size: 18px;
+        font-weight: 600;
+        line-height: 1.4;
+        letter-spacing: -0.02em;
+    }
 
-    .sdk-state { padding: 24px; }
+    .sdk-state {
+        padding: 24px;
+    }
 
     .state-badge {
         display: inline-flex;
@@ -163,10 +219,28 @@
         line-height: 1.5;
     }
 
-    .state-badge span { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
-    .sdk-state h3 { margin: 17px 0 8px; color: var(--text-primary, #eef0f4); font-size: 15px; font-weight: 550; line-height: 1.5; }
-    .sdk-state p { margin: 0; color: var(--text-secondary, #9da6b6); font-size: 12px; line-height: 1.8; }
-    .panel-footer { padding: 0 24px 24px; }
+    .state-badge span {
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: currentColor;
+    }
+    .sdk-state h3 {
+        margin: 17px 0 8px;
+        color: var(--text-primary, #eef0f4);
+        font-size: 15px;
+        font-weight: 550;
+        line-height: 1.5;
+    }
+    .sdk-state p {
+        margin: 0;
+        color: var(--text-secondary, #9da6b6);
+        font-size: 12px;
+        line-height: 1.8;
+    }
+    .panel-footer {
+        padding: 0 24px 24px;
+    }
 
     .project-button {
         display: inline-flex;
@@ -185,27 +259,72 @@
         line-height: 1.5;
     }
 
-    .project-button svg { width: 14px; height: 14px; }
-    .project-button:enabled:hover { border-color: rgba(238, 182, 107, 0.45); background: rgba(238, 182, 107, 0.2); }
-    .project-button:disabled { color: #818997; background: rgba(255, 255, 255, 0.03); border-color: var(--border-subtle, rgba(255, 255, 255, 0.08)); box-shadow: none; cursor: not-allowed; opacity: 1; }
+    .project-button svg {
+        width: 14px;
+        height: 14px;
+    }
+    .project-button:enabled:hover {
+        border-color: rgba(238, 182, 107, 0.45);
+        background: rgba(238, 182, 107, 0.2);
+    }
+    .project-button:disabled {
+        color: #818997;
+        background: rgba(255, 255, 255, 0.03);
+        border-color: var(--border-subtle, rgba(255, 255, 255, 0.08));
+        box-shadow: none;
+        cursor: not-allowed;
+        opacity: 1;
+    }
 
-
-    .tool-feature { padding: 24px; }
-    .tool-feature :global(.column) { width: 100%; text-align: left; }
-    .workspace-note { display: flex; align-items: flex-start; gap: 9px; margin: -5px 0 0; color: #7f8999; font-size: 11px; line-height: 1.7; }
-    .workspace-note svg { flex: 0 0 15px; width: 15px; height: 15px; margin-top: 2px; }
+    .tool-feature {
+        padding: 24px;
+    }
+    .tool-feature :global(.column) {
+        width: 100%;
+        text-align: left;
+    }
+    .workspace-note {
+        display: flex;
+        align-items: flex-start;
+        gap: 9px;
+        margin: -5px 0 0;
+        color: #7f8999;
+        font-size: 11px;
+        line-height: 1.7;
+    }
+    .workspace-note svg {
+        flex: 0 0 15px;
+        width: 15px;
+        height: 15px;
+        margin-top: 2px;
+    }
 
     @media (max-width: 1100px) {
-        .modding-page { gap: 24px; }
-        .tools-grid { gap: 16px; }
-        .tool-heading { gap: 11px; padding: 20px 18px; }
+        .modding-page {
+            gap: 24px;
+        }
+        .tools-grid {
+            gap: 16px;
+        }
+        .tool-heading {
+            gap: 11px;
+            padding: 20px 18px;
+        }
         .sdk-state,
-        .tool-feature { padding: 20px 18px; }
-        .panel-footer { padding: 0 18px 20px; }
-        .tool-heading h2 { font-size: 16px; }
+        .tool-feature {
+            padding: 20px 18px;
+        }
+        .panel-footer {
+            padding: 0 18px 20px;
+        }
+        .tool-heading h2 {
+            font-size: 16px;
+        }
     }
 
     @media (max-width: 760px) {
-        .tools-grid { grid-template-columns: minmax(0, 1fr); }
+        .tools-grid {
+            grid-template-columns: minmax(0, 1fr);
+        }
     }
 </style>

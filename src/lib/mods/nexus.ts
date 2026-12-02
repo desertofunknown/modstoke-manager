@@ -114,7 +114,9 @@ type RawNexusModsResponse = {
 };
 
 type RawNexusGraphqlModsResponse = {
-    mods: Array<NexusMod & Record<string, unknown>> | { data?: Array<NexusMod & Record<string, unknown>>; nodes?: Array<NexusMod & Record<string, unknown>> };
+    mods:
+        | Array<NexusMod & Record<string, unknown>>
+        | { data?: Array<NexusMod & Record<string, unknown>>; nodes?: Array<NexusMod & Record<string, unknown>> };
     total_count?: number;
     nodes_count?: number;
     rate_limit: NexusRateLimit;
@@ -342,7 +344,7 @@ export async function getNexusSession(options: { force?: boolean } = {}): Promis
     }
 
     const request = invoke<NexusSession>("nexus_get_session")
-        .then((session) => {
+        .then(session => {
             assertCurrentNexusRequest(generation, sessionRequest === request);
             sessionCache = { value: session, cachedAt: Date.now() };
             return session;
@@ -380,8 +382,12 @@ export async function onNexusSignInStale(handler: () => void): Promise<UnlistenF
 }
 
 // Nexus sends the browser back to the Manager, which finishes the sign-in and reports here.
-export async function onNexusSignInFinished(handler: (error: string | null, attempt: number) => void): Promise<UnlistenFn> {
-    return await listen<{ attempt: number; error: string | null }>("nexus-sign-in", event => handler(event.payload.error ?? null, event.payload.attempt));
+export async function onNexusSignInFinished(
+    handler: (error: string | null, attempt: number) => void
+): Promise<UnlistenFn> {
+    return await listen<{ attempt: number; error: string | null }>("nexus-sign-in", event =>
+        handler(event.payload.error ?? null, event.payload.attempt)
+    );
 }
 
 // Nexus ended the sign-in, for example after the player revoked the Manager's access.
@@ -438,7 +444,7 @@ export async function fetchNexusSotfCategories(options: { force?: boolean } = {}
     }
 
     const request = invoke<RawNexusGameInfoResponse>("nexus_fetch_sotf_game_info")
-        .then((response) => {
+        .then(response => {
             assertCurrentNexusRequest(generation, categoriesRequest === request);
             const categories = mergeNexusCategories([
                 ...normalizeNexusCategories(response.game),
@@ -464,7 +470,10 @@ export async function fetchNexusSotfCategories(options: { force?: boolean } = {}
     return categories;
 }
 
-export async function fetchNexusSotfMods(view: NexusView, options: { force?: boolean } = {}): Promise<NexusModsResponse> {
+export async function fetchNexusSotfMods(
+    view: NexusView,
+    options: { force?: boolean } = {}
+): Promise<NexusModsResponse> {
     const generation = currentNexusGeneration();
     const cached = modsCache.get(view);
     if (!options.force && cached && cacheFresh(cached.cachedAt)) {
@@ -480,7 +489,7 @@ export async function fetchNexusSotfMods(view: NexusView, options: { force?: boo
 
     const assertCurrent = () => assertCurrentNexusRequest(generation, modsRequests.get(view) === request);
     const request: Promise<NexusModsResponse> = fetchNexusSotfCategories(options)
-        .then(async (categories) => {
+        .then(async categories => {
             assertCurrent();
             if (view === "all") {
                 return await fetchGraphqlNexusSotfCatalog(categories, assertCurrent);
@@ -488,14 +497,16 @@ export async function fetchNexusSotfMods(view: NexusView, options: { force?: boo
 
             const response = await invoke<RawNexusModsResponse>("nexus_fetch_sotf_mods", { view });
             assertCurrent();
-            const rawMods = Array.isArray(response.mods) ? response.mods : response.mods.data ?? [];
+            const rawMods = Array.isArray(response.mods) ? response.mods : (response.mods.data ?? []);
             return {
                 ...response,
                 categories,
-                mods: mergeNexusMods(rawMods.map(mod => normalizeNexusMod(mod, categories)).filter(mod => mod.mod_id > 0))
+                mods: mergeNexusMods(
+                    rawMods.map(mod => normalizeNexusMod(mod, categories)).filter(mod => mod.mod_id > 0)
+                )
             };
         })
-        .then((result) => {
+        .then(result => {
             assertCurrent();
             modsCache.set(view, { value: result, cachedAt: Date.now() });
             return result;
@@ -511,7 +522,10 @@ export async function fetchNexusSotfMods(view: NexusView, options: { force?: boo
     return result;
 }
 
-async function fetchGraphqlNexusSotfCatalog(categories: NexusCategory[], assertCurrent: () => void): Promise<NexusModsResponse> {
+async function fetchGraphqlNexusSotfCatalog(
+    categories: NexusCategory[],
+    assertCurrent: () => void
+): Promise<NexusModsResponse> {
     const mods: NexusMod[] = [];
     let totalCount: number | undefined;
     let rateLimit: NexusRateLimit = {};
@@ -530,10 +544,8 @@ async function fetchGraphqlNexusSotfCatalog(categories: NexusCategory[], assertC
         assertCurrent();
         const rawMods = Array.isArray(response.mods)
             ? response.mods
-            : response.mods.nodes ?? response.mods.data ?? [];
-        const normalized = rawMods
-            .map(mod => normalizeNexusMod(mod, categories))
-            .filter(mod => mod.mod_id > 0);
+            : (response.mods.nodes ?? response.mods.data ?? []);
+        const normalized = rawMods.map(mod => normalizeNexusMod(mod, categories)).filter(mod => mod.mod_id > 0);
 
         mods.push(...normalized);
         totalCount = response.total_count ?? totalCount;
@@ -566,9 +578,9 @@ export async function fetchNexusModDetails(modId: number, options: { force?: boo
     }
 
     const request = Promise.all([
-            invoke<RawNexusModDetailsResponse>("nexus_fetch_mod_details", { modId }),
-            fetchNexusSotfCategories(options)
-        ])
+        invoke<RawNexusModDetailsResponse>("nexus_fetch_mod_details", { modId }),
+        fetchNexusSotfCategories(options)
+    ])
         .then(([response, categories]) => {
             assertCurrentNexusRequest(generation, detailsRequests.get(modId) === request);
             const details = normalizeNexusMod(response.details, categories);
@@ -586,7 +598,10 @@ export async function fetchNexusModDetails(modId: number, options: { force?: boo
     return result;
 }
 
-export async function fetchNexusModFiles(modId: number, options: { force?: boolean } = {}): Promise<NexusModFilesResponse> {
+export async function fetchNexusModFiles(
+    modId: number,
+    options: { force?: boolean } = {}
+): Promise<NexusModFilesResponse> {
     const generation = currentNexusGeneration();
     const cached = filesCache.get(modId);
     if (!options.force && cached && cacheFresh(cached.cachedAt)) {
@@ -601,9 +616,9 @@ export async function fetchNexusModFiles(modId: number, options: { force?: boole
     }
 
     const request = invoke<RawNexusModFilesResponse>("nexus_fetch_mod_files", { modId })
-        .then((response) => {
+        .then(response => {
             assertCurrentNexusRequest(generation, filesRequests.get(modId) === request);
-            const rawFiles = Array.isArray(response.files) ? response.files : response.files.data ?? [];
+            const rawFiles = Array.isArray(response.files) ? response.files : (response.files.data ?? []);
             const normalized = {
                 ...response,
                 files: rawFiles.map(normalizeNexusFile).filter(file => file.file_id > 0)
@@ -622,7 +637,10 @@ export async function fetchNexusModFiles(modId: number, options: { force?: boole
     return result;
 }
 
-export async function fetchNexusFileDependencies(fileId: number, options: { force?: boolean; nexusFileId?: string } = {}): Promise<NexusModDependenciesResponse> {
+export async function fetchNexusFileDependencies(
+    fileId: number,
+    options: { force?: boolean; nexusFileId?: string } = {}
+): Promise<NexusModDependenciesResponse> {
     const generation = currentNexusGeneration();
     const cacheKey = dependencyCacheKey(fileId, options.nexusFileId);
     const cached = dependencyCache.get(cacheKey);
@@ -641,7 +659,7 @@ export async function fetchNexusFileDependencies(fileId: number, options: { forc
         fileId,
         nexusFileId: options.nexusFileId
     })
-        .then((response) => {
+        .then(response => {
             assertCurrentNexusRequest(generation, dependencyRequests.get(cacheKey) === request);
             const normalized = {
                 ...response,
@@ -661,7 +679,10 @@ export async function fetchNexusFileDependencies(fileId: number, options: { forc
     return result;
 }
 
-export async function fetchNexusModChangelogs(modId: number, options: { force?: boolean } = {}): Promise<NexusModChangelogsResponse> {
+export async function fetchNexusModChangelogs(
+    modId: number,
+    options: { force?: boolean } = {}
+): Promise<NexusModChangelogsResponse> {
     const generation = currentNexusGeneration();
     const cached = changelogCache.get(modId);
     if (!options.force && cached && cacheFresh(cached.cachedAt)) {
@@ -676,7 +697,7 @@ export async function fetchNexusModChangelogs(modId: number, options: { force?: 
     }
 
     const request = invoke<RawNexusModChangelogsResponse>("nexus_fetch_mod_changelogs", { modId })
-        .then((response) => {
+        .then(response => {
             assertCurrentNexusRequest(generation, changelogRequests.get(modId) === request);
             const normalized = {
                 changelogs: normalizeChangelogs(response.changelogs),
@@ -696,7 +717,9 @@ export async function fetchNexusModChangelogs(modId: number, options: { force?: 
     return result;
 }
 
-export async function fetchNexusUserEndorsements(options: { force?: boolean } = {}): Promise<NexusEndorsementsResponse> {
+export async function fetchNexusUserEndorsements(
+    options: { force?: boolean } = {}
+): Promise<NexusEndorsementsResponse> {
     const generation = currentNexusGeneration();
     if (!options.force && endorsementCache && cacheFresh(endorsementCache.cachedAt)) {
         return endorsementCache.value;
@@ -709,7 +732,7 @@ export async function fetchNexusUserEndorsements(options: { force?: boolean } = 
     }
 
     const request = invoke<RawNexusEndorsementsResponse>("nexus_fetch_user_endorsements")
-        .then((response) => {
+        .then(response => {
             assertCurrentNexusRequest(generation, endorsementRequest === request);
             const normalized = {
                 endorsements: normalizeEndorsements(response.endorsements),
@@ -742,7 +765,7 @@ export async function fetchNexusUserTrackedMods(options: { force?: boolean } = {
     }
 
     const request = invoke<RawNexusTrackedModsResponse>("nexus_fetch_user_tracked_mods")
-        .then((response) => {
+        .then(response => {
             assertCurrentNexusRequest(generation, trackedModsRequest === request);
             const normalized = {
                 tracked_mods: normalizeTrackedMods(response.tracked_mods),
@@ -808,11 +831,13 @@ export function getNexusFileDownloadUrl(mod: NexusMod, file: NexusModFile): stri
 
 export function pickRecommendedNexusFile(files: NexusModFile[]): NexusModFile | null {
     const installable = files.filter(file => !/^(old_version|archived|removed)$/i.test(file.category_name ?? ""));
-    return installable.find(file => file.is_primary)
-        ?? installable.find(file => /^main$/i.test(file.category_name ?? ""))
-        ?? installable.sort((a, b) => (b.uploaded_timestamp ?? 0) - (a.uploaded_timestamp ?? 0))[0]
-        ?? files[0]
-        ?? null;
+    return (
+        installable.find(file => file.is_primary) ??
+        installable.find(file => /^main$/i.test(file.category_name ?? "")) ??
+        installable.sort((a, b) => (b.uploaded_timestamp ?? 0) - (a.uploaded_timestamp ?? 0))[0] ??
+        files[0] ??
+        null
+    );
 }
 
 export function mergeNexusMods(input: NexusMod[]): NexusMod[] {
@@ -835,8 +860,9 @@ export function mergeNexusMods(input: NexusMod[]): NexusMod[] {
         byId.set(mod.mod_id, merged);
     }
 
-    return Array.from(byId.values())
-        .sort((a, b) => (b.updated_timestamp ?? 0) - (a.updated_timestamp ?? 0) || a.name.localeCompare(b.name));
+    return Array.from(byId.values()).sort(
+        (a, b) => (b.updated_timestamp ?? 0) - (a.updated_timestamp ?? 0) || a.name.localeCompare(b.name)
+    );
 }
 
 function emptyFieldsFrom(preferred: NexusMod, fallback: NexusMod): Partial<NexusMod> {
@@ -851,10 +877,7 @@ function emptyFieldsFrom(preferred: NexusMod, fallback: NexusMod): Partial<Nexus
 }
 
 function canonicalNexusCategoryName(name: string): string {
-    const normalized = name
-        .trim()
-        .replace(/[_-]+/g, " ")
-        .replace(/\s+/g, " ");
+    const normalized = name.trim().replace(/[_-]+/g, " ").replace(/\s+/g, " ");
     return NEXUS_CATEGORY_ALIASES[normalized.toLowerCase()] ?? normalized;
 }
 
@@ -870,14 +893,17 @@ function localNexusCategoryByName(name: string): NexusCategory | undefined {
 function normalizeNexusCategories(raw: unknown): NexusCategory[] {
     const root = objectField(raw);
     const data = objectField(root?.data);
-    const rawCategories = categoryRecords(root?.categories)
-        ?? categoryRecords(data?.categories)
-        ?? (Array.isArray(raw) ? raw : null)
-        ?? [];
+    const rawCategories =
+        categoryRecords(root?.categories) ??
+        categoryRecords(data?.categories) ??
+        (Array.isArray(raw) ? raw : null) ??
+        [];
 
-    return mergeNexusCategories(rawCategories
-        .map(category => normalizeNexusCategory(category, "api"))
-        .filter((category): category is NexusCategory => category !== null));
+    return mergeNexusCategories(
+        rawCategories
+            .map(category => normalizeNexusCategory(category, "api"))
+            .filter((category): category is NexusCategory => category !== null)
+    );
 }
 
 function normalizeNexusCategory(raw: unknown, source: NexusCategorySource): NexusCategory | null {
@@ -890,15 +916,11 @@ function normalizeNexusCategory(raw: unknown, source: NexusCategorySource): Nexu
         return null;
     }
 
-    const categoryId = numberField(category.category_id)
-        ?? numberField(category.id)
-        ?? numberField(category.game_category_id);
-    const parentCategoryId = numberField(category.parent_category_id)
-        ?? numberField(category.parent_id)
-        ?? numberField(category.parent);
-    const rawName = stringField(category.name)
-        ?? stringField(category.category_name)
-        ?? stringField(category.title);
+    const categoryId =
+        numberField(category.category_id) ?? numberField(category.id) ?? numberField(category.game_category_id);
+    const parentCategoryId =
+        numberField(category.parent_category_id) ?? numberField(category.parent_id) ?? numberField(category.parent);
+    const rawName = stringField(category.name) ?? stringField(category.category_name) ?? stringField(category.title);
     const name = rawName ? canonicalNexusCategoryName(rawName) : undefined;
 
     if (!name || isRootNexusCategory(name, categoryId)) {
@@ -935,9 +957,10 @@ function mergeNexusCategories(input: NexusCategory[]): NexusCategory[] {
             continue;
         }
 
-        const key = category.category_id !== undefined
-            ? `id:${category.category_id}`
-            : `name:${nexusCategoryNameKey(category.name)}`;
+        const key =
+            category.category_id !== undefined
+                ? `id:${category.category_id}`
+                : `name:${nexusCategoryNameKey(category.name)}`;
         const existing = byKey.get(key);
         const merged = preferNexusCategory(existing, category);
         byKey.set(key, merged);
@@ -972,16 +995,24 @@ function preferNexusCategory(existing: NexusCategory | undefined, next: NexusCat
 }
 
 function compareNexusCategories(left: NexusCategory, right: NexusCategory): number {
-    const leftLocalIndex = LOCAL_SOTF_NEXUS_CATEGORIES.findIndex(category => nexusCategoryNameKey(category.name) === nexusCategoryNameKey(left.name));
-    const rightLocalIndex = LOCAL_SOTF_NEXUS_CATEGORIES.findIndex(category => nexusCategoryNameKey(category.name) === nexusCategoryNameKey(right.name));
+    const leftLocalIndex = LOCAL_SOTF_NEXUS_CATEGORIES.findIndex(
+        category => nexusCategoryNameKey(category.name) === nexusCategoryNameKey(left.name)
+    );
+    const rightLocalIndex = LOCAL_SOTF_NEXUS_CATEGORIES.findIndex(
+        category => nexusCategoryNameKey(category.name) === nexusCategoryNameKey(right.name)
+    );
 
     if (leftLocalIndex !== -1 || rightLocalIndex !== -1) {
-        return (leftLocalIndex === -1 ? Number.MAX_SAFE_INTEGER : leftLocalIndex)
-            - (rightLocalIndex === -1 ? Number.MAX_SAFE_INTEGER : rightLocalIndex);
+        return (
+            (leftLocalIndex === -1 ? Number.MAX_SAFE_INTEGER : leftLocalIndex) -
+            (rightLocalIndex === -1 ? Number.MAX_SAFE_INTEGER : rightLocalIndex)
+        );
     }
 
-    return (left.category_id ?? Number.MAX_SAFE_INTEGER) - (right.category_id ?? Number.MAX_SAFE_INTEGER)
-        || left.name.localeCompare(right.name);
+    return (
+        (left.category_id ?? Number.MAX_SAFE_INTEGER) - (right.category_id ?? Number.MAX_SAFE_INTEGER) ||
+        left.name.localeCompare(right.name)
+    );
 }
 
 function categorySourceRank(source: NexusCategorySource): number {
@@ -995,36 +1026,36 @@ function categorySourceRank(source: NexusCategorySource): number {
     }
 }
 
-function normalizeNexusMod(raw: NexusMod & Record<string, unknown>, categories: NexusCategory[] = LOCAL_SOTF_NEXUS_CATEGORIES): NexusMod {
+function normalizeNexusMod(
+    raw: NexusMod & Record<string, unknown>,
+    categories: NexusCategory[] = LOCAL_SOTF_NEXUS_CATEGORIES
+): NexusMod {
     const uploader = objectField(raw.uploader);
-    const modId = numberField(raw.mod_id)
-        ?? numberField(raw.modId)
-        ?? numberField(raw.game_scoped_id)
-        ?? numberField(raw.gameScopedId)
-        ?? numberField(raw.id)
-        ?? 0;
-    const rawSummary = stringField(raw.summary)
-        ?? stringField(raw.description)
-        ?? stringField(raw.short_description);
+    const modId =
+        numberField(raw.mod_id) ??
+        numberField(raw.modId) ??
+        numberField(raw.game_scoped_id) ??
+        numberField(raw.gameScopedId) ??
+        numberField(raw.id) ??
+        0;
+    const rawSummary = stringField(raw.summary) ?? stringField(raw.description) ?? stringField(raw.short_description);
     const resolvedCategory = resolveNexusCategory(raw, categories);
     const imageUrls = imageUrlsFrom(raw);
-    const pictureUrl = normalizeImageUrl(stringField(raw.picture_url))
-        ?? normalizeImageUrl(stringField(raw.pictureUrl))
-        ?? normalizeImageUrl(stringField(raw.picture))
-        ?? normalizeImageUrl(stringField(raw.thumbnail_url))
-        ?? normalizeImageUrl(stringField(raw.thumbnailUrl))
-        ?? normalizeImageUrl(stringField(raw.thumbnailLargeUrl))
-        ?? normalizeImageUrl(stringField(raw.screenshot_url))
-        ?? normalizeImageUrl(stringField(raw.image_url))
-        ?? imageUrls[0];
+    const pictureUrl =
+        normalizeImageUrl(stringField(raw.picture_url)) ??
+        normalizeImageUrl(stringField(raw.pictureUrl)) ??
+        normalizeImageUrl(stringField(raw.picture)) ??
+        normalizeImageUrl(stringField(raw.thumbnail_url)) ??
+        normalizeImageUrl(stringField(raw.thumbnailUrl)) ??
+        normalizeImageUrl(stringField(raw.thumbnailLargeUrl)) ??
+        normalizeImageUrl(stringField(raw.screenshot_url)) ??
+        normalizeImageUrl(stringField(raw.image_url)) ??
+        imageUrls[0];
 
     return {
         ...raw,
         mod_id: modId,
-        name: stringField(raw.name)
-            ?? stringField(raw.mod_name)
-            ?? stringField(raw.title)
-            ?? `Nexus Mod #${modId}`,
+        name: stringField(raw.name) ?? stringField(raw.mod_name) ?? stringField(raw.title) ?? `Nexus Mod #${modId}`,
         summary: cleanSummary(rawSummary, { normalizeWordSeparators: true }),
         version: stringField(raw.version) ?? stringField(raw.latest_version),
         author: stringField(raw.author) ?? stringField(raw.uploaded_by) ?? stringField(uploader?.name),
@@ -1038,7 +1069,10 @@ function normalizeNexusMod(raw: NexusMod & Record<string, unknown>, categories: 
         mod_downloads: numberField(raw.mod_downloads) ?? numberField(raw.downloads),
         mod_unique_downloads: numberField(raw.mod_unique_downloads) ?? numberField(raw.unique_downloads),
         created_timestamp: timestampField(raw.created_timestamp) ?? timestampField(raw.createdAt),
-        updated_timestamp: timestampField(raw.updated_timestamp) ?? timestampField(raw.updatedAt) ?? timestampField(raw.latest_file_update),
+        updated_timestamp:
+            timestampField(raw.updated_timestamp) ??
+            timestampField(raw.updatedAt) ??
+            timestampField(raw.latest_file_update),
         created_time: stringField(raw.created_time),
         updated_time: stringField(raw.updated_time),
         loader_type: inferLoaderType(raw)
@@ -1048,24 +1082,25 @@ function normalizeNexusMod(raw: NexusMod & Record<string, unknown>, categories: 
 function resolveNexusCategory(raw: Record<string, unknown>, categories: NexusCategory[]): NexusCategory {
     const nestedCategory = objectField(raw.category);
     const nestedModCategory = objectField(raw.modCategory);
-    const categoryId = numberField(raw.category_id)
-        ?? numberField(raw.categoryId)
-        ?? numberField(raw.cat)
-        ?? numberField(raw.category)
-        ?? numberField(nestedCategory?.category_id)
-        ?? numberField(nestedCategory?.id)
-        ?? numberField(nestedModCategory?.category_id)
-        ?? numberField(nestedModCategory?.id);
-    const categoryById = categoryId !== undefined
-        ? categories.find(category => category.category_id === categoryId)
-        : undefined;
-    const rawName = stringField(raw.category_name)
-        ?? stringField(raw.categoryName)
-        ?? stringField(nestedCategory?.name)
-        ?? stringField(nestedCategory?.category_name)
-        ?? stringField(nestedModCategory?.name)
-        ?? stringField(nestedModCategory?.category_name)
-        ?? stringField(raw.category);
+    const categoryId =
+        numberField(raw.category_id) ??
+        numberField(raw.categoryId) ??
+        numberField(raw.cat) ??
+        numberField(raw.category) ??
+        numberField(nestedCategory?.category_id) ??
+        numberField(nestedCategory?.id) ??
+        numberField(nestedModCategory?.category_id) ??
+        numberField(nestedModCategory?.id);
+    const categoryById =
+        categoryId !== undefined ? categories.find(category => category.category_id === categoryId) : undefined;
+    const rawName =
+        stringField(raw.category_name) ??
+        stringField(raw.categoryName) ??
+        stringField(nestedCategory?.name) ??
+        stringField(nestedCategory?.category_name) ??
+        stringField(nestedModCategory?.name) ??
+        stringField(nestedModCategory?.category_name) ??
+        stringField(raw.category);
     const categoryByName = rawName
         ? categories.find(category => nexusCategoryNameKey(category.name) === nexusCategoryNameKey(rawName))
         : undefined;
@@ -1101,32 +1136,32 @@ function resolveNexusCategory(raw: Record<string, unknown>, categories: NexusCat
 }
 
 function normalizeNexusFile(raw: NexusModFile & Record<string, unknown>): NexusModFile {
-    const fileId = firstNumberFromFields(raw, [
-        "file_id",
-        "fileId",
-        "game_scoped_id",
-        "gameScopedId",
-        "game_scoped_file_id",
-        "gameScopedFileId",
-        "id"
-    ]) ?? 0;
+    const fileId =
+        firstNumberFromFields(raw, [
+            "file_id",
+            "fileId",
+            "game_scoped_id",
+            "gameScopedId",
+            "game_scoped_file_id",
+            "gameScopedFileId",
+            "id"
+        ]) ?? 0;
     // The v1 catalog's uid/id fields are not documented as global v3 version IDs.
-    const nexusFileId = firstIdentifierFromFields(raw, [
-        "nexus_file_id",
-        "nexusFileId"
-    ]);
+    const nexusFileId = firstIdentifierFromFields(raw, ["nexus_file_id", "nexusFileId"]);
 
     return {
         ...raw,
         file_id: fileId,
         nexus_file_id: nexusFileId,
-        name: stringField(raw.name)
-            ?? stringField(raw.file_name)
-            ?? stringField(raw.logical_filename)
-            ?? `Nexus File #${fileId}`,
+        name:
+            stringField(raw.name) ??
+            stringField(raw.file_name) ??
+            stringField(raw.logical_filename) ??
+            `Nexus File #${fileId}`,
         version: stringField(raw.version) ?? stringField(raw.mod_version),
         mod_version: stringField(raw.mod_version) ?? stringField(raw.version),
-        category_name: stringField(raw.category_name) ?? stringField(raw.category) ?? stringField(raw.file_category) ?? "unknown",
+        category_name:
+            stringField(raw.category_name) ?? stringField(raw.category) ?? stringField(raw.file_category) ?? "unknown",
         description: cleanSummary(stringField(raw.description)),
         changelog_html: stringField(raw.changelog_html),
         size: numberField(raw.size) ?? numberField(raw.file_size) ?? numberField(raw.size_kb),
@@ -1197,8 +1232,11 @@ function collectDependencySourceRecords(
 
     // Official response arrays contain complete definitions; their ranges are alternatives,
     // not additional dependency records to collect recursively.
-    const definitions = Array.isArray(object.dependencies) ? object.dependencies
-        : Array.isArray(object.dependency_definitions) ? object.dependency_definitions : undefined;
+    const definitions = Array.isArray(object.dependencies)
+        ? object.dependencies
+        : Array.isArray(object.dependency_definitions)
+          ? object.dependency_definitions
+          : undefined;
     if (definitions) {
         for (const value of definitions) {
             const definition = graphRecord(value);
@@ -1266,13 +1304,12 @@ function isDependencyRecord(record: Record<string, unknown>): boolean {
 function normalizeDependencyRecord(dependency: Record<string, unknown>): NexusModDependency[] {
     const rows: NexusModDependency[] = [];
     const hasOfficialCandidates = Array.isArray(dependency.candidate_mod_files);
-    const candidateGroups = objectArrayFromFields(dependency, hasOfficialCandidates ? ["candidate_mod_files"] : [
-        "candidate_groups",
-        "candidateGroups",
-        "candidate_update_groups",
-        "candidateUpdateGroups",
-        "groups"
-    ]);
+    const candidateGroups = objectArrayFromFields(
+        dependency,
+        hasOfficialCandidates
+            ? ["candidate_mod_files"]
+            : ["candidate_groups", "candidateGroups", "candidate_update_groups", "candidateUpdateGroups", "groups"]
+    );
 
     for (const group of candidateGroups) {
         if (hasOfficialCandidates) {
@@ -1297,8 +1334,9 @@ function normalizeDependencyRecord(dependency: Record<string, unknown>): NexusMo
         "range_definitions",
         "rangeDefinitions"
     ]);
-    const hasOfficialRanges = Array.isArray(dependency.ranges)
-        && (dependency.ranges.length === 0 || ranges.some(range => firstObjectFromFields(range, ["target_mod_file"])));
+    const hasOfficialRanges =
+        Array.isArray(dependency.ranges) &&
+        (dependency.ranges.length === 0 || ranges.some(range => firstObjectFromFields(range, ["target_mod_file"])));
     for (const range of ranges) {
         const row = dependencyFromRange(dependency, range);
         if (row) {
@@ -1308,29 +1346,46 @@ function normalizeDependencyRecord(dependency: Record<string, unknown>): NexusMo
 
     if (rows.length > 0) {
         if (hasOfficialCandidates || hasOfficialRanges) {
-            return [{
-                ...rows[0],
-                id: firstIdentifierFromFields(dependency, ["id"]) ?? rows[0].id,
-                ...(rows.length > 1 ? { candidates: rows } : {})
-            }];
+            return [
+                {
+                    ...rows[0],
+                    id: firstIdentifierFromFields(dependency, ["id"]) ?? rows[0].id,
+                    ...(rows.length > 1 ? { candidates: rows } : {})
+                }
+            ];
         }
         return rows;
     }
 
     if (hasOfficialCandidates || hasOfficialRanges) {
-        return [{
-            id: firstIdentifierFromFields(dependency, ["id"]) ?? "unresolved-dependency",
-            mod_name: "Unresolved dependency",
-            version_requirement: "No compatible file versions were returned",
-            candidates: []
-        }];
+        return [
+            {
+                id: firstIdentifierFromFields(dependency, ["id"]) ?? "unresolved-dependency",
+                mod_name: "Unresolved dependency",
+                version_requirement: "No compatible file versions were returned",
+                candidates: []
+            }
+        ];
     }
 
-    const directRange = firstObjectFromFields(dependency, ["target_mod_file", "target_group", "targetGroup", "group", "update_group", "updateGroup"])
-        && (firstObjectFromFields(dependency, ["min_version", "minVersion", "minimum_version", "minimumVersion"])
-            || firstIdentifierFromFields(dependency, ["min_version_id", "minVersionId", "minimum_version_id", "minimumVersionId"]))
-        ? dependencyFromRange(dependency, dependency)
-        : null;
+    const directRange =
+        firstObjectFromFields(dependency, [
+            "target_mod_file",
+            "target_group",
+            "targetGroup",
+            "group",
+            "update_group",
+            "updateGroup"
+        ]) &&
+        (firstObjectFromFields(dependency, ["min_version", "minVersion", "minimum_version", "minimumVersion"]) ||
+            firstIdentifierFromFields(dependency, [
+                "min_version_id",
+                "minVersionId",
+                "minimum_version_id",
+                "minimumVersionId"
+            ]))
+            ? dependencyFromRange(dependency, dependency)
+            : null;
     if (directRange) {
         return [directRange];
     }
@@ -1344,8 +1399,9 @@ function dependencyFromCandidateGroup(
     group: Record<string, unknown>,
     candidateVersion?: Record<string, unknown>
 ): NexusModDependency | null {
-    const mod = firstObjectFromFields(group, ["mod", "target_mod", "targetMod", "game_mod", "gameMod"])
-        ?? firstObjectFromFields(dependency, ["mod", "target_mod", "targetMod"]);
+    const mod =
+        firstObjectFromFields(group, ["mod", "target_mod", "targetMod", "game_mod", "gameMod"]) ??
+        firstObjectFromFields(dependency, ["mod", "target_mod", "targetMod"]);
     const versions = objectArrayFromFields(group, [
         "candidate_versions",
         "candidateVersions",
@@ -1361,25 +1417,101 @@ function dependencyFromCandidateGroup(
     const version = candidateVersion ?? versions[0];
     // In v3, a version's nested file identifies its parent group, not the downloadable version.
     const isModFileVersion = Array.isArray(dependency.candidate_mod_files);
-    const file = isModFileVersion ? version : firstObjectFromFields(version, ["file", "mod_file", "modFile", "target_file", "targetFile"])
-        ?? firstObjectFromFields(group, ["file", "mod_file", "modFile", "target_file", "targetFile"])
-        ?? (version && recordHasAnyField(version, ["game_scoped_id", "gameScopedId", "file_id", "fileId", "id", "name", "file_name", "fileName"]) ? version : undefined);
-    const modId = firstNumberFromFields(mod, ["game_scoped_id", "gameScopedId", "mod_id", "modId", "game_scoped_mod_id", "gameScopedModId", "id"])
-        ?? firstNumberFromFields(group, ["mod_id", "modId", "game_scoped_mod_id", "gameScopedModId", "mod_game_scoped_id", "modGameScopedId"])
-        ?? firstNumberFromFields(dependency, ["mod_id", "modId", "game_scoped_mod_id", "gameScopedModId", "mod_game_scoped_id", "modGameScopedId"]);
-    const fileId = isModFileVersion ? firstNumberFromFields(version, ["game_scoped_id"])
-        : firstNumberFromFields(file, ["game_scoped_id", "gameScopedId", "file_id", "fileId", "game_scoped_file_id", "gameScopedFileId", "id"])
-        ?? firstNumberFromFields(version, ["game_scoped_id", "gameScopedId", "file_id", "fileId", "game_scoped_file_id", "gameScopedFileId", "id"])
-        ?? firstNumberFromFields(group, ["file_id", "fileId", "game_scoped_file_id", "gameScopedFileId"])
-        ?? firstNumberFromFields(dependency, ["file_id", "fileId", "game_scoped_file_id", "gameScopedFileId"]);
-    const nexusFileId = isModFileVersion ? firstIdentifierFromFields(version, ["id"])
-        : firstIdentifierFromFields(file, ["nexus_file_id", "nexusFileId", "uid", "uuid", "file_uid", "fileUid", "file_uuid", "fileUuid", "id"])
-        ?? firstIdentifierFromFields(version, ["nexus_file_id", "nexusFileId", "uid", "uuid", "file_uid", "fileUid", "file_uuid", "fileUuid", "id"])
-        ?? firstIdentifierFromFields(group, ["nexus_file_id", "nexusFileId"])
-        ?? firstIdentifierFromFields(dependency, ["nexus_file_id", "nexusFileId"]);
-    const modName = firstStringFromFields(mod, ["name", "mod_name", "modName", "title"])
-        ?? firstStringFromFields(group, ["mod_name", "modName", "name", "title"])
-        ?? firstStringFromFields(dependency, ["mod_name", "modName", "name", "title"]);
+    const file = isModFileVersion
+        ? version
+        : (firstObjectFromFields(version, ["file", "mod_file", "modFile", "target_file", "targetFile"]) ??
+          firstObjectFromFields(group, ["file", "mod_file", "modFile", "target_file", "targetFile"]) ??
+          (version &&
+          recordHasAnyField(version, [
+              "game_scoped_id",
+              "gameScopedId",
+              "file_id",
+              "fileId",
+              "id",
+              "name",
+              "file_name",
+              "fileName"
+          ])
+              ? version
+              : undefined));
+    const modId =
+        firstNumberFromFields(mod, [
+            "game_scoped_id",
+            "gameScopedId",
+            "mod_id",
+            "modId",
+            "game_scoped_mod_id",
+            "gameScopedModId",
+            "id"
+        ]) ??
+        firstNumberFromFields(group, [
+            "mod_id",
+            "modId",
+            "game_scoped_mod_id",
+            "gameScopedModId",
+            "mod_game_scoped_id",
+            "modGameScopedId"
+        ]) ??
+        firstNumberFromFields(dependency, [
+            "mod_id",
+            "modId",
+            "game_scoped_mod_id",
+            "gameScopedModId",
+            "mod_game_scoped_id",
+            "modGameScopedId"
+        ]);
+    const fileId = isModFileVersion
+        ? firstNumberFromFields(version, ["game_scoped_id"])
+        : (firstNumberFromFields(file, [
+              "game_scoped_id",
+              "gameScopedId",
+              "file_id",
+              "fileId",
+              "game_scoped_file_id",
+              "gameScopedFileId",
+              "id"
+          ]) ??
+          firstNumberFromFields(version, [
+              "game_scoped_id",
+              "gameScopedId",
+              "file_id",
+              "fileId",
+              "game_scoped_file_id",
+              "gameScopedFileId",
+              "id"
+          ]) ??
+          firstNumberFromFields(group, ["file_id", "fileId", "game_scoped_file_id", "gameScopedFileId"]) ??
+          firstNumberFromFields(dependency, ["file_id", "fileId", "game_scoped_file_id", "gameScopedFileId"]));
+    const nexusFileId = isModFileVersion
+        ? firstIdentifierFromFields(version, ["id"])
+        : (firstIdentifierFromFields(file, [
+              "nexus_file_id",
+              "nexusFileId",
+              "uid",
+              "uuid",
+              "file_uid",
+              "fileUid",
+              "file_uuid",
+              "fileUuid",
+              "id"
+          ]) ??
+          firstIdentifierFromFields(version, [
+              "nexus_file_id",
+              "nexusFileId",
+              "uid",
+              "uuid",
+              "file_uid",
+              "fileUid",
+              "file_uuid",
+              "fileUuid",
+              "id"
+          ]) ??
+          firstIdentifierFromFields(group, ["nexus_file_id", "nexusFileId"]) ??
+          firstIdentifierFromFields(dependency, ["nexus_file_id", "nexusFileId"]));
+    const modName =
+        firstStringFromFields(mod, ["name", "mod_name", "modName", "title"]) ??
+        firstStringFromFields(group, ["mod_name", "modName", "name", "title"]) ??
+        firstStringFromFields(dependency, ["mod_name", "modName", "name", "title"]);
 
     if (!modName && !modId) {
         return null;
@@ -1391,60 +1523,207 @@ function dependencyFromCandidateGroup(
         file_id: fileId,
         nexus_file_id: nexusFileId,
         mod_name: modName ?? "Unknown dependency",
-        file_name: isModFileVersion ? firstStringFromFields(version, ["name"])
-            : firstStringFromFields(file, ["name", "file_name", "fileName", "logical_filename", "logicalFilename"])
-            ?? firstStringFromFields(version, ["name", "file_name", "fileName", "logical_filename", "logicalFilename"]),
-        version: isModFileVersion ? firstStringFromFields(version, ["version"])
-            : firstStringFromFields(file, ["version", "file_version", "fileVersion", "mod_version", "modVersion"])
-            ?? firstStringFromFields(version, ["version", "file_version", "fileVersion", "name"]),
+        file_name: isModFileVersion
+            ? firstStringFromFields(version, ["name"])
+            : (firstStringFromFields(file, ["name", "file_name", "fileName", "logical_filename", "logicalFilename"]) ??
+              firstStringFromFields(version, ["name", "file_name", "fileName", "logical_filename", "logicalFilename"])),
+        version: isModFileVersion
+            ? firstStringFromFields(version, ["version"])
+            : (firstStringFromFields(file, ["version", "file_version", "fileVersion", "mod_version", "modVersion"]) ??
+              firstStringFromFields(version, ["version", "file_version", "fileVersion", "name"])),
         group_name: firstStringFromFields(group, ["name", "group_name", "groupName", "label"])
     };
 }
 
-function dependencyFromRange(dependency: Record<string, unknown>, range: Record<string, unknown>): NexusModDependency | null {
-    const targetModFile = firstObjectFromFields(range, ["target_mod_file"])
-        ?? firstObjectFromFields(dependency, ["target_mod_file"]);
-    const targetGroup = targetModFile
-        ?? firstObjectFromFields(range, ["target_group", "targetGroup", "group", "update_group", "updateGroup", "target_update_group", "targetUpdateGroup", "file_update_group", "fileUpdateGroup"])
-        ?? firstObjectFromFields(dependency, ["target_group", "targetGroup", "group", "update_group", "updateGroup", "target_update_group", "targetUpdateGroup", "file_update_group", "fileUpdateGroup"]);
-    const mod = firstObjectFromFields(targetGroup, ["mod", "target_mod", "targetMod", "game_mod", "gameMod"])
-        ?? firstObjectFromFields(range, ["mod", "target_mod", "targetMod", "game_mod", "gameMod"])
-        ?? firstObjectFromFields(dependency, ["mod", "target_mod", "targetMod", "game_mod", "gameMod"]);
-    const minVersion = firstObjectFromFields(range, ["min_version", "minVersion", "minimum_version", "minimumVersion", "lower_bound", "lowerBound"])
-        ?? firstObjectFromFields(dependency, ["min_version", "minVersion", "minimum_version", "minimumVersion", "lower_bound", "lowerBound"]);
-    const maxVersion = firstObjectFromFields(range, ["max_version", "maxVersion", "maximum_version", "maximumVersion", "upper_bound", "upperBound"])
-        ?? firstObjectFromFields(dependency, ["max_version", "maxVersion", "maximum_version", "maximumVersion", "upper_bound", "upperBound"]);
-    const minFile = firstObjectFromFields(minVersion, ["file", "mod_file", "modFile", "target_file", "targetFile"])
-        ?? (minVersion && recordHasAnyField(minVersion, ["game_scoped_id", "gameScopedId", "file_id", "fileId", "id", "name", "file_name", "fileName"]) ? minVersion : undefined);
-    const maxFile = firstObjectFromFields(maxVersion, ["file", "mod_file", "modFile", "target_file", "targetFile"])
-        ?? (maxVersion && recordHasAnyField(maxVersion, ["game_scoped_id", "gameScopedId", "file_id", "fileId", "id", "name", "file_name", "fileName"]) ? maxVersion : undefined);
+function dependencyFromRange(
+    dependency: Record<string, unknown>,
+    range: Record<string, unknown>
+): NexusModDependency | null {
+    const targetModFile =
+        firstObjectFromFields(range, ["target_mod_file"]) ?? firstObjectFromFields(dependency, ["target_mod_file"]);
+    const targetGroup =
+        targetModFile ??
+        firstObjectFromFields(range, [
+            "target_group",
+            "targetGroup",
+            "group",
+            "update_group",
+            "updateGroup",
+            "target_update_group",
+            "targetUpdateGroup",
+            "file_update_group",
+            "fileUpdateGroup"
+        ]) ??
+        firstObjectFromFields(dependency, [
+            "target_group",
+            "targetGroup",
+            "group",
+            "update_group",
+            "updateGroup",
+            "target_update_group",
+            "targetUpdateGroup",
+            "file_update_group",
+            "fileUpdateGroup"
+        ]);
+    const mod =
+        firstObjectFromFields(targetGroup, ["mod", "target_mod", "targetMod", "game_mod", "gameMod"]) ??
+        firstObjectFromFields(range, ["mod", "target_mod", "targetMod", "game_mod", "gameMod"]) ??
+        firstObjectFromFields(dependency, ["mod", "target_mod", "targetMod", "game_mod", "gameMod"]);
+    const minVersion =
+        firstObjectFromFields(range, [
+            "min_version",
+            "minVersion",
+            "minimum_version",
+            "minimumVersion",
+            "lower_bound",
+            "lowerBound"
+        ]) ??
+        firstObjectFromFields(dependency, [
+            "min_version",
+            "minVersion",
+            "minimum_version",
+            "minimumVersion",
+            "lower_bound",
+            "lowerBound"
+        ]);
+    const maxVersion =
+        firstObjectFromFields(range, [
+            "max_version",
+            "maxVersion",
+            "maximum_version",
+            "maximumVersion",
+            "upper_bound",
+            "upperBound"
+        ]) ??
+        firstObjectFromFields(dependency, [
+            "max_version",
+            "maxVersion",
+            "maximum_version",
+            "maximumVersion",
+            "upper_bound",
+            "upperBound"
+        ]);
+    const minFile =
+        firstObjectFromFields(minVersion, ["file", "mod_file", "modFile", "target_file", "targetFile"]) ??
+        (minVersion &&
+        recordHasAnyField(minVersion, [
+            "game_scoped_id",
+            "gameScopedId",
+            "file_id",
+            "fileId",
+            "id",
+            "name",
+            "file_name",
+            "fileName"
+        ])
+            ? minVersion
+            : undefined);
+    const maxFile =
+        firstObjectFromFields(maxVersion, ["file", "mod_file", "modFile", "target_file", "targetFile"]) ??
+        (maxVersion &&
+        recordHasAnyField(maxVersion, [
+            "game_scoped_id",
+            "gameScopedId",
+            "file_id",
+            "fileId",
+            "id",
+            "name",
+            "file_name",
+            "fileName"
+        ])
+            ? maxVersion
+            : undefined);
     const representativeVersion = maxVersion ?? minVersion;
-    const representativeFile = targetModFile ? representativeVersion : maxFile ?? minFile;
-    const modId = firstNumberFromFields(mod, ["game_scoped_id", "gameScopedId", "mod_id", "modId", "game_scoped_mod_id", "gameScopedModId", "id"])
-        ?? firstNumberFromFields(targetGroup, ["mod_id", "modId", "game_scoped_mod_id", "gameScopedModId", "mod_game_scoped_id", "modGameScopedId"])
-        ?? firstNumberFromFields(range, ["mod_id", "modId", "game_scoped_mod_id", "gameScopedModId", "mod_game_scoped_id", "modGameScopedId"])
-        ?? firstNumberFromFields(dependency, ["mod_id", "modId", "game_scoped_mod_id", "gameScopedModId", "mod_game_scoped_id", "modGameScopedId"]);
-    const fileId = targetModFile ? firstNumberFromFields(representativeVersion, ["game_scoped_id"])
-        : firstNumberFromFields(representativeFile, ["game_scoped_id", "gameScopedId", "file_id", "fileId", "game_scoped_file_id", "gameScopedFileId", "id"])
-        ?? firstNumberFromFields(range, ["file_id", "fileId", "game_scoped_file_id", "gameScopedFileId"])
-        ?? firstNumberFromFields(dependency, ["file_id", "fileId", "game_scoped_file_id", "gameScopedFileId"]);
-    const nexusFileId = targetModFile ? firstIdentifierFromFields(representativeVersion, ["id"])
-        : firstIdentifierFromFields(representativeFile, ["nexus_file_id", "nexusFileId", "uid", "uuid", "file_uid", "fileUid", "file_uuid", "fileUuid", "id"])
-        ?? firstIdentifierFromFields(range, ["nexus_file_id", "nexusFileId"])
-        ?? firstIdentifierFromFields(dependency, ["nexus_file_id", "nexusFileId"]);
-    const modName = firstStringFromFields(mod, ["name", "mod_name", "modName", "title"])
-        ?? firstStringFromFields(range, ["mod_name", "modName", "name", "title"])
-        ?? firstStringFromFields(dependency, ["mod_name", "modName", "name", "title"])
-        ?? firstStringFromFields(targetGroup, ["name", "group_name", "groupName", "label"]);
-    const minLabel = dependencyVersionLabel(minVersion, minFile)
-        ?? dependencyVersionIdLabel(range, ["min_version_id", "minVersionId", "minimum_version_id", "minimumVersionId"])
-        ?? dependencyVersionIdLabel(dependency, ["min_version_id", "minVersionId", "minimum_version_id", "minimumVersionId"]);
-    const maxLabel = dependencyVersionLabel(maxVersion, maxFile)
-        ?? dependencyVersionIdLabel(range, ["max_version_id", "maxVersionId", "maximum_version_id", "maximumVersionId"])
-        ?? dependencyVersionIdLabel(dependency, ["max_version_id", "maxVersionId", "maximum_version_id", "maximumVersionId"]);
-    const exactVersion = minLabel && maxLabel && normalizedDependencyVersion(minLabel) === normalizedDependencyVersion(maxLabel)
-        ? minLabel
-        : undefined;
+    const representativeFile = targetModFile ? representativeVersion : (maxFile ?? minFile);
+    const modId =
+        firstNumberFromFields(mod, [
+            "game_scoped_id",
+            "gameScopedId",
+            "mod_id",
+            "modId",
+            "game_scoped_mod_id",
+            "gameScopedModId",
+            "id"
+        ]) ??
+        firstNumberFromFields(targetGroup, [
+            "mod_id",
+            "modId",
+            "game_scoped_mod_id",
+            "gameScopedModId",
+            "mod_game_scoped_id",
+            "modGameScopedId"
+        ]) ??
+        firstNumberFromFields(range, [
+            "mod_id",
+            "modId",
+            "game_scoped_mod_id",
+            "gameScopedModId",
+            "mod_game_scoped_id",
+            "modGameScopedId"
+        ]) ??
+        firstNumberFromFields(dependency, [
+            "mod_id",
+            "modId",
+            "game_scoped_mod_id",
+            "gameScopedModId",
+            "mod_game_scoped_id",
+            "modGameScopedId"
+        ]);
+    const fileId = targetModFile
+        ? firstNumberFromFields(representativeVersion, ["game_scoped_id"])
+        : (firstNumberFromFields(representativeFile, [
+              "game_scoped_id",
+              "gameScopedId",
+              "file_id",
+              "fileId",
+              "game_scoped_file_id",
+              "gameScopedFileId",
+              "id"
+          ]) ??
+          firstNumberFromFields(range, ["file_id", "fileId", "game_scoped_file_id", "gameScopedFileId"]) ??
+          firstNumberFromFields(dependency, ["file_id", "fileId", "game_scoped_file_id", "gameScopedFileId"]));
+    const nexusFileId = targetModFile
+        ? firstIdentifierFromFields(representativeVersion, ["id"])
+        : (firstIdentifierFromFields(representativeFile, [
+              "nexus_file_id",
+              "nexusFileId",
+              "uid",
+              "uuid",
+              "file_uid",
+              "fileUid",
+              "file_uuid",
+              "fileUuid",
+              "id"
+          ]) ??
+          firstIdentifierFromFields(range, ["nexus_file_id", "nexusFileId"]) ??
+          firstIdentifierFromFields(dependency, ["nexus_file_id", "nexusFileId"]));
+    const modName =
+        firstStringFromFields(mod, ["name", "mod_name", "modName", "title"]) ??
+        firstStringFromFields(range, ["mod_name", "modName", "name", "title"]) ??
+        firstStringFromFields(dependency, ["mod_name", "modName", "name", "title"]) ??
+        firstStringFromFields(targetGroup, ["name", "group_name", "groupName", "label"]);
+    const minLabel =
+        dependencyVersionLabel(minVersion, minFile) ??
+        dependencyVersionIdLabel(range, ["min_version_id", "minVersionId", "minimum_version_id", "minimumVersionId"]) ??
+        dependencyVersionIdLabel(dependency, [
+            "min_version_id",
+            "minVersionId",
+            "minimum_version_id",
+            "minimumVersionId"
+        ]);
+    const maxLabel =
+        dependencyVersionLabel(maxVersion, maxFile) ??
+        dependencyVersionIdLabel(range, ["max_version_id", "maxVersionId", "maximum_version_id", "maximumVersionId"]) ??
+        dependencyVersionIdLabel(dependency, [
+            "max_version_id",
+            "maxVersionId",
+            "maximum_version_id",
+            "maximumVersionId"
+        ]);
+    const exactVersion =
+        minLabel && maxLabel && normalizedDependencyVersion(minLabel) === normalizedDependencyVersion(maxLabel)
+            ? minLabel
+            : undefined;
 
     if (!modName && !modId) {
         return null;
@@ -1456,7 +1735,13 @@ function dependencyFromRange(dependency: Record<string, unknown>, range: Record<
         file_id: fileId,
         nexus_file_id: nexusFileId,
         mod_name: modName ?? "Unknown dependency",
-        file_name: firstStringFromFields(representativeFile, ["name", "file_name", "fileName", "logical_filename", "logicalFilename"]),
+        file_name: firstStringFromFields(representativeFile, [
+            "name",
+            "file_name",
+            "fileName",
+            "logical_filename",
+            "logicalFilename"
+        ]),
         version: exactVersion,
         version_requirement: dependencyRequirementLabel(minLabel, maxLabel),
         group_name: firstStringFromFields(targetGroup, ["name", "group_name", "groupName", "label"])
@@ -1465,24 +1750,71 @@ function dependencyFromRange(dependency: Record<string, unknown>, range: Record<
 
 function dependencyFromFlatRecord(dependency: Record<string, unknown>): NexusModDependency | null {
     const mod = firstObjectFromFields(dependency, ["mod", "target_mod", "targetMod"]);
-    const file = firstObjectFromFields(dependency, ["file", "mod_file", "modFile", "target_file", "targetFile", "target"]);
-    const group = firstObjectFromFields(dependency, ["group", "target_group", "targetGroup", "update_group", "updateGroup"]);
+    const file = firstObjectFromFields(dependency, [
+        "file",
+        "mod_file",
+        "modFile",
+        "target_file",
+        "targetFile",
+        "target"
+    ]);
+    const group = firstObjectFromFields(dependency, [
+        "group",
+        "target_group",
+        "targetGroup",
+        "update_group",
+        "updateGroup"
+    ]);
     const groupMod = firstObjectFromFields(group, ["mod", "target_mod", "targetMod"]);
     const dependencyLooksFileLike = dependencyRecordLooksLikeModFile(dependency);
-    const modId = firstNumberFromFields(dependency, ["mod_id", "modId", "game_scoped_mod_id", "gameScopedModId", "mod_game_scoped_id", "modGameScopedId"])
-        ?? firstNumberFromFields(mod, ["game_scoped_id", "gameScopedId", "mod_id", "modId", "id"])
-        ?? firstNumberFromFields(groupMod, ["game_scoped_id", "gameScopedId", "mod_id", "modId", "id"])
-        ?? (!dependencyLooksFileLike ? firstNumberFromFields(dependency, ["game_scoped_id", "gameScopedId"]) : undefined);
-    const fileId = firstNumberFromFields(dependency, ["file_id", "fileId", "game_scoped_file_id", "gameScopedFileId"])
-        ?? firstNumberFromFields(file, ["game_scoped_id", "gameScopedId", "file_id", "fileId", "id"])
-        ?? (dependencyLooksFileLike ? firstNumberFromFields(dependency, ["game_scoped_id", "gameScopedId"]) : undefined);
-    const nexusFileId = firstIdentifierFromFields(file, ["nexus_file_id", "nexusFileId", "uid", "uuid", "file_uid", "fileUid", "file_uuid", "fileUuid", "id"])
-        ?? firstIdentifierFromFields(dependency, ["nexus_file_id", "nexusFileId"])
-        ?? (dependencyLooksFileLike ? firstIdentifierFromFields(dependency, ["uid", "uuid", "file_uid", "fileUid", "file_uuid", "fileUuid", "id"]) : undefined);
-    const modName = firstStringFromFields(dependency, dependencyLooksFileLike ? ["mod_name", "modName", "title"] : ["mod_name", "modName", "name", "title"])
-        ?? firstStringFromFields(mod, ["name", "mod_name", "modName", "title"])
-        ?? firstStringFromFields(groupMod, ["name", "mod_name", "modName", "title"])
-        ?? firstStringFromFields(group, ["name", "group_name", "groupName", "label"]);
+    const modId =
+        firstNumberFromFields(dependency, [
+            "mod_id",
+            "modId",
+            "game_scoped_mod_id",
+            "gameScopedModId",
+            "mod_game_scoped_id",
+            "modGameScopedId"
+        ]) ??
+        firstNumberFromFields(mod, ["game_scoped_id", "gameScopedId", "mod_id", "modId", "id"]) ??
+        firstNumberFromFields(groupMod, ["game_scoped_id", "gameScopedId", "mod_id", "modId", "id"]) ??
+        (!dependencyLooksFileLike ? firstNumberFromFields(dependency, ["game_scoped_id", "gameScopedId"]) : undefined);
+    const fileId =
+        firstNumberFromFields(dependency, ["file_id", "fileId", "game_scoped_file_id", "gameScopedFileId"]) ??
+        firstNumberFromFields(file, ["game_scoped_id", "gameScopedId", "file_id", "fileId", "id"]) ??
+        (dependencyLooksFileLike ? firstNumberFromFields(dependency, ["game_scoped_id", "gameScopedId"]) : undefined);
+    const nexusFileId =
+        firstIdentifierFromFields(file, [
+            "nexus_file_id",
+            "nexusFileId",
+            "uid",
+            "uuid",
+            "file_uid",
+            "fileUid",
+            "file_uuid",
+            "fileUuid",
+            "id"
+        ]) ??
+        firstIdentifierFromFields(dependency, ["nexus_file_id", "nexusFileId"]) ??
+        (dependencyLooksFileLike
+            ? firstIdentifierFromFields(dependency, [
+                  "uid",
+                  "uuid",
+                  "file_uid",
+                  "fileUid",
+                  "file_uuid",
+                  "fileUuid",
+                  "id"
+              ])
+            : undefined);
+    const modName =
+        firstStringFromFields(
+            dependency,
+            dependencyLooksFileLike ? ["mod_name", "modName", "title"] : ["mod_name", "modName", "name", "title"]
+        ) ??
+        firstStringFromFields(mod, ["name", "mod_name", "modName", "title"]) ??
+        firstStringFromFields(groupMod, ["name", "mod_name", "modName", "title"]) ??
+        firstStringFromFields(group, ["name", "group_name", "groupName", "label"]);
 
     if (!modName && !modId) {
         return null;
@@ -1494,13 +1826,30 @@ function dependencyFromFlatRecord(dependency: Record<string, unknown>): NexusMod
         file_id: fileId,
         nexus_file_id: nexusFileId,
         mod_name: modName ?? "Unknown dependency",
-        file_name: firstStringFromFields(dependency, ["file_name", "fileName", "logical_filename", "logicalFilename"])
-            ?? firstStringFromFields(file, ["name", "file_name", "fileName", "logical_filename", "logicalFilename"])
-            ?? (dependencyLooksFileLike ? firstStringFromFields(dependency, ["name", "title"]) : undefined),
-        version: firstStringFromFields(dependency, ["version", "file_version", "fileVersion", "required_version", "requiredVersion"])
-            ?? firstStringFromFields(file, ["version", "file_version", "fileVersion"]),
-        version_requirement: firstStringFromFields(dependency, ["version_requirement", "versionRequirement", "requirement", "version_range", "versionRange", "required_version_range", "requiredVersionRange"]),
-        group_name: firstStringFromFields(dependency, ["group_name", "groupName"]) ?? firstStringFromFields(group, ["name", "group_name", "groupName", "label"])
+        file_name:
+            firstStringFromFields(dependency, ["file_name", "fileName", "logical_filename", "logicalFilename"]) ??
+            firstStringFromFields(file, ["name", "file_name", "fileName", "logical_filename", "logicalFilename"]) ??
+            (dependencyLooksFileLike ? firstStringFromFields(dependency, ["name", "title"]) : undefined),
+        version:
+            firstStringFromFields(dependency, [
+                "version",
+                "file_version",
+                "fileVersion",
+                "required_version",
+                "requiredVersion"
+            ]) ?? firstStringFromFields(file, ["version", "file_version", "fileVersion"]),
+        version_requirement: firstStringFromFields(dependency, [
+            "version_requirement",
+            "versionRequirement",
+            "requirement",
+            "version_range",
+            "versionRange",
+            "required_version_range",
+            "requiredVersionRange"
+        ]),
+        group_name:
+            firstStringFromFields(dependency, ["group_name", "groupName"]) ??
+            firstStringFromFields(group, ["name", "group_name", "groupName", "label"])
     };
 }
 
@@ -1523,11 +1872,16 @@ function dependencyRecordLooksLikeModFile(dependency: Record<string, unknown>): 
     ]);
 }
 
-function dependencyVersionLabel(version: Record<string, unknown> | undefined, file: Record<string, unknown> | undefined): string | undefined {
-    return firstStringFromFields(version, ["version", "file_version", "fileVersion"])
-        ?? firstStringFromFields(file, ["version", "file_version", "fileVersion"])
-        ?? firstStringFromFields(version, ["name"])
-        ?? firstStringFromFields(file, ["name", "file_name", "fileName", "logical_filename", "logicalFilename"]);
+function dependencyVersionLabel(
+    version: Record<string, unknown> | undefined,
+    file: Record<string, unknown> | undefined
+): string | undefined {
+    return (
+        firstStringFromFields(version, ["version", "file_version", "fileVersion"]) ??
+        firstStringFromFields(file, ["version", "file_version", "fileVersion"]) ??
+        firstStringFromFields(version, ["name"]) ??
+        firstStringFromFields(file, ["name", "file_name", "fileName", "logical_filename", "logicalFilename"])
+    );
 }
 
 function dependencyVersionIdLabel(source: Record<string, unknown> | undefined, keys: string[]): string | undefined {
@@ -1566,40 +1920,43 @@ function normalizeChangelogs(raw: unknown): NexusModChangelog[] {
     const source = Array.isArray(raw)
         ? raw
         : Array.isArray(root?.data)
-            ? root.data
-            : Array.isArray(root?.changelogs)
-                ? root.changelogs
-                : root
-                    ? Object.entries(root).map(([version, value]) => ({ version, value }))
-                    : [];
+          ? root.data
+          : Array.isArray(root?.changelogs)
+            ? root.changelogs
+            : root
+              ? Object.entries(root).map(([version, value]) => ({ version, value }))
+              : [];
 
     return source
         .map((record, index) => {
             const changelog = objectField(record);
             const nestedValue = changelog?.value;
             const nested = objectField(nestedValue);
-            const version = stringField(changelog?.version)
-                ?? stringField(changelog?.mod_version)
-                ?? stringField(changelog?.name)
-                ?? stringField(nested?.version)
-                ?? stringField(nested?.mod_version)
-                ?? `Changelog ${index + 1}`;
-            const changes = stringField(changelog?.changes)
-                ?? stringField(changelog?.changelog)
-                ?? stringField(changelog?.description)
-                ?? stringField(changelog?.body)
-                ?? stringField(nestedValue)
-                ?? stringField(nested?.changes)
-                ?? stringField(nested?.changelog)
-                ?? stringField(nested?.description);
+            const version =
+                stringField(changelog?.version) ??
+                stringField(changelog?.mod_version) ??
+                stringField(changelog?.name) ??
+                stringField(nested?.version) ??
+                stringField(nested?.mod_version) ??
+                `Changelog ${index + 1}`;
+            const changes =
+                stringField(changelog?.changes) ??
+                stringField(changelog?.changelog) ??
+                stringField(changelog?.description) ??
+                stringField(changelog?.body) ??
+                stringField(nestedValue) ??
+                stringField(nested?.changes) ??
+                stringField(nested?.changelog) ??
+                stringField(nested?.description);
 
             return {
                 version,
                 changes: cleanSummary(changes) ?? "",
-                updated_at: stringField(changelog?.updated_at)
-                    ?? stringField(changelog?.created_at)
-                    ?? stringField(changelog?.date)
-                    ?? stringField(nested?.updated_at)
+                updated_at:
+                    stringField(changelog?.updated_at) ??
+                    stringField(changelog?.created_at) ??
+                    stringField(changelog?.date) ??
+                    stringField(nested?.updated_at)
             };
         })
         .filter(changelog => changelog.changes.length > 0);
@@ -1610,32 +1967,34 @@ function normalizeEndorsements(raw: unknown): NexusEndorsement[] {
     const source = Array.isArray(raw)
         ? raw
         : Array.isArray(root?.data)
-            ? root.data
-            : Array.isArray(root?.endorsements)
-                ? root.endorsements
-                : [];
+          ? root.data
+          : Array.isArray(root?.endorsements)
+            ? root.endorsements
+            : [];
 
     return source
-        .map((record) => {
+        .map(record => {
             const endorsement = objectField(record);
             const mod = objectField(endorsement?.mod);
             const game = objectField(endorsement?.game);
-            const modId = numberField(endorsement?.mod_id)
-                ?? numberField(endorsement?.id)
-                ?? numberField(mod?.mod_id)
-                ?? numberField(mod?.id)
-                ?? 0;
+            const modId =
+                numberField(endorsement?.mod_id) ??
+                numberField(endorsement?.id) ??
+                numberField(mod?.mod_id) ??
+                numberField(mod?.id) ??
+                0;
 
             return {
                 mod_id: modId,
-                game_domain_name: stringField(endorsement?.game_domain_name)
-                    ?? stringField(endorsement?.domain_name)
-                    ?? stringField(game?.domain_name),
-                status: stringField(endorsement?.status)
-                    ?? stringField(endorsement?.endorsement_status),
-                endorsed_at: stringField(endorsement?.endorsed_at)
-                    ?? stringField(endorsement?.date)
-                    ?? stringField(endorsement?.created_at)
+                game_domain_name:
+                    stringField(endorsement?.game_domain_name) ??
+                    stringField(endorsement?.domain_name) ??
+                    stringField(game?.domain_name),
+                status: stringField(endorsement?.status) ?? stringField(endorsement?.endorsement_status),
+                endorsed_at:
+                    stringField(endorsement?.endorsed_at) ??
+                    stringField(endorsement?.date) ??
+                    stringField(endorsement?.created_at)
             };
         })
         .filter(endorsement => endorsement.mod_id > 0);
@@ -1646,30 +2005,30 @@ function normalizeTrackedMods(raw: unknown): NexusTrackedMod[] {
     const source = Array.isArray(raw)
         ? raw
         : Array.isArray(root?.data)
-            ? root.data
-            : Array.isArray(root?.tracked_mods)
-                ? root.tracked_mods
-                : [];
+          ? root.data
+          : Array.isArray(root?.tracked_mods)
+            ? root.tracked_mods
+            : [];
 
     return source
-        .map((record) => {
+        .map(record => {
             const tracked = objectField(record);
             const mod = objectField(tracked?.mod);
             const game = objectField(tracked?.game);
-            const modId = numberField(tracked?.mod_id)
-                ?? numberField(tracked?.id)
-                ?? numberField(mod?.mod_id)
-                ?? numberField(mod?.id)
-                ?? 0;
+            const modId =
+                numberField(tracked?.mod_id) ??
+                numberField(tracked?.id) ??
+                numberField(mod?.mod_id) ??
+                numberField(mod?.id) ??
+                0;
 
             return {
                 mod_id: modId,
-                name: stringField(tracked?.name)
-                    ?? stringField(tracked?.mod_name)
-                    ?? stringField(mod?.name),
-                game_domain_name: stringField(tracked?.game_domain_name)
-                    ?? stringField(tracked?.domain_name)
-                    ?? stringField(game?.domain_name)
+                name: stringField(tracked?.name) ?? stringField(tracked?.mod_name) ?? stringField(mod?.name),
+                game_domain_name:
+                    stringField(tracked?.game_domain_name) ??
+                    stringField(tracked?.domain_name) ??
+                    stringField(game?.domain_name)
             };
         })
         .filter(tracked => tracked.mod_id > 0);
@@ -1683,17 +2042,28 @@ function inferNexusCategory(raw: Record<string, unknown>): string {
         stringField(raw.summary),
         stringField(raw.description),
         stringField(raw.short_description)
-    ].filter(Boolean).join(" ").toLowerCase();
+    ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
 
     if (/texture|graphic|visual|lighting|shader|hud|ui|radio|music|sound|audio/.test(text)) {
         return "Visuals";
     }
 
-    if (/translation|language|chinese|japanese|korean|spanish|french|german|russian|save|backup|autosave|preset/.test(text)) {
+    if (
+        /translation|language|chinese|japanese|korean|spanish|french|german|russian|save|backup|autosave|preset/.test(
+            text
+        )
+    ) {
         return "Miscellaneous";
     }
 
-    if (/admin|cheat|trainer|debug|console|command|menu|performance|fps|logging|crash|fix|patch|build|cave|survival|item|weapon|enemy|npc|golf|vehicle|gameplay/.test(text)) {
+    if (
+        /admin|cheat|trainer|debug|console|command|menu|performance|fps|logging|crash|fix|patch|build|cave|survival|item|weapon|enemy|npc|golf|vehicle|gameplay/.test(
+            text
+        )
+    ) {
         return "Gameplay";
     }
 
@@ -1708,7 +2078,10 @@ function inferLoaderType(raw: Record<string, unknown>): string {
         stringField(raw.summary),
         stringField(raw.description),
         stringField(raw.short_description)
-    ].filter(Boolean).join(" ").toLowerCase();
+    ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
 
     if (/bepinex|il2cpp/.test(text)) {
         return "BepInEx";
@@ -1733,7 +2106,16 @@ function imageUrlsFrom(raw: Record<string, unknown>): string[] {
         stringField(raw.image_url)
     ];
 
-    for (const key of ["images", "image_urls", "screenshots", "screenshot_urls", "pictures", "media", "gallery", "mod_media"]) {
+    for (const key of [
+        "images",
+        "image_urls",
+        "screenshots",
+        "screenshot_urls",
+        "pictures",
+        "media",
+        "gallery",
+        "mod_media"
+    ]) {
         collectImageUrls(raw[key], urls);
     }
 
@@ -1759,7 +2141,24 @@ function collectImageUrls(value: unknown, urls: Array<string | undefined>) {
         return;
     }
 
-    for (const key of ["url", "uri", "image_url", "imageUrl", "picture_url", "pictureUrl", "thumbnail_url", "thumbnailUrl", "screenshot_url", "screenshotUrl", "full", "original", "large", "medium", "small", "src"]) {
+    for (const key of [
+        "url",
+        "uri",
+        "image_url",
+        "imageUrl",
+        "picture_url",
+        "pictureUrl",
+        "thumbnail_url",
+        "thumbnailUrl",
+        "screenshot_url",
+        "screenshotUrl",
+        "full",
+        "original",
+        "large",
+        "medium",
+        "small",
+        "src"
+    ]) {
         urls.push(stringField(object[key]));
     }
 
@@ -1790,8 +2189,8 @@ function normalizeImageUrl(value?: string): string | undefined {
     const candidate = trimmed.startsWith("//")
         ? `https:${trimmed}`
         : /^www\./i.test(trimmed)
-            ? `https://${trimmed}`
-            : trimmed;
+          ? `https://${trimmed}`
+          : trimmed;
 
     try {
         const url = new URL(candidate);
@@ -1807,7 +2206,7 @@ function stringField(value: unknown): string | undefined {
 
 function objectField(value: unknown): Record<string, unknown> | undefined {
     return typeof value === "object" && value !== null && !Array.isArray(value)
-        ? value as Record<string, unknown>
+        ? (value as Record<string, unknown>)
         : undefined;
 }
 
@@ -1820,7 +2219,10 @@ function graphRecord(value: unknown): Record<string, unknown> | undefined {
     return objectField(object.node) ?? objectField(object.value) ?? object;
 }
 
-function objectArrayFromFields(source: Record<string, unknown> | undefined, keys: string[]): Array<Record<string, unknown>> {
+function objectArrayFromFields(
+    source: Record<string, unknown> | undefined,
+    keys: string[]
+): Array<Record<string, unknown>> {
     if (!source) {
         return [];
     }
@@ -1859,7 +2261,10 @@ function objectArrayFromValue(value: unknown, depth = 0): Array<Record<string, u
     return [object];
 }
 
-function firstObjectFromFields(source: Record<string, unknown> | undefined, keys: string[]): Record<string, unknown> | undefined {
+function firstObjectFromFields(
+    source: Record<string, unknown> | undefined,
+    keys: string[]
+): Record<string, unknown> | undefined {
     return objectArrayFromFields(source, keys)[0];
 }
 
@@ -1965,9 +2370,7 @@ function cleanSummary(value: string | undefined, options: CleanSummaryOptions = 
         .replace(/<[^>]*>/g, " ")
         .replace(/\s+/g, " ")
         .trim();
-    const normalized = options.normalizeWordSeparators
-        ? normalizeCompactSummarySeparators(cleaned)
-        : cleaned;
+    const normalized = options.normalizeWordSeparators ? normalizeCompactSummarySeparators(cleaned) : cleaned;
 
     return normalized || undefined;
 }
@@ -2001,7 +2404,7 @@ function decodeHtmlEntities(value: string): string {
                 case "gt":
                     return ">";
                 case "quot":
-                    return "\"";
+                    return '"';
                 case "apos":
                 case "rsquo":
                 case "lsquo":

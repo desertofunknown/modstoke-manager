@@ -38,8 +38,11 @@ export function createNestedDependencyTraversal(dependencies: NexusModDependency
     const queuedFileKeys = new Set<string>();
 
     for (const dependency of dependencies) {
-        if (dependency.candidates || (dependency.version_requirement && !dependency.version)
-            || typeof dependency.file_id !== "number") {
+        if (
+            dependency.candidates ||
+            (dependency.version_requirement && !dependency.version) ||
+            typeof dependency.file_id !== "number"
+        ) {
             continue;
         }
         const key = fileKey(dependency.file_id, dependency.nexus_file_id);
@@ -137,8 +140,11 @@ export async function advanceNestedDependencyTraversal(
                 }
 
                 const selected = selectDependency(dependency);
-                if (selected.candidates || (selected.version_requirement && !selected.version)
-                    || typeof selected.file_id !== "number") {
+                if (
+                    selected.candidates ||
+                    (selected.version_requirement && !selected.version) ||
+                    typeof selected.file_id !== "number"
+                ) {
                     continue;
                 }
                 const childKey = fileKey(selected.file_id, selected.nexus_file_id);

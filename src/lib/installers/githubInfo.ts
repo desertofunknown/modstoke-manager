@@ -11,14 +11,16 @@ function isGithubRelease(value: unknown): value is GithubRelease {
     if (typeof value !== "object" || value === null) return false;
 
     const release = value as Record<string, unknown>;
-    return typeof release.tag_name === "string"
-        && typeof release.draft === "boolean"
-        && typeof release.prerelease === "boolean"
-        && Array.isArray(release.assets)
-        && release.assets.every((asset: unknown) => typeof asset === "object"
-            && asset !== null
-            && "name" in asset
-            && typeof asset.name === "string");
+    return (
+        typeof release.tag_name === "string" &&
+        typeof release.draft === "boolean" &&
+        typeof release.prerelease === "boolean" &&
+        Array.isArray(release.assets) &&
+        release.assets.every(
+            (asset: unknown) =>
+                typeof asset === "object" && asset !== null && "name" in asset && typeof asset.name === "string"
+        )
+    );
 }
 
 export class GithubInfo {
@@ -77,13 +79,15 @@ export class GithubInfo {
             throw new Error(`GitHub returned invalid release data for ${this._repo}.`);
         }
 
-        const releases = data.filter(release => {
-            if (release.draft || release.prerelease) return false;
-            if (!release.assets.some(asset => asset.name === this._githubFileName)) return false;
+        const releases = data
+            .filter(release => {
+                if (release.draft || release.prerelease) return false;
+                if (!release.assets.some(asset => asset.name === this._githubFileName)) return false;
 
-            const version = semver.parse(release.tag_name);
-            return version !== null && version.prerelease.length === 0;
-        }).map(release => release.tag_name);
+                const version = semver.parse(release.tag_name);
+                return version !== null && version.prerelease.length === 0;
+            })
+            .map(release => release.tag_name);
 
         // Preserve the original tag for GitHub's download URL.
         this._releases = [...new Set(releases)].sort(semver.rcompare);

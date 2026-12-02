@@ -31,13 +31,13 @@ The API implementation is in [nexus.rs](../src-tauri/src/nexus.rs), the request 
 
 The application is registered as **Modstoke**, published **by OpenACAI**, for Modstoke Manager. It replaces the earlier OpenACAI Mod Manager name and its `openacai-mod-manager` slug. It is a public client: each sign-in is proven with PKCE, and the Manager carries no client secret, since anyone could read one out of the executable.
 
-| Item | Value |
-| --- | --- |
+| Item        | Value                                              |
+| ----------- | -------------------------------------------------- |
 | Application | Public desktop application for Windows, using PKCE |
-| Client ID | `modstoke` |
-| Callback | `modstoke://oauth/nexus/callback` |
-| Scopes | `openid public` |
-| Purpose | Nexus API access on behalf of the signed-in player |
+| Client ID   | `modstoke`                                         |
+| Callback    | `modstoke://oauth/nexus/callback`                  |
+| Scopes      | `openid public`                                    |
+| Purpose     | Nexus API access on behalf of the signed-in player |
 
 The sign-in follows the Nexus [OAuth 2.0 and PKCE guide](https://modding.wiki/en/api/oauth2-guide):
 

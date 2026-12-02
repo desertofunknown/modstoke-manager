@@ -6,21 +6,22 @@ Modstoke Manager is the new display name for OpenACAI Mod Manager. OpenACAI rema
 
 These values stay unchanged so existing installations and integrations remain reachable:
 
-| Identity | Retained value |
-| --- | --- |
-| Executable | `OpenACAI Mod Manager.exe` |
-| npm and Cargo package | `openacai-mod-manager` |
-| Bundle ID, WebView data directory and AppUserModelID | `com.alexcooper.openacai.modmanager` |
-| Default installation directory | `%LOCALAPPDATA%\OpenACAI Mod Manager` |
-| Uninstall registry key | `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\OpenACAI Mod Manager` |
-| Installer location and language registry key | `HKCU\Software\alexcooper\OpenACAI Mod Manager` |
-| Desktop and Start Menu shortcut filenames | `OpenACAI Mod Manager.lnk` |
+| Identity                                             | Retained value                                                                  |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Executable                                           | `OpenACAI Mod Manager.exe`                                                      |
+| npm and Cargo package                                | `openacai-mod-manager`                                                          |
+| Bundle ID, WebView data directory and AppUserModelID | `com.alexcooper.openacai.modmanager`                                            |
+| Default installation directory                       | `%LOCALAPPDATA%\OpenACAI Mod Manager`                                           |
+| Uninstall registry key                               | `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\OpenACAI Mod Manager` |
+| Installer location and language registry key         | `HKCU\Software\alexcooper\OpenACAI Mod Manager`                                 |
+| Desktop and Start Menu shortcut filenames            | `OpenACAI Mod Manager.lnk`                                                      |
 
 The NSIS installer displays **Modstoke Manager**, with **OpenACAI** as publisher. Its custom template keeps the old install directory, registry keys and shortcut filenames. It still reads a previously selected installation directory. Existing shortcuts keep their names; newly created shortcuts have a Modstoke description. The executable target and AppUserModelID stay the same.
 
 WebView's HTTPS origin and the `openacai-mod-hub-*` and `openacai-nexus-*` preferences stay unchanged.
 
 The Nexus integration moved to the new name when it moved to OAuth:
+
 - The Nexus Mods application is **Modstoke**, client ID `modstoke`, replacing the old `openacai-mod-manager` SSO slug.
 - Requests send `Application-Name: Modstoke` and a `Modstoke-Manager/<version>` user agent. The version follows the package version, and the user agent names OpenACAI as publisher without claiming that a local build is signed.
 - The Nexus refresh token is stored under the `Modstoke Manager` credential service as `nexusmods-refresh-token`. A personal API key left by an earlier build under `OpenACAI Mod Manager` / `nexusmods-api-key` is deleted. No settings migration is required. Ownerless Nexus catalog caches are discarded and rebuilt for the connected account.

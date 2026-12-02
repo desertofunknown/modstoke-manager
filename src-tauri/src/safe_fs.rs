@@ -62,7 +62,9 @@ pub(crate) fn exclusive_lock_options() -> OpenOptions {
         use std::os::windows::fs::OpenOptionsExt;
         // An open handle owns the lock; a process exit releases it without
         // leaving a stale lock that would need to be guessed at or deleted.
-        options.share_mode(0).custom_flags(FILE_FLAG_OPEN_REPARSE_POINT);
+        options
+            .share_mode(0)
+            .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT);
     }
     options
 }
@@ -149,19 +151,26 @@ pub(crate) fn create_parent_dirs(root: &Path, relative: &Path) -> Result<(), Str
     Ok(())
 }
 
-pub(crate) fn read_bounded(root: &Path, relative: &Path, limit: usize) -> Result<Option<Vec<u8>>, String> {
+pub(crate) fn read_bounded(
+    root: &Path,
+    relative: &Path,
+    limit: usize,
+) -> Result<Option<Vec<u8>>, String> {
     if !validate_target(root, relative)? {
         return Ok(None);
     }
     let path = root.join(relative);
-    let file = File::open(&path)
-        .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
+    let file =
+        File::open(&path).map_err(|error| format!("Could not read {}: {error}", path.display()))?;
     let mut bytes = Vec::new();
     file.take((limit + 1) as u64)
         .read_to_end(&mut bytes)
         .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
     if bytes.len() > limit {
-        return Err(format!("{} exceeds the {limit}-byte limit.", path.display()));
+        return Err(format!(
+            "{} exceeds the {limit}-byte limit.",
+            path.display()
+        ));
     }
     Ok(Some(bytes))
 }
@@ -187,7 +196,11 @@ pub(crate) fn target_hash(root: &Path, relative: &Path) -> Result<Option<String>
     }
 }
 
-pub(crate) fn durable_rename(source: &Path, destination: &Path, replace: bool) -> Result<(), String> {
+pub(crate) fn durable_rename(
+    source: &Path,
+    destination: &Path,
+    replace: bool,
+) -> Result<(), String> {
     move_durably(source, destination, replace).map_err(|error| {
         format!(
             "Could not move {} to {}: {error}",
@@ -197,7 +210,11 @@ pub(crate) fn durable_rename(source: &Path, destination: &Path, replace: bool) -
     })
 }
 
-pub(crate) fn move_durably(source: &Path, destination: &Path, replace: bool) -> std::io::Result<()> {
+pub(crate) fn move_durably(
+    source: &Path,
+    destination: &Path,
+    replace: bool,
+) -> std::io::Result<()> {
     #[cfg(windows)]
     let result = {
         use std::os::windows::ffi::OsStrExt;

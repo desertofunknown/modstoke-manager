@@ -2,8 +2,126 @@ import { escapeAttribute, escapeHtml } from "./richText";
 
 // Tags nested deeper than this are shown as text, so a hostile description can't exhaust the stack.
 const NEXUS_RICH_MAX_NESTING = 32;
-const NEXUS_RICH_BB_TAGS = new Set(["b", "i", "u", "s", "strike", "strikethrough", "del", "sub", "sup", "small", "big", "mark", "abbr", "acronym", "cite", "q", "url", "img", "image", "thumb", "thumbnail", "color", "colour", "background", "bgcolor", "bgcolour", "backgroundcolour", "bcolor", "highlight", "size", "center", "centre", "left", "right", "justify", "align", "indent", "code", "pre", "tt", "kbd", "samp", "var", "quote", "spoiler", "collapse", "details", "accordion", "accordionitem", "font", "heading", "h", "header", "title", "subtitle", "caption", "h1", "h2", "h3", "h4", "h5", "h6", "float", "clear", "anchor", "bookmark", "target", "goto", "jump", "youtube", "video", "media", "embed", "columns", "cols", "column", "col", "nextcol", "tabs", "tab", "dl", "dt", "dd", "note", "info", "warning", "important", "tip", "box", "panel", "fieldset", "notice", "success", "danger", "error"]);
-const NEXUS_SAFE_COLOR_NAMES = new Set(["black", "white", "gray", "grey", "silver", "red", "maroon", "orange", "yellow", "olive", "lime", "green", "aqua", "cyan", "teal", "blue", "navy", "fuchsia", "magenta", "purple", "pink"]);
+const NEXUS_RICH_BB_TAGS = new Set([
+    "b",
+    "i",
+    "u",
+    "s",
+    "strike",
+    "strikethrough",
+    "del",
+    "sub",
+    "sup",
+    "small",
+    "big",
+    "mark",
+    "abbr",
+    "acronym",
+    "cite",
+    "q",
+    "url",
+    "img",
+    "image",
+    "thumb",
+    "thumbnail",
+    "color",
+    "colour",
+    "background",
+    "bgcolor",
+    "bgcolour",
+    "backgroundcolour",
+    "bcolor",
+    "highlight",
+    "size",
+    "center",
+    "centre",
+    "left",
+    "right",
+    "justify",
+    "align",
+    "indent",
+    "code",
+    "pre",
+    "tt",
+    "kbd",
+    "samp",
+    "var",
+    "quote",
+    "spoiler",
+    "collapse",
+    "details",
+    "accordion",
+    "accordionitem",
+    "font",
+    "heading",
+    "h",
+    "header",
+    "title",
+    "subtitle",
+    "caption",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "float",
+    "clear",
+    "anchor",
+    "bookmark",
+    "target",
+    "goto",
+    "jump",
+    "youtube",
+    "video",
+    "media",
+    "embed",
+    "columns",
+    "cols",
+    "column",
+    "col",
+    "nextcol",
+    "tabs",
+    "tab",
+    "dl",
+    "dt",
+    "dd",
+    "note",
+    "info",
+    "warning",
+    "important",
+    "tip",
+    "box",
+    "panel",
+    "fieldset",
+    "notice",
+    "success",
+    "danger",
+    "error"
+]);
+const NEXUS_SAFE_COLOR_NAMES = new Set([
+    "black",
+    "white",
+    "gray",
+    "grey",
+    "silver",
+    "red",
+    "maroon",
+    "orange",
+    "yellow",
+    "olive",
+    "lime",
+    "green",
+    "aqua",
+    "cyan",
+    "teal",
+    "blue",
+    "navy",
+    "fuchsia",
+    "magenta",
+    "purple",
+    "pink"
+]);
 
 type NexusRichNode =
     | { kind: "text"; value: string }
@@ -48,11 +166,20 @@ export function plainText(value?: string): string {
         .replace(/\[hr\s*\/?\]/gi, "\n---\n")
         .replace(/\[line\s*\/?\]/gi, "\n---\n")
         .replace(/\[(?:rule|divider|separator)\s*\/?\]/gi, "\n---\n")
-        .replace(/\[(youtube|video|media|embed)[^\]]*\]([\s\S]*?)\[\/\1\]/gi, (_match, tag: string, body: string) => `${tag === "youtube" ? "YouTube" : "Media"}: ${body}`)
+        .replace(
+            /\[(youtube|video|media|embed)[^\]]*\]([\s\S]*?)\[\/\1\]/gi,
+            (_match, tag: string, body: string) => `${tag === "youtube" ? "YouTube" : "Media"}: ${body}`
+        )
         .replace(/\[(?:nextcol|nextcolumn)\s*\/?\]/gi, "\n")
-        .replace(/\[\/?(?:columns|cols|column|col|tabs|tab|note|info|warning|important|tip|box|panel|fieldset|notice|success|danger|error|collapse|details|accordion|accordionitem|hidden|spoilerblock|caption|dl|dt|dd)[^\]]*\]/gi, "\n")
+        .replace(
+            /\[\/?(?:columns|cols|column|col|tabs|tab|note|info|warning|important|tip|box|panel|fieldset|notice|success|danger|error|collapse|details|accordion|accordionitem|hidden|spoilerblock|caption|dl|dt|dd)[^\]]*\]/gi,
+            "\n"
+        )
         .replace(/\[\/?\s*(?:list|ul|ol|olist)[^\]]*\]/gi, "")
-        .replace(/\[\/?(?:b|i|u|s|strike|del|sub|sup|small|big|mark|abbr|acronym|cite|q|size|color|background|bgcolor|highlight|font|center|left|right|justify|align|indent|quote|spoiler|code|pre|tt|kbd|samp|var|heading|h|header|title|subtitle|h[1-6]|float|clear|div|p|paragraph|span)[^\]]*\]/gi, "")
+        .replace(
+            /\[\/?(?:b|i|u|s|strike|del|sub|sup|small|big|mark|abbr|acronym|cite|q|size|color|background|bgcolor|highlight|font|center|left|right|justify|align|indent|quote|spoiler|code|pre|tt|kbd|samp|var|heading|h|header|title|subtitle|h[1-6]|float|clear|div|p|paragraph|span)[^\]]*\]/gi,
+            ""
+        )
         .replace(/\[\/?[a-z0-9_-]+[^\]]*\]/gi, "")
         .replace(/[ \t]+/g, " ")
         .replace(/\n\s+/g, "\n")
@@ -145,13 +272,19 @@ export function normalizeNexusMarkup(value?: string): string {
     let text = (value ?? "")
         .replace(/\r\n?/g, "\n")
         .replace(/<br\s*\/?>/gi, "\n")
-        .replace(/<details\b[^>]*>\s*<summary\b[^>]*>([\s\S]*?)<\/summary>([\s\S]*?)<\/details>/gi, (_match, label: string, body: string) => {
-            const safeLabel = safeNexusBbLabel(plainText(label));
-            return `\n\n[details${safeLabel ? `=${safeLabel}` : ""}]${body}[/details]\n\n`;
-        })
-        .replace(/<(iframe|embed|object|video|audio)\b([^>]*)>([\s\S]*?)<\/\1>/gi, (_match, tag: string, attrs: string, body: string) => {
-            return nexusHtmlMediaMarkup(tag, attrs, body);
-        })
+        .replace(
+            /<details\b[^>]*>\s*<summary\b[^>]*>([\s\S]*?)<\/summary>([\s\S]*?)<\/details>/gi,
+            (_match, label: string, body: string) => {
+                const safeLabel = safeNexusBbLabel(plainText(label));
+                return `\n\n[details${safeLabel ? `=${safeLabel}` : ""}]${body}[/details]\n\n`;
+            }
+        )
+        .replace(
+            /<(iframe|embed|object|video|audio)\b([^>]*)>([\s\S]*?)<\/\1>/gi,
+            (_match, tag: string, attrs: string, body: string) => {
+                return nexusHtmlMediaMarkup(tag, attrs, body);
+            }
+        )
         .replace(/<(iframe|embed)\b([^>]*)\/?>/gi, (_match, tag: string, attrs: string) => {
             return nexusHtmlMediaMarkup(tag, attrs);
         })
@@ -170,14 +303,17 @@ export function normalizeNexusMarkup(value?: string): string {
         .replace(/<\/(?:kbd|samp|tt|var)>/gi, "[/code]")
         .replace(/<center\b[^>]*>/gi, "\n\n[center]")
         .replace(/<\/center>/gi, "[/center]\n\n")
-        .replace(/<(p|div|section|article)\b([^>]*)>([\s\S]*?)<\/\1>/gi, (_match, _tag: string, attrs: string, body: string) => {
-            const alignment = htmlAlignmentAttribute(attrs);
-            const indent = htmlIndentLevelAttribute(attrs);
-            const styled = hasNexusBlockishMarkup(body) ? body : nexusHtmlStyledInline(attrs, body);
-            const aligned = alignment ? `[align=${alignment}]${styled}[/align]` : styled;
-            const indented = indent ? `[indent=${indent}]${aligned}[/indent]` : aligned;
-            return `\n\n${indented}\n\n`;
-        })
+        .replace(
+            /<(p|div|section|article)\b([^>]*)>([\s\S]*?)<\/\1>/gi,
+            (_match, _tag: string, attrs: string, body: string) => {
+                const alignment = htmlAlignmentAttribute(attrs);
+                const indent = htmlIndentLevelAttribute(attrs);
+                const styled = hasNexusBlockishMarkup(body) ? body : nexusHtmlStyledInline(attrs, body);
+                const aligned = alignment ? `[align=${alignment}]${styled}[/align]` : styled;
+                const indented = indent ? `[indent=${indent}]${aligned}[/indent]` : aligned;
+                return `\n\n${indented}\n\n`;
+            }
+        )
         .replace(/<font\b([^>]*)>([\s\S]*?)<\/font>/gi, (_match, attrs: string, body: string) => {
             return nexusHtmlStyledInline(attrs, body);
         })
@@ -253,13 +389,21 @@ export function normalizeNexusMarkup(value?: string): string {
         .replace(/\[\/(?:pre|raw|noparse|codebox|plaintext|plain|fixed)\]/gi, "[/code]")
         .replace(/\[(?:p|paragraph)\]/gi, "\n\n")
         .replace(/\[\/(?:p|paragraph)\]/gi, "\n\n")
-        .replace(/\[(?:imgleft|imageleft)([^\]]*)\]/gi, (_match, attrs: string) => nexusImageAliasOpeningTag("left", attrs))
+        .replace(/\[(?:imgleft|imageleft)([^\]]*)\]/gi, (_match, attrs: string) =>
+            nexusImageAliasOpeningTag("left", attrs)
+        )
         .replace(/\[\/(?:imgleft|imageleft)\]/gi, "[/img]")
-        .replace(/\[(?:imgright|imageright)([^\]]*)\]/gi, (_match, attrs: string) => nexusImageAliasOpeningTag("right", attrs))
+        .replace(/\[(?:imgright|imageright)([^\]]*)\]/gi, (_match, attrs: string) =>
+            nexusImageAliasOpeningTag("right", attrs)
+        )
         .replace(/\[\/(?:imgright|imageright)\]/gi, "[/img]")
-        .replace(/\[(?:imgcenter|imagecenter)([^\]]*)\]/gi, (_match, attrs: string) => nexusImageAliasOpeningTag("center", attrs))
+        .replace(/\[(?:imgcenter|imagecenter)([^\]]*)\]/gi, (_match, attrs: string) =>
+            nexusImageAliasOpeningTag("center", attrs)
+        )
         .replace(/\[\/(?:imgcenter|imagecenter)\]/gi, "[/img]")
-        .replace(/\[(?:thumb|thumbnail|image)([^\]]*)\]/gi, (_match, attrs: string) => normalizedNexusImageOpeningTag(attrs))
+        .replace(/\[(?:thumb|thumbnail|image)([^\]]*)\]/gi, (_match, attrs: string) =>
+            normalizedNexusImageOpeningTag(attrs)
+        )
         .replace(/\[\/(?:thumb|thumbnail|image)\]/gi, "[/img]")
         .replace(/\[\s*li(?=[\s=\]/])([^\]]*)\]/gi, (_match, attrs: string) => {
             const label = safeNexusListItemLabel(nexusBbTagAttribute("li", attrs));
@@ -270,7 +414,10 @@ export function normalizeNexusMarkup(value?: string): string {
         .replace(/\[\/(?:centre)\]/gi, "[/center]")
         .replace(/\[(?:colour)([^\]]*)\]/gi, (_match, attrs: string) => `[color${attrs ?? ""}]`)
         .replace(/\[\/(?:colour)\]/gi, "[/color]")
-        .replace(/\[(?:bgcolour|backgroundcolour|bcolor)([^\]]*)\]/gi, (_match, attrs: string) => `[background${attrs ?? ""}]`)
+        .replace(
+            /\[(?:bgcolour|backgroundcolour|bcolor)([^\]]*)\]/gi,
+            (_match, attrs: string) => `[background${attrs ?? ""}]`
+        )
         .replace(/\[\/(?:bgcolour|backgroundcolour|bcolor)\]/gi, "[/background]")
         .replace(/\[(?:strikethrough|strikeout)\]/gi, "[s]")
         .replace(/\[\/(?:strikethrough|strikeout)\]/gi, "[/s]")
@@ -282,10 +429,19 @@ export function normalizeNexusMarkup(value?: string): string {
         .replace(/\[\/dd\]/gi, "[/dd]\n")
         .replace(/\[h([1-6])\]/gi, "[heading=$1]")
         .replace(/\[\/h[1-6]\]/gi, "[/heading]")
-        .replace(/\[(?:headline|subhead|subheading)(?:=([^\]]+))?\]/gi, (_match, level: string | undefined) => `[heading=${safeNexusHeadingLevel(level ?? "3")}]`)
+        .replace(
+            /\[(?:headline|subhead|subheading)(?:=([^\]]+))?\]/gi,
+            (_match, level: string | undefined) => `[heading=${safeNexusHeadingLevel(level ?? "3")}]`
+        )
         .replace(/\[\/(?:headline|subhead|subheading)\]/gi, "[/heading]")
-        .replace(/\[(url|img|color|background|bgcolor|highlight|size|align|indent|quote|spoiler|collapse|details|accordion|accordionitem|heading|h|header|title|subtitle|caption|float|youtube|video|media|embed|list|olist|ol|ul|columns|cols|column|col|tabs|tab|note|info|warning|important|tip|box|panel|fieldset|notice|success|danger|error|small|big|mark|abbr|acronym)([ \t][^\]]+)\]/gi, (_match, tag: string, attrs: string) => normalizeNexusBbOpeningTag(tag, attrs))
-        .replace(/\[(?:h|header|title)(?:=([^\]]+))?\]/gi, (_match, level: string | undefined) => `[heading=${safeNexusHeadingLevel(level ?? "2")}]`)
+        .replace(
+            /\[(url|img|color|background|bgcolor|highlight|size|align|indent|quote|spoiler|collapse|details|accordion|accordionitem|heading|h|header|title|subtitle|caption|float|youtube|video|media|embed|list|olist|ol|ul|columns|cols|column|col|tabs|tab|note|info|warning|important|tip|box|panel|fieldset|notice|success|danger|error|small|big|mark|abbr|acronym)([ \t][^\]]+)\]/gi,
+            (_match, tag: string, attrs: string) => normalizeNexusBbOpeningTag(tag, attrs)
+        )
+        .replace(
+            /\[(?:h|header|title)(?:=([^\]]+))?\]/gi,
+            (_match, level: string | undefined) => `[heading=${safeNexusHeadingLevel(level ?? "2")}]`
+        )
         .replace(/\[\/(?:h|header|title)\]/gi, "[/heading]")
         .replace(/\[subtitle(?:=[^\]]+)?\]/gi, "[heading=4]")
         .replace(/\[\/subtitle\]/gi, "[/heading]")
@@ -307,19 +463,37 @@ export function normalizeNexusMarkup(value?: string): string {
             return cleanLabel ? `\n[*][b]${cleanLabel}[/b] ` : "\n[*]";
         })
         .replace(/\[\*\]/g, "\n[*]")
-        .replace(/\[(columns|cols)([^\]]*)\]/gi, (_match, tag: string, attrs: string) => `\n\n[${tag.toLowerCase()}${attrs ?? ""}]\n`)
+        .replace(
+            /\[(columns|cols)([^\]]*)\]/gi,
+            (_match, tag: string, attrs: string) => `\n\n[${tag.toLowerCase()}${attrs ?? ""}]\n`
+        )
         .replace(/\[\/(columns|cols)\]/gi, (_match, tag: string) => `\n[/${tag.toLowerCase()}]\n\n`)
         .replace(/\[(?:column|col)(?=[\s=\]/\]])([^\]]*)\]/gi, (_match, attrs: string) => `\n[column${attrs ?? ""}]\n`)
         .replace(/\[\/(?:column|col)\]/gi, "\n[/column]\n")
         .replace(/\[(?:nextcol|nextcolumn)\s*\/?\]/gi, "\n[nextcol/]\n")
         .replace(/\[tabs([^\]]*)\]/gi, (_match, attrs: string) => `\n\n[tabs${attrs ?? ""}]\n`)
         .replace(/\[\/tabs\]/gi, "\n[/tabs]\n\n")
-        .replace(/\[(note|info|warning|important|tip)([^\]]*)\]/gi, (_match, tag: string, attrs: string) => `\n\n[${tag.toLowerCase()}${attrs ?? ""}]\n`)
+        .replace(
+            /\[(note|info|warning|important|tip)([^\]]*)\]/gi,
+            (_match, tag: string, attrs: string) => `\n\n[${tag.toLowerCase()}${attrs ?? ""}]\n`
+        )
         .replace(/\[\/(note|info|warning|important|tip)\]/gi, (_match, tag: string) => `\n[/${tag.toLowerCase()}]\n\n`)
-        .replace(/\[(box|panel|fieldset|notice|success|danger|error)([^\]]*)\]/gi, (_match, tag: string, attrs: string) => `\n\n[${tag.toLowerCase()}${attrs ?? ""}]\n`)
-        .replace(/\[\/(box|panel|fieldset|notice|success|danger|error)\]/gi, (_match, tag: string) => `\n[/${tag.toLowerCase()}]\n\n`)
-        .replace(/\[(collapse|details|accordion|accordionitem)([^\]]*)\]/gi, (_match, tag: string, attrs: string) => `\n\n[${tag.toLowerCase()}${attrs ?? ""}]\n`)
-        .replace(/\[\/(collapse|details|accordion|accordionitem)\]/gi, (_match, tag: string) => `\n[/${tag.toLowerCase()}]\n\n`)
+        .replace(
+            /\[(box|panel|fieldset|notice|success|danger|error)([^\]]*)\]/gi,
+            (_match, tag: string, attrs: string) => `\n\n[${tag.toLowerCase()}${attrs ?? ""}]\n`
+        )
+        .replace(
+            /\[\/(box|panel|fieldset|notice|success|danger|error)\]/gi,
+            (_match, tag: string) => `\n[/${tag.toLowerCase()}]\n\n`
+        )
+        .replace(
+            /\[(collapse|details|accordion|accordionitem)([^\]]*)\]/gi,
+            (_match, tag: string, attrs: string) => `\n\n[${tag.toLowerCase()}${attrs ?? ""}]\n`
+        )
+        .replace(
+            /\[\/(collapse|details|accordion|accordionitem)\]/gi,
+            (_match, tag: string) => `\n[/${tag.toLowerCase()}]\n\n`
+        )
         .replace(/\[(?:hidden|spoilerblock)([^\]]*)\]/gi, (_match, attrs: string) => `\n\n[spoiler${attrs ?? ""}]\n`)
         .replace(/\[\/(?:hidden|spoilerblock)\]/gi, "\n[/spoiler]\n\n")
         .replace(/\[caption([^\]]*)\]/gi, (_match, attrs: string) => `\n[caption${attrs ?? ""}]`)
@@ -333,13 +507,21 @@ export function normalizeNexusMarkup(value?: string): string {
         .replace(/\[\/?(?:tbody|thead|tfoot)[^\]]*\]/gi, "")
         .replace(/\[tr[^\]]*\]/gi, "[tr]")
         .replace(/\[\/tr\]/gi, "[/tr]\n")
-        .replace(/\[(td|th)([^\]]*)\]/gi, (_match, cell: string, attrs: string) => `[${cell.toLowerCase()}${attrs ?? ""}]`)
+        .replace(
+            /\[(td|th)([^\]]*)\]/gi,
+            (_match, cell: string, attrs: string) => `[${cell.toLowerCase()}${attrs ?? ""}]`
+        )
         .replace(/\[\/(td|th)\]/gi, (_match, cell: string) => `[/${cell.toLowerCase()}]`)
-        .replace(/\[(?:hr|line|rule|divider|separator|hrule|horizontalrule)([^\]]*)\]/gi, (_match, attrs: string) => nexusRuleMarkup(attrs))
+        .replace(/\[(?:hr|line|rule|divider|separator|hrule|horizontalrule)([^\]]*)\]/gi, (_match, attrs: string) =>
+            nexusRuleMarkup(attrs)
+        )
         .replace(/\[\/(?:hr|line|rule|divider|separator|hrule|horizontalrule)\]/gi, "\n")
         .replace(/\[clear\s*\/?\]/gi, "\n[clear/]\n")
         .replace(/(^|\n)[ \t]*(?:-{3,}|={3,}|_{3,}|\*{3,})[ \t]*(?=\n|$)/g, "$1\n\n[hr]\n\n")
-        .replace(/\[(list|olist)([^\]]*)\]\n{2,}/gi, (_match, tag: string, attr: string) => `[${tag.toLowerCase()}${attr ?? ""}]\n`)
+        .replace(
+            /\[(list|olist)([^\]]*)\]\n{2,}/gi,
+            (_match, tag: string, attr: string) => `[${tag.toLowerCase()}${attr ?? ""}]\n`
+        )
         .replace(/\n{2,}\[\/list\]/gi, "\n[/list]")
         .replace(/([^\n])\[list\]/gi, "$1\n\n[list]")
         .replace(/([^\n])\[olist([^\]]*)\]/gi, "$1\n\n[olist$2]")
@@ -354,11 +536,11 @@ export function normalizeNexusMarkup(value?: string): string {
 
 function nexusRuleMarkup(rawAttrs?: string): string {
     const label = safeNexusBbLabel(
-        nexusBbAttribute(rawAttrs, "title")
-        ?? nexusBbAttribute(rawAttrs, "label")
-        ?? nexusBbAttribute(rawAttrs, "name")
-        ?? nexusBbTagAttribute("hr", rawAttrs)
-        ?? nexusBbFirstAttributeValue(rawAttrs)
+        nexusBbAttribute(rawAttrs, "title") ??
+            nexusBbAttribute(rawAttrs, "label") ??
+            nexusBbAttribute(rawAttrs, "name") ??
+            nexusBbTagAttribute("hr", rawAttrs) ??
+            nexusBbFirstAttributeValue(rawAttrs)
     );
     return label ? `\n\n[hr]\n[heading=4]${label}[/heading]\n\n` : "\n\n[hr]\n\n";
 }
@@ -375,7 +557,8 @@ function renderNexusBlocks(text: string, depth: number): string {
 
 function nexusBlockChunks(text: string): NexusBlockChunk[] {
     const chunks: NexusBlockChunk[] = [];
-    const structuralPattern = /\[(table|list|olist|dl|quote|spoiler|collapse|details|accordion|accordionitem|indent|center|left|right|align|justify|code|heading|float|youtube|video|media|embed|columns|cols|tabs|note|info|warning|important|tip|box|panel|fieldset|notice|success|danger|error)([^\]]*)\]/gi;
+    const structuralPattern =
+        /\[(table|list|olist|dl|quote|spoiler|collapse|details|accordion|accordionitem|indent|center|left|right|align|justify|code|heading|float|youtube|video|media|embed|columns|cols|tabs|note|info|warning|important|tip|box|panel|fieldset|notice|success|danger|error)([^\]]*)\]/gi;
     let cursor = 0;
     let match: RegExpExecArray | null;
 
@@ -726,12 +909,14 @@ function shouldPreserveNexusLineLayout(value: string): boolean {
 
     const structuralLines = lines.filter(line => {
         const trimmed = line.trim();
-        return /^\s{2,}\S/.test(line)
-            || /\S\s{2,}\S/.test(line)
-            || /^[A-Za-z0-9][A-Za-z0-9 /&+_.()'-]{1,42}:\s+\S/.test(trimmed)
-            || /^(?:[A-Z][A-Z0-9 _/&+.'()-]{3,}|[=*_ -]{4,})$/.test(trimmed)
-            || /(?:[A-Za-z]:\\|\.{0,2}\/|\\)[^\s]+/.test(trimmed)
-            || /(?:\.dll|\.json|\.cfg|\.ini|\.zip|\.rar|\.7z)\b/i.test(trimmed);
+        return (
+            /^\s{2,}\S/.test(line) ||
+            /\S\s{2,}\S/.test(line) ||
+            /^[A-Za-z0-9][A-Za-z0-9 /&+_.()'-]{1,42}:\s+\S/.test(trimmed) ||
+            /^(?:[A-Z][A-Z0-9 _/&+.'()-]{3,}|[=*_ -]{4,})$/.test(trimmed) ||
+            /(?:[A-Za-z]:\\|\.{0,2}\/|\\)[^\s]+/.test(trimmed) ||
+            /(?:\.dll|\.json|\.cfg|\.ini|\.zip|\.rar|\.7z)\b/i.test(trimmed)
+        );
     }).length;
 
     if (structuralLines >= 2) {
@@ -750,20 +935,22 @@ function shouldUseNexusMonospaceLineLayout(value: string): boolean {
 
     const tabbedLines = lines.filter(line => /\S\t+\S/.test(line)).length;
     const spacedColumnLines = lines.filter(line => /\S[ \t]{2,}\S/.test(line)).length;
-    const fileOrPathLines = lines.filter(line => /(?:[A-Za-z]:\\|\.{0,2}\/|\\)[^\s]+|(?:\.dll|\.json|\.cfg|\.ini|\.zip|\.rar|\.7z)\b/i.test(line)).length;
-    const keyValueGridLines = lines.filter(line => /^[A-Za-z0-9][A-Za-z0-9 /&+_.()'-]{1,32}:\s{2,}\S/.test(line.trim())).length;
+    const fileOrPathLines = lines.filter(line =>
+        /(?:[A-Za-z]:\\|\.{0,2}\/|\\)[^\s]+|(?:\.dll|\.json|\.cfg|\.ini|\.zip|\.rar|\.7z)\b/i.test(line)
+    ).length;
+    const keyValueGridLines = lines.filter(line =>
+        /^[A-Za-z0-9][A-Za-z0-9 /&+_.()'-]{1,32}:\s{2,}\S/.test(line.trim())
+    ).length;
 
-    return tabbedLines > 0
-        || spacedColumnLines >= 2
-        || fileOrPathLines >= 2
-        || keyValueGridLines >= 2;
+    return tabbedLines > 0 || spacedColumnLines >= 2 || fileOrPathLines >= 2 || keyValueGridLines >= 2;
 }
 
 function findNexusStructureClose(text: string, startIndex: number, tag: string): { start: number; end: number } | null {
     const escapedTag = tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const pattern = tag === "list" || tag === "olist"
-        ? /\[\/?(?:list|olist)(?:[^\]]*)\]/gi
-        : new RegExp(`\\[\\/?${escapedTag}(?:[^\\]]*)\\]`, "gi");
+    const pattern =
+        tag === "list" || tag === "olist"
+            ? /\[\/?(?:list|olist)(?:[^\]]*)\]/gi
+            : new RegExp(`\\[\\/?${escapedTag}(?:[^\\]]*)\\]`, "gi");
     pattern.lastIndex = startIndex;
     let depth = 1;
     let match: RegExpExecArray | null;
@@ -797,7 +984,8 @@ function renderNexusBlock(chunk: NexusBlockChunk, depth: number): string {
         const tag = chunk.ordered ? "ol" : "ul";
         const typeAttribute = chunk.ordered && chunk.style ? ` type="${escapeAttribute(chunk.style)}"` : "";
         const startAttribute = chunk.ordered && chunk.start ? ` start="${chunk.start}"` : "";
-        const classAttribute = !chunk.ordered && chunk.style ? ` class="nexus-rich-list-${escapeAttribute(chunk.style)}"` : "";
+        const classAttribute =
+            !chunk.ordered && chunk.style ? ` class="nexus-rich-list-${escapeAttribute(chunk.style)}"` : "";
         return `<${tag}${typeAttribute}${startAttribute}${classAttribute}>${listItems.map(item => `<li>${renderNexusListItem(item, depth)}</li>`).join("")}</${tag}>`;
     }
 
@@ -848,7 +1036,9 @@ function renderNexusBlock(chunk: NexusBlockChunk, depth: number): string {
         return `<div class="nexus-rich-box nexus-rich-box-${kind}">${label ? `<span>${escapeHtml(label)}</span>` : ""}${renderNexusBlocks(box[3], depth + 1)}</div>`;
     }
 
-    const collapsible = block.match(/^\[(collapse|details|accordion|accordionitem)(?:=([^\]]+))?\]([\s\S]*?)\[\/\1\]$/i);
+    const collapsible = block.match(
+        /^\[(collapse|details|accordion|accordionitem)(?:=([^\]]+))?\]([\s\S]*?)\[\/\1\]$/i
+    );
     if (collapsible) {
         const label = safeNexusLabel(collapsible[2]) || "Details";
         return renderNexusDisclosure(label, collapsible[3], depth + 1, "details");
@@ -876,7 +1066,9 @@ function renderNexusBlock(chunk: NexusBlockChunk, depth: number): string {
     }
 
     const directAligned = block.match(/^\[(center|centre|left|right)(?:=[^\]]+|[ \t][^\]]*)?\]([\s\S]*?)\[\/\1\]$/i);
-    const attributedAligned = directAligned ? null : block.match(/^\[align(?:=([^\]]+)|[ \t]([^\]]+))?\]([\s\S]*?)\[\/align\]$/i);
+    const attributedAligned = directAligned
+        ? null
+        : block.match(/^\[align(?:=([^\]]+)|[ \t]([^\]]+))?\]([\s\S]*?)\[\/align\]$/i);
     if (directAligned || attributedAligned) {
         const tagAlignment = directAligned?.[1]?.toLowerCase() === "centre" ? "center" : directAligned?.[1];
         const alignment = safeNexusAlignment(attributedAligned?.[1] ?? attributedAligned?.[2] ?? tagAlignment);
@@ -921,9 +1113,7 @@ function renderNexusDisclosure(label: string, body: string, depth: number, kind:
 }
 
 function renderNexusListItem(item: string, depth: number): string {
-    return hasNexusBlockStructure(item)
-        ? renderNexusBlocks(item, depth + 1)
-        : renderNexusInline(item);
+    return hasNexusBlockStructure(item) ? renderNexusBlocks(item, depth + 1) : renderNexusInline(item);
 }
 
 function renderNexusColumns(value: string, depth: number): string {
@@ -994,10 +1184,12 @@ function renderNexusDefinitionList(value: string, depth: number): string {
         return renderNexusBlocks(value, depth + 1);
     }
 
-    return `<dl class="nexus-rich-definition-list">${entries.map(entry => {
-        const details = entry.details.length > 0 ? entry.details : [""];
-        return `<div><dt>${renderNexusInline(entry.term)}</dt>${details.map(detail => `<dd>${detail ? renderNexusBlocks(detail, depth + 1) : ""}</dd>`).join("")}</div>`;
-    }).join("")}</dl>`;
+    return `<dl class="nexus-rich-definition-list">${entries
+        .map(entry => {
+            const details = entry.details.length > 0 ? entry.details : [""];
+            return `<div><dt>${renderNexusInline(entry.term)}</dt>${details.map(detail => `<dd>${detail ? renderNexusBlocks(detail, depth + 1) : ""}</dd>`).join("")}</div>`;
+        })
+        .join("")}</dl>`;
 }
 
 function nexusDefinitionListEntries(value: string): Array<{ term: string; details: string[] }> {
@@ -1023,9 +1215,7 @@ function nexusDefinitionListEntries(value: string): Array<{ term: string; detail
         }
 
         if (details.length === 0) {
-            const fallback = body
-                .replace(/\[\/?dd(?:[^\]]*)\]/gi, "")
-                .trim();
+            const fallback = body.replace(/\[\/?dd(?:[^\]]*)\]/gi, "").trim();
             if (fallback) {
                 details.push(fallback);
             }
@@ -1038,7 +1228,12 @@ function nexusDefinitionListEntries(value: string): Array<{ term: string; detail
 }
 
 function renderNexusMediaBlock(tag: string, rawAttrs: string, body: string): string {
-    const media = nexusMediaRenderData(tag, rawAttrs, nexusBbTagAttribute(tag, rawAttrs), collectNexusNodeText(parseNexusRichNodes(body)));
+    const media = nexusMediaRenderData(
+        tag,
+        rawAttrs,
+        nexusBbTagAttribute(tag, rawAttrs),
+        collectNexusNodeText(parseNexusRichNodes(body))
+    );
     if (!media) {
         return "";
     }
@@ -1047,14 +1242,19 @@ function renderNexusMediaBlock(tag: string, rawAttrs: string, body: string): str
 }
 
 function hasNexusBlockStructure(value: string): boolean {
-    return /\[(?:table|list|olist|dl|quote|spoiler|collapse|details|accordion|accordionitem|indent|center|left|right|align|justify|code|heading|float|youtube|video|media|embed|columns|cols|tabs|note|info|warning|important|tip|box|panel|fieldset|notice|success|danger|error)(?:=[^\]]+|[ \t][^\]]*)?\]/i.test(value)
-        || looksLikeNexusLooseTable(value);
+    return (
+        /\[(?:table|list|olist|dl|quote|spoiler|collapse|details|accordion|accordionitem|indent|center|left|right|align|justify|code|heading|float|youtube|video|media|embed|columns|cols|tabs|note|info|warning|important|tip|box|panel|fieldset|notice|success|danger|error)(?:=[^\]]+|[ \t][^\]]*)?\]/i.test(
+            value
+        ) || looksLikeNexusLooseTable(value)
+    );
 }
 
 function looksLikeNexusLooseTable(value: string): boolean {
-    return (/\[tr(?:[^\]]*)\][\s\S]*?(?:\[\/tr\]|\[tr(?:[^\]]*)\]|\[\/table\]|$)/i.test(value)
-        && /\[(?:td|th)(?:[^\]]*)\][\s\S]*?(?:\[\/(?:td|th)\]|\[(?:td|th)(?:[^\]]*)\]|\[\/tr\]|$)/i.test(value)
-    ) || looksLikeNexusCellOnlyTable(value);
+    return (
+        (/\[tr(?:[^\]]*)\][\s\S]*?(?:\[\/tr\]|\[tr(?:[^\]]*)\]|\[\/table\]|$)/i.test(value) &&
+            /\[(?:td|th)(?:[^\]]*)\][\s\S]*?(?:\[\/(?:td|th)\]|\[(?:td|th)(?:[^\]]*)\]|\[\/tr\]|$)/i.test(value)) ||
+        looksLikeNexusCellOnlyTable(value)
+    );
 }
 
 function looksLikeNexusCellOnlyTable(value: string): boolean {
@@ -1063,8 +1263,7 @@ function looksLikeNexusCellOnlyTable(value: string): boolean {
     }
 
     const cellMatches = value.match(/\[(?:td|th)(?:[^\]]*)\]/gi) ?? [];
-    return cellMatches.length >= 2
-        && /\[\/(?:td|th)\]/i.test(value);
+    return cellMatches.length >= 2 && /\[\/(?:td|th)\]/i.test(value);
 }
 
 function looksLikeNexusPipeTable(value: string): boolean {
@@ -1072,7 +1271,10 @@ function looksLikeNexusPipeTable(value: string): boolean {
         return false;
     }
 
-    const lines = value.split("\n").map(line => line.trim()).filter(Boolean);
+    const lines = value
+        .split("\n")
+        .map(line => line.trim())
+        .filter(Boolean);
     if (lines.length < 2 || lines.length > 16) {
         return false;
     }
@@ -1083,13 +1285,18 @@ function looksLikeNexusPipeTable(value: string): boolean {
 }
 
 function nexusPipeTableToBbcode(value: string): string {
-    const lines = value.split("\n").map(line => line.trim()).filter(Boolean);
+    const lines = value
+        .split("\n")
+        .map(line => line.trim())
+        .filter(Boolean);
     const hasHeader = lines.length > 1 && isNexusPipeTableSeparator(lines[1]);
     const rows = lines
         .filter(line => !isNexusPipeTableSeparator(line))
         .map((line, index) => {
             const cellTag = hasHeader && index === 0 ? "th" : "td";
-            return `[tr]${splitNexusPipeTableLine(line).map(cell => `[${cellTag}]${cell}[/${cellTag}]`).join("")}[/tr]`;
+            return `[tr]${splitNexusPipeTableLine(line)
+                .map(cell => `[${cellTag}]${cell}[/${cellTag}]`)
+                .join("")}[/tr]`;
         });
     return rows.join("\n");
 }
@@ -1114,7 +1321,9 @@ function nexusStandaloneSectionHeading(block: string): string | null {
         return null;
     }
 
-    const wrapped = trimmed.match(/^(?:\[(?:b|u|size(?:=[^\]]+)?|color(?:=[^\]]+)?|background(?:=[^\]]+)?|bgcolor(?:=[^\]]+)?|highlight(?:=[^\]]+)?)\]\s*)+([\s\S]*?)(?:\s*\[\/(?:b|u|size|color|background|bgcolor|highlight)\])+$/i);
+    const wrapped = trimmed.match(
+        /^(?:\[(?:b|u|size(?:=[^\]]+)?|color(?:=[^\]]+)?|background(?:=[^\]]+)?|bgcolor(?:=[^\]]+)?|highlight(?:=[^\]]+)?)\]\s*)+([\s\S]*?)(?:\s*\[\/(?:b|u|size|color|background|bgcolor|highlight)\])+$/i
+    );
     const framed = trimmed.match(/^(?:={2,}|#{1,3}\s+)(.+?)(?:\s*={2,})?$/);
     const labeled = nexusStandaloneLabelHeading(trimmed);
     const candidate = wrapped?.[1] ?? framed?.[1] ?? labeled;
@@ -1140,7 +1349,10 @@ function nexusStandaloneLabelHeading(value: string): string | null {
         return null;
     }
 
-    const knownSection = /^(requirements?|installation|install|setup|usage|features?|compatibility|load order|known issues?|changelog|credits?|permissions?|recommended|optional|manual install|vortex install|uninstall|troubleshooting|faq)$/i.test(label);
+    const knownSection =
+        /^(requirements?|installation|install|setup|usage|features?|compatibility|load order|known issues?|changelog|credits?|permissions?|recommended|optional|manual install|vortex install|uninstall|troubleshooting|faq)$/i.test(
+            label
+        );
     const letters = label.replace(/[^a-z]/gi, "");
     const uppercase = label.replace(/[^A-Z]/g, "");
     const uppercaseRatio = letters.length > 0 ? uppercase.length / letters.length : 0;
@@ -1158,21 +1370,27 @@ function renderNexusTable(block: string, depth: number): string {
         return fallback ? `<p>${renderNexusInline(fallback)}</p>` : "";
     }
 
-    return `<div class="nexus-rich-table-wrap"><table class="nexus-rich-table"><tbody>${rows.map(row => {
-        const cells = row.cells.map(cell => {
-            const tag = cell.header ? "th" : "td";
-            const spanAttributes = [
-                cell.colspan ? ` colspan="${cell.colspan}"` : "",
-                cell.rowspan ? ` rowspan="${cell.rowspan}"` : ""
-            ].join("");
-            const style = [
-                cell.width ? `width: ${cell.width}` : "",
-                cell.align ? `text-align: ${cell.align}` : ""
-            ].filter(Boolean).join("; ");
-            return `<${tag}${spanAttributes}${style ? ` style="${escapeAttribute(style)}"` : ""}>${renderNexusBlocks(cell.value, depth + 1)}</${tag}>`;
-        }).join("");
-        return `<tr>${cells}</tr>`;
-    }).join("")}</tbody></table></div>`;
+    return `<div class="nexus-rich-table-wrap"><table class="nexus-rich-table"><tbody>${rows
+        .map(row => {
+            const cells = row.cells
+                .map(cell => {
+                    const tag = cell.header ? "th" : "td";
+                    const spanAttributes = [
+                        cell.colspan ? ` colspan="${cell.colspan}"` : "",
+                        cell.rowspan ? ` rowspan="${cell.rowspan}"` : ""
+                    ].join("");
+                    const style = [
+                        cell.width ? `width: ${cell.width}` : "",
+                        cell.align ? `text-align: ${cell.align}` : ""
+                    ]
+                        .filter(Boolean)
+                        .join("; ");
+                    return `<${tag}${spanAttributes}${style ? ` style="${escapeAttribute(style)}"` : ""}>${renderNexusBlocks(cell.value, depth + 1)}</${tag}>`;
+                })
+                .join("");
+            return `<tr>${cells}</tr>`;
+        })
+        .join("")}</tbody></table></div>`;
 }
 
 function nexusTableRows(block: string): Array<{ cells: NexusTableCell[] }> {
@@ -1203,9 +1421,7 @@ function nexusCellOnlyTableRows(block: string): Array<{ cells: NexusTableCell[] 
         .split(/\n{2,}/)
         .map(group => group.trim())
         .filter(Boolean);
-    const groupedRows = groups
-        .map(group => ({ cells: nexusTableCells(group) }))
-        .filter(row => row.cells.length > 0);
+    const groupedRows = groups.map(group => ({ cells: nexusTableCells(group) })).filter(row => row.cells.length > 0);
 
     if (groupedRows.length > 1 && groupedRows.some(row => row.cells.length > 1)) {
         return groupedRows;
@@ -1251,16 +1467,16 @@ function nexusTableCellColspan(attrs: string): number | undefined {
 
 function nexusTableCellWidth(attrs: string): string | undefined {
     const direct = nexusBbFirstAttributeValue(attrs);
-    const candidate = nexusBbAttribute(attrs, "width")
-        ?? nexusBbAttribute(attrs, "w")
-        ?? (direct && (!/^\d{1,2}$/.test(direct.trim()) || Number.parseInt(direct, 10) > 6) ? direct : undefined);
+    const candidate =
+        nexusBbAttribute(attrs, "width") ??
+        nexusBbAttribute(attrs, "w") ??
+        (direct && (!/^\d{1,2}$/.test(direct.trim()) || Number.parseInt(direct, 10) > 6) ? direct : undefined);
     return safeNexusCssLength(candidate) ?? undefined;
 }
 
 function nexusTableCellAlignment(attrs: string): "left" | "center" | "right" | "justify" | undefined {
-    const candidate = nexusBbAttribute(attrs, "align")
-        ?? nexusBbAttribute(attrs, "text-align")
-        ?? nexusBbAttribute(attrs, "halign");
+    const candidate =
+        nexusBbAttribute(attrs, "align") ?? nexusBbAttribute(attrs, "text-align") ?? nexusBbAttribute(attrs, "halign");
     if (!candidate) {
         return undefined;
     }
@@ -1279,7 +1495,10 @@ function nexusListItems(block: string): string[] {
         return markedItems;
     }
 
-    const lines = cleaned.split("\n").map(line => line.trim()).filter(Boolean);
+    const lines = cleaned
+        .split("\n")
+        .map(line => line.trim())
+        .filter(Boolean);
     if (lines.length > 0 && lines.every(line => /^(?:\[\*\]|[-*]\s+|\d+[.)]\s+)/.test(line))) {
         return lines.map(line => line.replace(/^(?:\[\*\]|[-*]\s+|\d+[.)]\s+)/, "").trim()).filter(Boolean);
     }
@@ -1371,7 +1590,13 @@ function parseNexusRichNodes(value: string): NexusRichNode[] {
                 }
             }
         } else {
-            const node: NexusRichNode = { kind: "tag", name, attr: nexusBbTagAttribute(name, rawAttrs), rawAttrs, children: [] };
+            const node: NexusRichNode = {
+                kind: "tag",
+                name,
+                attr: nexusBbTagAttribute(name, rawAttrs),
+                rawAttrs,
+                children: []
+            };
             stack[stack.length - 1].children.push(node);
             if (!isSelfClosing) {
                 stack.push(node);
@@ -1413,22 +1638,24 @@ function isNexusVoidRichTag(name: string, rawAttrs?: string): boolean {
 
     const direct = nexusBbDirectAttribute(rawAttrs);
     return Boolean(
-        safeNexusUrl(nexusBbAttribute(rawAttrs, "src"))
-        ?? safeNexusUrl(nexusBbAttribute(rawAttrs, "url"))
-        ?? safeNexusUrl(direct)
+        safeNexusUrl(nexusBbAttribute(rawAttrs, "src")) ??
+        safeNexusUrl(nexusBbAttribute(rawAttrs, "url")) ??
+        safeNexusUrl(direct)
     );
 }
 
 function isNexusLooseClosingTag(name: string): boolean {
-    return name === "img"
-        || name === "image"
-        || name === "thumb"
-        || name === "thumbnail"
-        || name === "clear"
-        || name === "nextcol"
-        || name === "anchor"
-        || name === "bookmark"
-        || name === "target";
+    return (
+        name === "img" ||
+        name === "image" ||
+        name === "thumb" ||
+        name === "thumbnail" ||
+        name === "clear" ||
+        name === "nextcol" ||
+        name === "anchor" ||
+        name === "bookmark" ||
+        name === "target"
+    );
 }
 
 function renderNexusNodes(nodes: NexusRichNode[]): string {
@@ -1468,7 +1695,9 @@ function renderNexusNode(node: NexusRichNode): string {
         case "abbr":
         case "acronym": {
             const title = safeNexusLabel(node.attr);
-            return title ? `<abbr class="nexus-rich-abbr" title="${escapeAttribute(title)}">${inner}</abbr>` : `<abbr class="nexus-rich-abbr">${inner}</abbr>`;
+            return title
+                ? `<abbr class="nexus-rich-abbr" title="${escapeAttribute(title)}">${inner}</abbr>`
+                : `<abbr class="nexus-rich-abbr">${inner}</abbr>`;
         }
         case "cite":
             return `<cite class="nexus-rich-cite">${inner}</cite>`;
@@ -1476,7 +1705,9 @@ function renderNexusNode(node: NexusRichNode): string {
             return `<q>${inner}</q>`;
         case "url": {
             const url = safeNexusUrl(node.attr ?? collectNexusNodeText(node.children));
-            return url ? `<a href="${escapeAttribute(url)}" target="_blank" rel="noreferrer noopener">${inner || escapeHtml(url)}</a>` : inner;
+            return url
+                ? `<a href="${escapeAttribute(url)}" target="_blank" rel="noreferrer noopener">${inner || escapeHtml(url)}</a>`
+                : inner;
         }
         case "img":
         case "image":
@@ -1488,10 +1719,18 @@ function renderNexusNode(node: NexusRichNode): string {
             const url = attrUrl ?? textUrl;
             const alignment = nexusImageAlignment(node.rawAttrs, node.attr);
             const style = nexusImageStyleAttribute(node.rawAttrs);
-            const imageClass = ["nexus-rich-image", alignment ? `nexus-rich-image-${alignment}` : ""].filter(Boolean).join(" ");
-            const alt = safeNexusImageAlt(nexusBbAttribute(node.rawAttrs, "alt") ?? nexusBbAttribute(node.rawAttrs, "title"));
-            const title = safeNexusImageAlt(nexusBbAttribute(node.rawAttrs, "title") ?? nexusBbAttribute(node.rawAttrs, "alt"));
-            return url ? `<img class="${imageClass}" src="${escapeAttribute(url)}" alt="${escapeAttribute(alt)}"${title ? ` title="${escapeAttribute(title)}"` : ""}${style} loading="lazy" />${attrUrl && inner ? inner : ""}` : inner;
+            const imageClass = ["nexus-rich-image", alignment ? `nexus-rich-image-${alignment}` : ""]
+                .filter(Boolean)
+                .join(" ");
+            const alt = safeNexusImageAlt(
+                nexusBbAttribute(node.rawAttrs, "alt") ?? nexusBbAttribute(node.rawAttrs, "title")
+            );
+            const title = safeNexusImageAlt(
+                nexusBbAttribute(node.rawAttrs, "title") ?? nexusBbAttribute(node.rawAttrs, "alt")
+            );
+            return url
+                ? `<img class="${imageClass}" src="${escapeAttribute(url)}" alt="${escapeAttribute(alt)}"${title ? ` title="${escapeAttribute(title)}"` : ""}${style} loading="lazy" />${attrUrl && inner ? inner : ""}`
+                : inner;
         }
         case "color": {
             const color = safeNexusColor(node.attr);
@@ -1508,7 +1747,9 @@ function renderNexusNode(node: NexusRichNode): string {
         case "bcolor":
         case "highlight": {
             const color = safeNexusColor(node.attr) ?? (node.name === "highlight" ? "yellow" : null);
-            return color ? `<span class="nexus-rich-highlight" style="background-color: ${escapeAttribute(color)}">${inner}</span>` : inner;
+            return color
+                ? `<span class="nexus-rich-highlight" style="background-color: ${escapeAttribute(color)}">${inner}</span>`
+                : inner;
         }
         case "size":
             return `<span class="${nexusSizeClass(node.attr)}">${inner}</span>`;
@@ -1598,32 +1839,43 @@ function renderNexusNode(node: NexusRichNode): string {
         case "video":
         case "media":
         case "embed": {
-            const media = nexusMediaRenderData(node.name, node.rawAttrs, node.attr, collectNexusNodeText(node.children));
-            return media ? `<a class="nexus-rich-media-link" href="${escapeAttribute(media.url)}" target="_blank" rel="noreferrer noopener">${escapeHtml(media.inlineLabel)}</a>` : inner;
+            const media = nexusMediaRenderData(
+                node.name,
+                node.rawAttrs,
+                node.attr,
+                collectNexusNodeText(node.children)
+            );
+            return media
+                ? `<a class="nexus-rich-media-link" href="${escapeAttribute(media.url)}" target="_blank" rel="noreferrer noopener">${escapeHtml(media.inlineLabel)}</a>`
+                : inner;
         }
         case "font": {
             const color = safeNexusColor(nexusBbAttribute(node.rawAttrs, "color"));
             const background = safeNexusColor(
-                nexusBbAttribute(node.rawAttrs, "background")
-                ?? nexusBbAttribute(node.rawAttrs, "background-color")
-                ?? nexusBbAttribute(node.rawAttrs, "bgcolor")
+                nexusBbAttribute(node.rawAttrs, "background") ??
+                    nexusBbAttribute(node.rawAttrs, "background-color") ??
+                    nexusBbAttribute(node.rawAttrs, "bgcolor")
             );
-            const size = nexusBbAttribute(node.rawAttrs, "size")
-                ?? nexusBbAttribute(node.rawAttrs, "font-size");
+            const size = nexusBbAttribute(node.rawAttrs, "size") ?? nexusBbAttribute(node.rawAttrs, "font-size");
             const fontClass = safeNexusFontClass(
-                nexusBbAttribute(node.rawAttrs, "face")
-                ?? nexusBbAttribute(node.rawAttrs, "font")
-                ?? nexusBbAttribute(node.rawAttrs, "font-family")
-                ?? node.attr
+                nexusBbAttribute(node.rawAttrs, "face") ??
+                    nexusBbAttribute(node.rawAttrs, "font") ??
+                    nexusBbAttribute(node.rawAttrs, "font-family") ??
+                    node.attr
             );
-            const classes = ["nexus-rich-font", fontClass ? `nexus-rich-font-${fontClass}` : "", size ? nexusSizeClass(size) : ""]
+            const classes = [
+                "nexus-rich-font",
+                fontClass ? `nexus-rich-font-${fontClass}` : "",
+                size ? nexusSizeClass(size) : ""
+            ]
                 .filter(Boolean)
                 .join(" ");
-            const style = [
-                color ? `color: ${color}` : "",
-                background ? `background-color: ${background}` : ""
-            ].filter(Boolean).join("; ");
-            return style || fontClass || size ? `<span class="${classes}"${style ? ` style="${escapeAttribute(style)}"` : ""}>${inner}</span>` : inner;
+            const style = [color ? `color: ${color}` : "", background ? `background-color: ${background}` : ""]
+                .filter(Boolean)
+                .join("; ");
+            return style || fontClass || size
+                ? `<span class="${classes}"${style ? ` style="${escapeAttribute(style)}"` : ""}>${inner}</span>`
+                : inner;
         }
         case "box":
         case "panel":
@@ -1704,10 +1956,11 @@ function nexusImageAliasOpeningTag(alignment: "left" | "right" | "center", rawAt
 
 function normalizedNexusImageOpeningTag(rawAttrs: string): string {
     const direct = nexusBbDirectAttribute(rawAttrs);
-    const source = safeNexusUrl(nexusBbAttribute(rawAttrs, "src"))
-        ?? safeNexusUrl(nexusBbAttribute(rawAttrs, "url"))
-        ?? safeNexusUrl(direct)
-        ?? undefined;
+    const source =
+        safeNexusUrl(nexusBbAttribute(rawAttrs, "src")) ??
+        safeNexusUrl(nexusBbAttribute(rawAttrs, "url")) ??
+        safeNexusUrl(direct) ??
+        undefined;
     const alignment = nexusImageAlignment(rawAttrs, direct);
     const width = safeNexusCssLength(nexusBbAttribute(rawAttrs, "width") ?? nexusBbAttribute(rawAttrs, "w"));
     const height = safeNexusCssLength(nexusBbAttribute(rawAttrs, "height") ?? nexusBbAttribute(rawAttrs, "h"));
@@ -1738,44 +1991,54 @@ function nexusBbTagAttribute(tag: string, rawAttrs?: string): string | undefined
     const direct = nexusBbDirectAttribute(rawAttrs);
     switch (tag) {
         case "url":
-            return nexusBbAttribute(rawAttrs, "href")
-                ?? nexusBbAttribute(rawAttrs, "url")
-                ?? direct
-                ?? nexusBbFirstAttributeValue(rawAttrs);
+            return (
+                nexusBbAttribute(rawAttrs, "href") ??
+                nexusBbAttribute(rawAttrs, "url") ??
+                direct ??
+                nexusBbFirstAttributeValue(rawAttrs)
+            );
         case "img":
-            return nexusBbAttribute(rawAttrs, "src")
-                ?? nexusBbAttribute(rawAttrs, "url")
-                ?? direct
-                ?? nexusBbFirstAttributeValue(rawAttrs);
+            return (
+                nexusBbAttribute(rawAttrs, "src") ??
+                nexusBbAttribute(rawAttrs, "url") ??
+                direct ??
+                nexusBbFirstAttributeValue(rawAttrs)
+            );
         case "quote":
-            return nexusBbAttribute(rawAttrs, "name")
-                ?? nexusBbAttribute(rawAttrs, "author")
-                ?? nexusBbAttribute(rawAttrs, "cite")
-                ?? direct
-                ?? nexusBbFirstAttributeValue(rawAttrs);
+            return (
+                nexusBbAttribute(rawAttrs, "name") ??
+                nexusBbAttribute(rawAttrs, "author") ??
+                nexusBbAttribute(rawAttrs, "cite") ??
+                direct ??
+                nexusBbFirstAttributeValue(rawAttrs)
+            );
         case "spoiler":
         case "collapse":
         case "details":
         case "accordion":
         case "accordionitem":
-            return nexusBbAttribute(rawAttrs, "title")
-                ?? nexusBbAttribute(rawAttrs, "label")
-                ?? nexusBbAttribute(rawAttrs, "name")
-                ?? direct
-                ?? nexusBbFirstAttributeValue(rawAttrs);
+            return (
+                nexusBbAttribute(rawAttrs, "title") ??
+                nexusBbAttribute(rawAttrs, "label") ??
+                nexusBbAttribute(rawAttrs, "name") ??
+                direct ??
+                nexusBbFirstAttributeValue(rawAttrs)
+            );
         case "anchor":
         case "bookmark":
         case "target":
         case "goto":
         case "jump":
-            return nexusBbAttribute(rawAttrs, "id")
-                ?? nexusBbAttribute(rawAttrs, "href")
-                ?? nexusBbAttribute(rawAttrs, "name")
-                ?? nexusBbAttribute(rawAttrs, "target")
-                ?? nexusBbAttribute(rawAttrs, "title")
-                ?? nexusBbAttribute(rawAttrs, "label")
-                ?? direct
-                ?? nexusBbFirstAttributeValue(rawAttrs);
+            return (
+                nexusBbAttribute(rawAttrs, "id") ??
+                nexusBbAttribute(rawAttrs, "href") ??
+                nexusBbAttribute(rawAttrs, "name") ??
+                nexusBbAttribute(rawAttrs, "target") ??
+                nexusBbAttribute(rawAttrs, "title") ??
+                nexusBbAttribute(rawAttrs, "label") ??
+                direct ??
+                nexusBbFirstAttributeValue(rawAttrs)
+            );
         case "tab":
         case "note":
         case "info":
@@ -1790,11 +2053,13 @@ function nexusBbTagAttribute(tag: string, rawAttrs?: string): string | undefined
         case "danger":
         case "error":
         case "li":
-            return nexusBbAttribute(rawAttrs, "title")
-                ?? nexusBbAttribute(rawAttrs, "label")
-                ?? nexusBbAttribute(rawAttrs, "name")
-                ?? direct
-                ?? nexusBbFirstAttributeValue(rawAttrs);
+            return (
+                nexusBbAttribute(rawAttrs, "title") ??
+                nexusBbAttribute(rawAttrs, "label") ??
+                nexusBbAttribute(rawAttrs, "name") ??
+                direct ??
+                nexusBbFirstAttributeValue(rawAttrs)
+            );
         case "align":
         case "background":
         case "bgcolor":
@@ -1813,27 +2078,32 @@ function nexusBbTagAttribute(tag: string, rawAttrs?: string): string | undefined
         case "video":
         case "media":
         case "embed":
-            return nexusBbAttribute(rawAttrs, "type")
-                ?? nexusBbAttribute(rawAttrs, "src")
-                ?? nexusBbAttribute(rawAttrs, "url")
-                ?? nexusBbAttribute(rawAttrs, "href")
-                ?? nexusBbAttribute(rawAttrs, "data")
-                ?? nexusBbAttribute(rawAttrs, "style")
-                ?? nexusBbAttribute(rawAttrs, "color")
-                ?? nexusBbAttribute(rawAttrs, "background")
-                ?? nexusBbAttribute(rawAttrs, "background-color")
-                ?? nexusBbAttribute(rawAttrs, "align")
-                ?? nexusBbAttribute(rawAttrs, "float")
-                ?? nexusBbAttribute(rawAttrs, tag)
-                ?? direct
-                ?? nexusBbFirstAttributeValue(rawAttrs);
+            return (
+                nexusBbAttribute(rawAttrs, "type") ??
+                nexusBbAttribute(rawAttrs, "src") ??
+                nexusBbAttribute(rawAttrs, "url") ??
+                nexusBbAttribute(rawAttrs, "href") ??
+                nexusBbAttribute(rawAttrs, "data") ??
+                nexusBbAttribute(rawAttrs, "style") ??
+                nexusBbAttribute(rawAttrs, "color") ??
+                nexusBbAttribute(rawAttrs, "background") ??
+                nexusBbAttribute(rawAttrs, "background-color") ??
+                nexusBbAttribute(rawAttrs, "align") ??
+                nexusBbAttribute(rawAttrs, "float") ??
+                nexusBbAttribute(rawAttrs, tag) ??
+                direct ??
+                nexusBbFirstAttributeValue(rawAttrs)
+            );
         default:
             return direct ?? nexusBbFirstAttributeValue(rawAttrs);
     }
 }
 
 function nexusBbDirectAttribute(rawAttrs?: string): string | undefined {
-    const trimmed = (rawAttrs ?? "").trim().replace(/\/\s*$/, "").trim();
+    const trimmed = (rawAttrs ?? "")
+        .trim()
+        .replace(/\/\s*$/, "")
+        .trim();
     if (!trimmed.startsWith("=")) {
         return undefined;
     }
@@ -1876,7 +2146,7 @@ function cleanNexusBbAttributeValue(value?: string): string | undefined {
 }
 
 function collectNexusNodeText(nodes: NexusRichNode[]): string {
-    return nodes.map(node => node.kind === "text" ? node.value : collectNexusNodeText(node.children)).join("");
+    return nodes.map(node => (node.kind === "text" ? node.value : collectNexusNodeText(node.children))).join("");
 }
 
 function htmlAttribute(attrs: string, name: string): string | null {
@@ -1892,10 +2162,7 @@ function nexusHtmlMediaMarkup(tag: string, attrs: string, body = ""): string {
     }
 
     const title = cleanNexusBbAttributeValue(
-        htmlAttribute(attrs, "title")
-        ?? htmlAttribute(attrs, "aria-label")
-        ?? htmlAttribute(attrs, "alt")
-        ?? ""
+        htmlAttribute(attrs, "title") ?? htmlAttribute(attrs, "aria-label") ?? htmlAttribute(attrs, "alt") ?? ""
     );
     const normalizedTag = tag.toLowerCase() === "youtube" ? "youtube" : "media";
     const titleAttribute = title ? ` title="${title}"` : "";
@@ -1903,9 +2170,7 @@ function nexusHtmlMediaMarkup(tag: string, attrs: string, body = ""): string {
 }
 
 function htmlMediaSource(attrs: string, body = ""): string | null {
-    const direct = htmlAttribute(attrs, "src")
-        ?? htmlAttribute(attrs, "data")
-        ?? htmlAttribute(attrs, "href");
+    const direct = htmlAttribute(attrs, "src") ?? htmlAttribute(attrs, "data") ?? htmlAttribute(attrs, "href");
     if (direct) {
         return direct;
     }
@@ -1915,9 +2180,7 @@ function htmlMediaSource(attrs: string, body = ""): string | null {
         return null;
     }
 
-    return htmlAttribute(source[1], "src")
-        ?? htmlAttribute(source[1], "value")
-        ?? htmlAttribute(source[1], "data");
+    return htmlAttribute(source[1], "src") ?? htmlAttribute(source[1], "value") ?? htmlAttribute(source[1], "data");
 }
 
 function htmlAlignmentAttribute(attrs: string): "left" | "center" | "right" | "justify" | null {
@@ -1925,9 +2188,12 @@ function htmlAlignmentAttribute(attrs: string): "left" | "center" | "right" | "j
     const style = htmlAttribute(attrs, "style");
     const classes = htmlAttribute(attrs, "class") ?? "";
     const styled = style?.match(/text-align\s*:\s*([a-z-]+)/i)?.[1];
-    const classed = classes.match(/(?:^|\s)(?:align|text)-(left|center|right|justify)(?:\s|$)/i)?.[1]
-        ?? classes.match(/(?:^|\s)(left|center|right|justify)(?:\s|$)/i)?.[1];
-    const raw = decodeHtmlEntities(direct ?? styled ?? classed ?? "").trim().toLowerCase();
+    const classed =
+        classes.match(/(?:^|\s)(?:align|text)-(left|center|right|justify)(?:\s|$)/i)?.[1] ??
+        classes.match(/(?:^|\s)(left|center|right|justify)(?:\s|$)/i)?.[1];
+    const raw = decodeHtmlEntities(direct ?? styled ?? classed ?? "")
+        .trim()
+        .toLowerCase();
     return raw === "left" || raw === "center" || raw === "right" || raw === "justify" ? raw : null;
 }
 
@@ -1951,9 +2217,19 @@ function nexusHtmlStyledInline(attrs: string, body: string): string {
     const background = htmlBackgroundColorAttribute(attrs);
     const size = htmlSizeAttribute(attrs);
     const fontClass = htmlFontClassAttribute(attrs);
-    const weight = style.match(/(?:^|;)\s*font-weight\s*:\s*([^;]+)/i)?.[1]?.trim().toLowerCase();
-    const fontStyle = style.match(/(?:^|;)\s*font-style\s*:\s*([^;]+)/i)?.[1]?.trim().toLowerCase();
-    const textDecoration = style.match(/(?:^|;)\s*text-decoration(?:-line)?\s*:\s*([^;]+)/i)?.[1]?.trim().toLowerCase() ?? "";
+    const weight = style
+        .match(/(?:^|;)\s*font-weight\s*:\s*([^;]+)/i)?.[1]
+        ?.trim()
+        .toLowerCase();
+    const fontStyle = style
+        .match(/(?:^|;)\s*font-style\s*:\s*([^;]+)/i)?.[1]
+        ?.trim()
+        .toLowerCase();
+    const textDecoration =
+        style
+            .match(/(?:^|;)\s*text-decoration(?:-line)?\s*:\s*([^;]+)/i)?.[1]
+            ?.trim()
+            .toLowerCase() ?? "";
     const wrappers: Array<[string, string]> = [];
 
     if (fontClass) {
@@ -1992,9 +2268,7 @@ function nexusHtmlStyledInline(attrs: string, body: string): string {
 }
 
 function htmlFontClassAttribute(attrs: string): "mono" | "serif" | "sans" | null {
-    const direct = htmlAttribute(attrs, "face")
-        ?? htmlAttribute(attrs, "font")
-        ?? htmlAttribute(attrs, "font-family");
+    const direct = htmlAttribute(attrs, "face") ?? htmlAttribute(attrs, "font") ?? htmlAttribute(attrs, "font-family");
     const style = htmlAttribute(attrs, "style");
     const styled = style?.match(/(?:^|;)\s*font-family\s*:\s*([^;]+)/i)?.[1];
     const classes = htmlAttribute(attrs, "class") ?? "";
@@ -2003,8 +2277,12 @@ function htmlFontClassAttribute(attrs: string): "mono" | "serif" | "sans" | null
 }
 
 function hasNexusBlockishMarkup(value: string): boolean {
-    return /<(?:blockquote|details|div|dl|figure|h[1-6]|ol|p|pre|section|table|ul)\b/i.test(value)
-        || /\[(?:table|list|olist|dl|quote|spoiler|collapse|details|accordion|accordionitem|columns|cols|tabs|box|panel|fieldset|notice|note|info|warning|important|tip)(?:[=\s\]])/i.test(value);
+    return (
+        /<(?:blockquote|details|div|dl|figure|h[1-6]|ol|p|pre|section|table|ul)\b/i.test(value) ||
+        /\[(?:table|list|olist|dl|quote|spoiler|collapse|details|accordion|accordionitem|columns|cols|tabs|box|panel|fieldset|notice|note|info|warning|important|tip)(?:[=\s\]])/i.test(
+            value
+        )
+    );
 }
 
 function htmlSizeAttribute(attrs: string): string | null {
@@ -2090,7 +2368,9 @@ function htmlListStyleTypeAttribute(attrs: string): string | null {
     const style = htmlAttribute(attrs, "style") ?? "";
     const styled = style.match(/(?:^|;)\s*list-style(?:-type)?\s*:\s*([^;]+)/i)?.[1];
     const classes = htmlAttribute(attrs, "class") ?? "";
-    const classed = classes.match(/(?:^|\s)(?:list-style-)?(disc|circle|square|none|dash|hyphen|check|checklist|decimal|lower-alpha|upper-alpha|lower-latin|upper-latin|lower-roman|upper-roman|roman)(?:\s|$)/i)?.[1];
+    const classed = classes.match(
+        /(?:^|\s)(?:list-style-)?(disc|circle|square|none|dash|hyphen|check|checklist|decimal|lower-alpha|upper-alpha|lower-latin|upper-latin|lower-roman|upper-roman|roman)(?:\s|$)/i
+    )?.[1];
     return styled ?? classed ?? null;
 }
 
@@ -2106,7 +2386,10 @@ function nexusHtmlTableCellAttributes(attrs: string): string {
         rowspan ? `rowspan="${rowspan}"` : "",
         width ? `width="${width}"` : "",
         alignment ? `align="${alignment}"` : ""
-    ].filter(Boolean).map(attribute => ` ${attribute}`).join("");
+    ]
+        .filter(Boolean)
+        .map(attribute => ` ${attribute}`)
+        .join("");
 }
 
 function nexusHtmlImageAttributes(attrs: string): string {
@@ -2129,38 +2412,47 @@ function htmlImageAlignment(attrs: string): "left" | "center" | "right" | null {
     const style = htmlAttribute(attrs, "style");
     const floated = style?.match(/(?:^|;)\s*float\s*:\s*([a-z-]+)/i)?.[1];
     const textAlign = style?.match(/(?:^|;)\s*text-align\s*:\s*([a-z-]+)/i)?.[1];
-    const marginAuto = style && /margin(?:-left)?\s*:\s*auto/i.test(style) && /margin(?:-right)?\s*:\s*auto/i.test(style);
-    const raw = decodeHtmlEntities(direct ?? floated ?? textAlign ?? (marginAuto ? "center" : "")).trim().toLowerCase();
+    const marginAuto =
+        style && /margin(?:-left)?\s*:\s*auto/i.test(style) && /margin(?:-right)?\s*:\s*auto/i.test(style);
+    const raw = decodeHtmlEntities(direct ?? floated ?? textAlign ?? (marginAuto ? "center" : ""))
+        .trim()
+        .toLowerCase();
     return raw === "left" || raw === "center" || raw === "right" ? raw : null;
 }
 
 function nexusImageUrlAttribute(rawAttrs?: string, attr?: string): string | undefined {
-    return nexusBbAttribute(rawAttrs, "src")
-        ?? nexusBbAttribute(rawAttrs, "url")
-        ?? (safeNexusUrl(attr) ? attr : undefined);
+    return (
+        nexusBbAttribute(rawAttrs, "src") ??
+        nexusBbAttribute(rawAttrs, "url") ??
+        (safeNexusUrl(attr) ? attr : undefined)
+    );
 }
 
 function nexusImageAlignment(rawAttrs?: string, attr?: string): "left" | "center" | "right" | null {
-    const candidate = nexusBbAttribute(rawAttrs, "align")
-        ?? nexusBbAttribute(rawAttrs, "float")
-        ?? nexusBbAttribute(rawAttrs, "position")
-        ?? (attr && !safeNexusUrl(attr) ? attr : undefined);
-    const normalized = decodeHtmlEntities(candidate ?? "").trim().toLowerCase().replace(/^['"]|['"]$/g, "");
+    const candidate =
+        nexusBbAttribute(rawAttrs, "align") ??
+        nexusBbAttribute(rawAttrs, "float") ??
+        nexusBbAttribute(rawAttrs, "position") ??
+        (attr && !safeNexusUrl(attr) ? attr : undefined);
+    const normalized = decodeHtmlEntities(candidate ?? "")
+        .trim()
+        .toLowerCase()
+        .replace(/^['"]|['"]$/g, "");
     return normalized === "left" || normalized === "center" || normalized === "right" ? normalized : null;
 }
 
 function nexusImageStyleAttribute(rawAttrs?: string): string {
     const width = safeNexusCssLength(nexusBbAttribute(rawAttrs, "width") ?? nexusBbAttribute(rawAttrs, "w"));
     const height = safeNexusCssLength(nexusBbAttribute(rawAttrs, "height") ?? nexusBbAttribute(rawAttrs, "h"));
-    const style = [
-        width ? `width: ${width}` : "",
-        height ? `height: ${height}` : ""
-    ].filter(Boolean).join("; ");
+    const style = [width ? `width: ${width}` : "", height ? `height: ${height}` : ""].filter(Boolean).join("; ");
     return style ? ` style="${escapeAttribute(style)}"` : "";
 }
 
 function safeNexusFloat(value?: string): "left" | "right" | "center" {
-    const normalized = decodeHtmlEntities(value ?? "").trim().toLowerCase().replace(/^['"]|['"]$/g, "");
+    const normalized = decodeHtmlEntities(value ?? "")
+        .trim()
+        .toLowerCase()
+        .replace(/^['"]|['"]$/g, "");
     if (normalized === "right" || normalized === "center") {
         return normalized;
     }
@@ -2169,7 +2461,10 @@ function safeNexusFloat(value?: string): "left" | "right" | "center" {
 }
 
 function safeNexusCalloutKind(value?: string): "note" | "info" | "warning" | "important" | "tip" {
-    const normalized = decodeHtmlEntities(value ?? "").trim().toLowerCase().replace(/^['"]|['"]$/g, "");
+    const normalized = decodeHtmlEntities(value ?? "")
+        .trim()
+        .toLowerCase()
+        .replace(/^['"]|['"]$/g, "");
     if (normalized === "info" || normalized === "warning" || normalized === "important" || normalized === "tip") {
         return normalized;
     }
@@ -2193,8 +2488,18 @@ function nexusCalloutLabel(kind: "note" | "info" | "warning" | "important" | "ti
 }
 
 function safeNexusBoxKind(value?: string): "box" | "panel" | "fieldset" | "notice" | "success" | "danger" | "error" {
-    const normalized = decodeHtmlEntities(value ?? "").trim().toLowerCase().replace(/^['"]|['"]$/g, "");
-    if (normalized === "panel" || normalized === "fieldset" || normalized === "notice" || normalized === "success" || normalized === "danger" || normalized === "error") {
+    const normalized = decodeHtmlEntities(value ?? "")
+        .trim()
+        .toLowerCase()
+        .replace(/^['"]|['"]$/g, "");
+    if (
+        normalized === "panel" ||
+        normalized === "fieldset" ||
+        normalized === "notice" ||
+        normalized === "success" ||
+        normalized === "danger" ||
+        normalized === "error"
+    ) {
         return normalized;
     }
 
@@ -2268,7 +2573,10 @@ export function safeNexusUrl(value?: string): string | null {
 }
 
 function safeNexusAlignment(value?: string): "left" | "center" | "right" | "justify" {
-    const alignment = decodeHtmlEntities(value ?? "").trim().toLowerCase().replace(/^['"]|['"]$/g, "");
+    const alignment = decodeHtmlEntities(value ?? "")
+        .trim()
+        .toLowerCase()
+        .replace(/^['"]|['"]$/g, "");
     if (alignment === "justify") {
         return "justify";
     }
@@ -2314,7 +2622,11 @@ function safeNexusFontClass(value?: string): "mono" | "serif" | "sans" | null {
         return null;
     }
 
-    if (/(?:consolas|courier|monaco|menlo|mono|fixed|terminal|cascadia|jetbrains|source code|lucida console|inconsolata)/.test(normalized)) {
+    if (
+        /(?:consolas|courier|monaco|menlo|mono|fixed|terminal|cascadia|jetbrains|source code|lucida console|inconsolata)/.test(
+            normalized
+        )
+    ) {
         return "mono";
     }
 
@@ -2330,7 +2642,9 @@ function safeNexusFontClass(value?: string): "mono" | "serif" | "sans" | null {
 }
 
 function isOrderedNexusListAttr(value?: string): boolean {
-    const attr = decodeHtmlEntities(value ?? "").trim().replace(/^['"]|['"]$/g, "");
+    const attr = decodeHtmlEntities(value ?? "")
+        .trim()
+        .replace(/^['"]|['"]$/g, "");
     if (!attr) {
         return false;
     }
@@ -2340,7 +2654,9 @@ function isOrderedNexusListAttr(value?: string): boolean {
         return false;
     }
 
-    return Boolean(nexusOrderedListType(attr)) || lowered === "number" || lowered === "numbers" || lowered === "numeric";
+    return (
+        Boolean(nexusOrderedListType(attr)) || lowered === "number" || lowered === "numbers" || lowered === "numeric"
+    );
 }
 
 function nexusListMarkerStyle(value: string | undefined, ordered: boolean): string | null {
@@ -2376,7 +2692,14 @@ function nexusOrderedListType(value?: string): "1" | "a" | "A" | "i" | "I" | nul
     const attr = nexusListStyleToken(value);
     const lowered = attr.toLowerCase();
 
-    if (attr === "1" || lowered === "decimal" || lowered === "decimal-leading-zero" || lowered === "number" || lowered === "numbers" || lowered === "numeric") {
+    if (
+        attr === "1" ||
+        lowered === "decimal" ||
+        lowered === "decimal-leading-zero" ||
+        lowered === "number" ||
+        lowered === "numbers" ||
+        lowered === "numeric"
+    ) {
         return "1";
     }
 
@@ -2412,12 +2735,19 @@ function nexusListStyleToken(value?: string): string {
 }
 
 function safeNexusHeadingLevel(value?: string): "1" | "2" | "3" | "4" | "5" | "6" {
-    const level = decodeHtmlEntities(value ?? "").trim().replace(/^['"]|['"]$/g, "");
-    return /^[1-6]$/.test(level) ? level as "1" | "2" | "3" | "4" | "5" | "6" : "3";
+    const level = decodeHtmlEntities(value ?? "")
+        .trim()
+        .replace(/^['"]|['"]$/g, "");
+    return /^[1-6]$/.test(level) ? (level as "1" | "2" | "3" | "4" | "5" | "6") : "3";
 }
 
 function safeNexusIndentLevel(value?: string): 1 | 2 | 3 | 4 {
-    const numeric = Number.parseInt(decodeHtmlEntities(value ?? "").trim().replace(/^['"]|['"]$/g, ""), 10);
+    const numeric = Number.parseInt(
+        decodeHtmlEntities(value ?? "")
+            .trim()
+            .replace(/^['"]|['"]$/g, ""),
+        10
+    );
     if (!Number.isFinite(numeric)) {
         return 1;
     }
@@ -2426,10 +2756,16 @@ function safeNexusIndentLevel(value?: string): 1 | 2 | 3 | 4 {
 }
 
 function nexusOrderedListStart(rawAttrs?: string, attr?: string): number | undefined {
-    const raw = nexusBbAttribute(rawAttrs, "start")
-        ?? nexusBbAttribute(rawAttrs, "value")
-        ?? (attr && /^\d{1,3}$/.test(attr.trim()) ? attr : undefined);
-    const numeric = Number.parseInt(decodeHtmlEntities(raw ?? "").trim().replace(/^['"]|['"]$/g, ""), 10);
+    const raw =
+        nexusBbAttribute(rawAttrs, "start") ??
+        nexusBbAttribute(rawAttrs, "value") ??
+        (attr && /^\d{1,3}$/.test(attr.trim()) ? attr : undefined);
+    const numeric = Number.parseInt(
+        decodeHtmlEntities(raw ?? "")
+            .trim()
+            .replace(/^['"]|['"]$/g, ""),
+        10
+    );
     if (!Number.isFinite(numeric) || numeric <= 1) {
         return undefined;
     }
@@ -2438,7 +2774,12 @@ function nexusOrderedListStart(rawAttrs?: string, attr?: string): number | undef
 }
 
 function safeNexusTableSpan(value?: string): number | undefined {
-    const numeric = Number.parseInt(decodeHtmlEntities(value ?? "").trim().replace(/^['"]|['"]$/g, ""), 10);
+    const numeric = Number.parseInt(
+        decodeHtmlEntities(value ?? "")
+            .trim()
+            .replace(/^['"]|['"]$/g, ""),
+        10
+    );
     if (!Number.isFinite(numeric) || numeric <= 1) {
         return undefined;
     }
@@ -2460,24 +2801,31 @@ function safeNexusMediaUrl(kind: string, attr?: string, text?: string): string |
     return null;
 }
 
-function nexusMediaRenderData(kind: string, rawAttrs?: string, attr?: string, text?: string): { url: string; label: string; inlineLabel: string; urlLabel: string } | null {
+function nexusMediaRenderData(
+    kind: string,
+    rawAttrs?: string,
+    attr?: string,
+    text?: string
+): { url: string; label: string; inlineLabel: string; urlLabel: string } | null {
     const tag = kind.toLowerCase();
-    const rawUrl = nexusBbAttribute(rawAttrs, "src")
-        ?? nexusBbAttribute(rawAttrs, "url")
-        ?? nexusBbAttribute(rawAttrs, "href")
-        ?? nexusBbAttribute(rawAttrs, "data")
-        ?? (safeNexusUrl(attr) || (tag === "youtube" && /^[a-z0-9_-]{6,32}$/i.test(attr ?? "")) ? attr : undefined);
+    const rawUrl =
+        nexusBbAttribute(rawAttrs, "src") ??
+        nexusBbAttribute(rawAttrs, "url") ??
+        nexusBbAttribute(rawAttrs, "href") ??
+        nexusBbAttribute(rawAttrs, "data") ??
+        (safeNexusUrl(attr) || (tag === "youtube" && /^[a-z0-9_-]{6,32}$/i.test(attr ?? "")) ? attr : undefined);
     const url = safeNexusMediaUrl(tag, rawUrl, text);
     if (!url) {
         return null;
     }
 
-    const label = safeNexusLabel(
-        nexusBbAttribute(rawAttrs, "title")
-        ?? nexusBbAttribute(rawAttrs, "label")
-        ?? nexusBbAttribute(rawAttrs, "name")
-        ?? ""
-    ) || (tag === "youtube" ? "YouTube Video" : tag === "video" ? "Video" : "Media");
+    const label =
+        safeNexusLabel(
+            nexusBbAttribute(rawAttrs, "title") ??
+                nexusBbAttribute(rawAttrs, "label") ??
+                nexusBbAttribute(rawAttrs, "name") ??
+                ""
+        ) || (tag === "youtube" ? "YouTube Video" : tag === "video" ? "Video" : "Media");
     const inlineLabel = `Open ${label}`;
     let urlLabel: string;
     try {
@@ -2575,19 +2923,51 @@ function nexusSizeClass(value?: string): string {
             return "nexus-rich-size-medium";
         }
 
-        if (looksLikePercent ? numeric <= 75 : looksLikeRelative ? numeric <= 0.8 : looksLikePixels ? numeric <= 9 : numeric <= 0.85) {
+        if (
+            looksLikePercent
+                ? numeric <= 75
+                : looksLikeRelative
+                  ? numeric <= 0.8
+                  : looksLikePixels
+                    ? numeric <= 9
+                    : numeric <= 0.85
+        ) {
             return "nexus-rich-size-tiny";
         }
 
-        if (looksLikePercent ? numeric <= 90 : looksLikeRelative ? numeric < 1 : looksLikePixels ? numeric <= 11 : numeric <= 2) {
+        if (
+            looksLikePercent
+                ? numeric <= 90
+                : looksLikeRelative
+                  ? numeric < 1
+                  : looksLikePixels
+                    ? numeric <= 11
+                    : numeric <= 2
+        ) {
             return "nexus-rich-size-small";
         }
 
-        if (looksLikePercent ? numeric >= 150 : looksLikeRelative ? numeric >= 1.55 : looksLikePixels ? numeric >= 24 : numeric >= 1.45) {
+        if (
+            looksLikePercent
+                ? numeric >= 150
+                : looksLikeRelative
+                  ? numeric >= 1.55
+                  : looksLikePixels
+                    ? numeric >= 24
+                    : numeric >= 1.45
+        ) {
             return "nexus-rich-size-xlarge";
         }
 
-        if (looksLikePercent ? numeric >= 115 : looksLikeRelative ? numeric >= 1.2 : looksLikePixels ? numeric >= 18 : numeric >= 5) {
+        if (
+            looksLikePercent
+                ? numeric >= 115
+                : looksLikeRelative
+                  ? numeric >= 1.2
+                  : looksLikePixels
+                    ? numeric >= 18
+                    : numeric >= 5
+        ) {
             return "nexus-rich-size-large";
         }
     }
@@ -2600,7 +2980,7 @@ function decodeHtmlEntities(value: string): string {
         .replace(/&#x([0-9a-f]+);/gi, (_match, hex: string) => decodeNumericEntity(Number.parseInt(hex, 16)))
         .replace(/&#(\d+);/g, (_match, decimal: string) => decodeNumericEntity(Number.parseInt(decimal, 10)))
         .replace(/&nbsp;/gi, " ")
-        .replace(/&quot;/gi, "\"")
+        .replace(/&quot;/gi, '"')
         .replace(/&#39;/g, "'")
         .replace(/&apos;/gi, "'")
         .replace(/&#92;/g, "\\")

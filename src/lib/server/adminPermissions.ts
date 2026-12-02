@@ -23,7 +23,13 @@ export type AdminPolicy = {
 };
 
 /** One entry of the node catalog Admin writes to permission-nodes.json on every start. */
-export type PermissionNode = { node: string; group: string; description: string; sensitive: boolean; hostOnly: boolean };
+export type PermissionNode = {
+    node: string;
+    group: string;
+    description: string;
+    sensitive: boolean;
+    hostOnly: boolean;
+};
 
 /** Admin's verdict on the file it last read, from permissions-status.json. */
 export type AdminPermissionsStatus = {
@@ -53,18 +59,30 @@ export type AdminPermissionsState = {
 
 export type AdminPolicyCheck = { problems: string[]; warnings: string[] };
 
-export type AdminPermissionsSave = { changed: boolean; revision: string; backupPath: string | null; state: AdminPermissionsState };
+export type AdminPermissionsSave = {
+    changed: boolean;
+    revision: string;
+    backupPath: string | null;
+    state: AdminPermissionsState;
+};
 
 export function readAdminPermissions(executable: string, installationId: string): Promise<AdminPermissionsState> {
     return invoke("read_admin_permissions", { executable, installationId });
 }
 
-export function checkAdminPermissions(executable: string, installationId: string, policy: AdminPolicy): Promise<AdminPolicyCheck> {
+export function checkAdminPermissions(
+    executable: string,
+    installationId: string,
+    policy: AdminPolicy
+): Promise<AdminPolicyCheck> {
     return invoke("check_admin_permissions", { executable, installationId, policy });
 }
 
 export function writeAdminPermissions(
-    executable: string, installationId: string, expectedRevision: string, policy: AdminPolicy
+    executable: string,
+    installationId: string,
+    expectedRevision: string,
+    policy: AdminPolicy
 ): Promise<AdminPermissionsSave> {
     return invoke("write_admin_permissions", { executable, installationId, expectedRevision, policy });
 }

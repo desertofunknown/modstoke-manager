@@ -1,7 +1,7 @@
 import * as path from "@tauri-apps/api/path";
 import { gameExePath, getDirectoryPath, isPathValid } from "../store";
 import { get } from "svelte/store";
-import * as fs from "@tauri-apps/plugin-fs"
+import * as fs from "@tauri-apps/plugin-fs";
 
 export type LoaderType = "redloader-mod" | "redloader-library" | "bepinex-plugin";
 export type InstallSource = "native" | "vortex" | "manual";
@@ -62,15 +62,15 @@ export function mayHaveChildren(entry: fs.DirEntry): boolean {
 }
 
 export async function scanInstalledInventory(root?: string): Promise<InstalledInventoryEntry[]> {
-    const gameRoot = root ?? await getDirectoryPath();
+    const gameRoot = root ?? (await getDirectoryPath());
     // A game folder outside the fs scope must fail here, not look like an empty one below.
     await fs.exists(gameRoot);
     const vortex = await readVortexDeployment(gameRoot);
     const entries: InstalledInventoryEntry[] = [];
 
-    entries.push(...await scanRedLoaderRoot(gameRoot, "Mods", vortex));
-    entries.push(...await scanRedLoaderRoot(gameRoot, "Libs", vortex));
-    entries.push(...await scanBepInExPlugins(gameRoot, vortex));
+    entries.push(...(await scanRedLoaderRoot(gameRoot, "Mods", vortex)));
+    entries.push(...(await scanRedLoaderRoot(gameRoot, "Libs", vortex)));
+    entries.push(...(await scanBepInExPlugins(gameRoot, vortex)));
 
     entries.sort((a, b) => a.name.localeCompare(b.name));
     return entries;
@@ -85,7 +85,7 @@ export async function readVortexDeployment(gameRoot: string): Promise<VortexDepl
 
     try {
         const deploymentPath = await path.join(gameRoot, "vortex.deployment.json");
-        if (!await fs.exists(deploymentPath)) {
+        if (!(await fs.exists(deploymentPath))) {
             return deployment;
         }
 
@@ -121,7 +121,8 @@ export function findMatchingInstall(
     entries: InstalledInventoryEntry[],
     name: string | null | undefined,
     nexusModId?: string | number | null,
-    aliases: string[] = []): InstalledInventoryEntry | null {
+    aliases: string[] = []
+): InstalledInventoryEntry | null {
     const nexusId = nexusModId?.toString();
     if (nexusId) {
         const exactMatch = entries.find(entry => entry.nexusModId === nexusId);
@@ -132,9 +133,11 @@ export function findMatchingInstall(
 
     const candidateKeys = buildMatchKeys(name, ...aliases);
 
-    return entries.find(entry =>
-        (!nexusId || !entry.nexusModId)
-        && entry.matchKeys.some(key => candidateKeys.includes(key))) ?? null;
+    return (
+        entries.find(
+            entry => (!nexusId || !entry.nexusModId) && entry.matchKeys.some(key => candidateKeys.includes(key))
+        ) ?? null
+    );
 }
 
 export function describeInstallSource(entry: InstalledInventoryEntry | null | undefined): string {
@@ -156,8 +159,7 @@ export function describeInstallSource(entry: InstalledInventoryEntry | null | un
 export async function assertCurrentGameRoot(gameRoot: string): Promise<void> {
     const exePath = get(gameExePath);
     const selectedRoot = await getDirectoryPath();
-    if (!get(isPathValid) || exePath !== get(gameExePath)
-        || normalizePath(gameRoot) !== normalizePath(selectedRoot)) {
+    if (!get(isPathValid) || exePath !== get(gameExePath) || normalizePath(gameRoot) !== normalizePath(selectedRoot)) {
         throw new Error("The selected game folder has changed. Refresh the installed mods before changing this mod.");
     }
 }
@@ -166,11 +168,16 @@ export async function setInventoryEntryEnabled(entry: InstalledInventoryEntry, s
     await assertCurrentGameRoot(entry.gameRoot);
     const gameRoot = entry.gameRoot;
     if (entry.installSource === "vortex") {
-        throw new Error("This mod is managed by Vortex. Use Vortex to enable or disable it so deployment metadata stays consistent.");
+        throw new Error(
+            "This mod is managed by Vortex. Use Vortex to enable or disable it so deployment metadata stays consistent."
+        );
     }
 
-    if (entry.loaderType === "bepinex-plugin" && entry.packagePath
-        && normalizePath(entry.packagePath).includes("/_disabled/")) {
+    if (
+        entry.loaderType === "bepinex-plugin" &&
+        entry.packagePath &&
+        normalizePath(entry.packagePath).includes("/_disabled/")
+    ) {
         if (!shouldEnable) {
             return;
         }
@@ -193,7 +200,7 @@ export async function setInventoryEntryEnabled(entry: InstalledInventoryEntry, s
         const enabledAssemblyPath = entry.assemblyPath.replace(/\.disabled$/i, ".dll");
         const disabledAssemblyPath = entry.assemblyPath.replace(/\.dll$/i, ".disabled");
 
-        if (shouldEnable && await fs.exists(disabledAssemblyPath)) {
+        if (shouldEnable && (await fs.exists(disabledAssemblyPath))) {
             await fs.rename(disabledAssemblyPath, enabledAssemblyPath);
             if (entry.packagePath === entry.assemblyPath) {
                 entry.packagePath = enabledAssemblyPath;
@@ -203,7 +210,7 @@ export async function setInventoryEntryEnabled(entry: InstalledInventoryEntry, s
             return;
         }
 
-        if (!shouldEnable && await fs.exists(enabledAssemblyPath)) {
+        if (!shouldEnable && (await fs.exists(enabledAssemblyPath))) {
             await fs.rename(enabledAssemblyPath, disabledAssemblyPath);
             if (entry.packagePath === entry.assemblyPath) {
                 entry.packagePath = disabledAssemblyPath;
@@ -220,17 +227,18 @@ export async function setInventoryEntryEnabled(entry: InstalledInventoryEntry, s
     }
 
     const packageName = await path.basename(entry.packagePath);
-    const rootPath = entry.expectedLocation === "Libs"
-        ? await path.join(gameRoot, "Libs")
-        : entry.expectedLocation === "BepInEx/plugins"
-            ? await path.join(gameRoot, "BepInEx", "plugins")
-            : await path.join(gameRoot, "Mods");
+    const rootPath =
+        entry.expectedLocation === "Libs"
+            ? await path.join(gameRoot, "Libs")
+            : entry.expectedLocation === "BepInEx/plugins"
+              ? await path.join(gameRoot, "BepInEx", "plugins")
+              : await path.join(gameRoot, "Mods");
     const enabledPackagePath = isDisabledPath(entry.packagePath)
         ? await path.join(rootPath, packageName)
         : entry.packagePath;
     const disabledPackagePath = await path.join(rootPath, "_Disabled", packageName);
 
-    if (shouldEnable && await fs.exists(disabledPackagePath)) {
+    if (shouldEnable && (await fs.exists(disabledPackagePath))) {
         await fs.mkdir(rootPath, { recursive: true });
         await fs.rename(disabledPackagePath, enabledPackagePath);
         entry.packagePath = enabledPackagePath;
@@ -238,7 +246,7 @@ export async function setInventoryEntryEnabled(entry: InstalledInventoryEntry, s
         return;
     }
 
-    if (!shouldEnable && await fs.exists(enabledPackagePath)) {
+    if (!shouldEnable && (await fs.exists(enabledPackagePath))) {
         const disabledParent = await path.dirname(disabledPackagePath);
         await fs.mkdir(disabledParent, { recursive: true });
         await fs.rename(enabledPackagePath, disabledPackagePath);
@@ -250,7 +258,8 @@ export async function setInventoryEntryEnabled(entry: InstalledInventoryEntry, s
 async function scanRedLoaderRoot(
     gameRoot: string,
     rootName: "Mods" | "Libs",
-    vortex: VortexDeployment): Promise<InstalledInventoryEntry[]> {
+    vortex: VortexDeployment
+): Promise<InstalledInventoryEntry[]> {
     const rootPath = await path.join(gameRoot, rootName);
     const manifestFolders = await findManifestFolders(rootPath);
     const entries: InstalledInventoryEntry[] = [];
@@ -263,9 +272,7 @@ async function scanRedLoaderRoot(
         const manifestPath = await path.join(folderPath, "manifest.json");
         const manifest = await readManifest(manifestPath);
         const manifestType = manifest.type ?? (rootName === "Libs" ? "Library" : "Mod");
-        const loaderType: LoaderType = manifestType.toLowerCase() === "library"
-            ? "redloader-library"
-            : "redloader-mod";
+        const loaderType: LoaderType = manifestType.toLowerCase() === "library" ? "redloader-library" : "redloader-mod";
         const assemblyPath = await findRedLoaderAssembly(folderPath);
         const source = await classifySource(gameRoot, folderPath, assemblyPath, loaderType, vortex);
         const packageName = await path.basename(folderPath);
@@ -300,7 +307,7 @@ async function scanBepInExPlugins(gameRoot: string, vortex: VortexDeployment): P
     const pluginRoot = await path.join(gameRoot, "BepInEx", "plugins");
     const entries: InstalledInventoryEntry[] = [];
 
-    if (!await linkedExists(pluginRoot)) {
+    if (!(await linkedExists(pluginRoot))) {
         return entries;
     }
 
@@ -328,7 +335,14 @@ async function scanBepInExPlugins(gameRoot: string, vortex: VortexDeployment): P
             enabled: !isDisabledPath(packagePath) && !isDisabledPath(assemblyPath),
             packagePath,
             assemblyPath,
-            matchKeys: buildMatchKeys(assemblyName, packageName, undefined, assemblyPath, source.vortexPackage, source.nexusModId)
+            matchKeys: buildMatchKeys(
+                assemblyName,
+                packageName,
+                undefined,
+                assemblyPath,
+                source.vortexPackage,
+                source.nexusModId
+            )
         });
     }
 
@@ -336,7 +350,7 @@ async function scanBepInExPlugins(gameRoot: string, vortex: VortexDeployment): P
 }
 
 async function findManifestFolders(rootPath: string, depth: number = 0): Promise<string[]> {
-    if (depth > MAX_SCAN_DEPTH || !await linkedExists(rootPath)) {
+    if (depth > MAX_SCAN_DEPTH || !(await linkedExists(rootPath))) {
         return [];
     }
 
@@ -356,18 +370,28 @@ async function findManifestFolders(rootPath: string, depth: number = 0): Promise
             continue;
         }
 
-        if (depth === MAX_SCAN_DEPTH || !mayHaveChildren(file) || name.startsWith(".") || name.endsWith(".dll") || name.endsWith(".disabled")) {
+        if (
+            depth === MAX_SCAN_DEPTH ||
+            !mayHaveChildren(file) ||
+            name.startsWith(".") ||
+            name.endsWith(".dll") ||
+            name.endsWith(".disabled")
+        ) {
             continue;
         }
 
-        results.push(...await findManifestFolders(filePath, depth + 1));
+        results.push(...(await findManifestFolders(filePath, depth + 1)));
     }
 
     return results;
 }
 
-async function findFiles(rootPath: string, predicate: (fileName: string) => boolean, depth: number = 0): Promise<string[]> {
-    if (depth > MAX_SCAN_DEPTH || !await linkedExists(rootPath)) {
+async function findFiles(
+    rootPath: string,
+    predicate: (fileName: string) => boolean,
+    depth: number = 0
+): Promise<string[]> {
+    if (depth > MAX_SCAN_DEPTH || !(await linkedExists(rootPath))) {
         return [];
     }
 
@@ -387,7 +411,7 @@ async function findFiles(rootPath: string, predicate: (fileName: string) => bool
         }
 
         if (mayHaveChildren(file) && !file.name.startsWith(".") && !file.name.toLowerCase().endsWith(".dll")) {
-            results.push(...await findFiles(filePath, predicate, depth + 1));
+            results.push(...(await findFiles(filePath, predicate, depth + 1)));
         }
     }
 
@@ -417,7 +441,11 @@ async function findRedLoaderAssembly(packagePath: string): Promise<string | null
         return siblingDisabled;
     }
 
-    const nested = await findFiles(packagePath, file => file.toLowerCase().endsWith(".dll") || file.toLowerCase().endsWith(".disabled"), 0);
+    const nested = await findFiles(
+        packagePath,
+        file => file.toLowerCase().endsWith(".dll") || file.toLowerCase().endsWith(".disabled"),
+        0
+    );
     return nested[0] ?? null;
 }
 
@@ -426,9 +454,11 @@ async function classifySource(
     packagePath: string,
     assemblyPath: string | null,
     loaderType: LoaderType,
-    vortex: VortexDeployment): Promise<{ installSource: InstallSource; store: string; vortexPackage?: string; nexusModId?: string }> {
-    const vortexPackage = findVortexPackage(gameRoot, packagePath, vortex) ?? findVortexPackage(gameRoot, assemblyPath, vortex);
-    if (vortexPackage || await hasVortexMarker(packagePath)) {
+    vortex: VortexDeployment
+): Promise<{ installSource: InstallSource; store: string; vortexPackage?: string; nexusModId?: string }> {
+    const vortexPackage =
+        findVortexPackage(gameRoot, packagePath, vortex) ?? findVortexPackage(gameRoot, assemblyPath, vortex);
+    if (vortexPackage || (await hasVortexMarker(packagePath))) {
         const packageName = vortexPackage ?? "Vortex package";
         return {
             installSource: "vortex",
@@ -451,7 +481,11 @@ async function classifySource(
     };
 }
 
-function findVortexPackage(gameRoot: string, absolutePath: string | null | undefined, vortex: VortexDeployment): string | null {
+function findVortexPackage(
+    gameRoot: string,
+    absolutePath: string | null | undefined,
+    vortex: VortexDeployment
+): string | null {
     if (!absolutePath || !vortex.detected) {
         return null;
     }
@@ -492,7 +526,7 @@ function findVortexPackage(gameRoot: string, absolutePath: string | null | undef
 }
 
 async function hasVortexMarker(packagePath: string | null | undefined, depth: number = 0): Promise<boolean> {
-    if (!packagePath || depth > 3 || !await linkedExists(packagePath)) {
+    if (!packagePath || depth > 3 || !(await linkedExists(packagePath))) {
         return false;
     }
 
@@ -538,9 +572,7 @@ async function resolveBepInExPackagePath(pluginRoot: string, assemblyPath: strin
 
     const segments = relative.split(/[\\/]/);
     if (segments[0] === "_disabled") {
-        return segments.length === 2
-            ? assemblyPath
-            : await path.join(pluginRoot, segments[0], segments[1]);
+        return segments.length === 2 ? assemblyPath : await path.join(pluginRoot, segments[0], segments[1]);
     }
 
     return await path.join(pluginRoot, segments[0]);
@@ -548,7 +580,9 @@ async function resolveBepInExPackagePath(pluginRoot: string, assemblyPath: strin
 
 function buildMatchKeys(...values: Array<string | null | undefined>): string[] {
     const keys = values
-        .flatMap(value => value ? [value, stripVortexPackageNoise(value), stripExtension(value.split(/[\\/]/).pop() ?? value)] : [])
+        .flatMap(value =>
+            value ? [value, stripVortexPackageNoise(value), stripExtension(value.split(/[\\/]/).pop() ?? value)] : []
+        )
         .flatMap(value => [value, value.replace(/['’]s\b/gi, "")])
         .map(normalizeMatchKey)
         .filter(key => key.length > 0);

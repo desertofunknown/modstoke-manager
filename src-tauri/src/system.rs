@@ -1,7 +1,7 @@
 use crate::hashing::sha256_reader;
 use std::ffi::OsStr;
-use std::path::{Component, Path, Prefix};
 use std::fs::File;
+use std::path::{Component, Path, Prefix};
 use windows::{
     core::PCWSTR,
     Win32::{Foundation::HWND, UI::Shell::ShellExecuteW},
@@ -38,9 +38,22 @@ pub fn sha256_file(path: String) -> Result<String, String> {
 // for the shell.
 pub fn shell_execute(verb: &str, target: &OsStr) -> Result<(), ()> {
     const SW_SHOWNORMAL: i32 = 1;
-    let result = unsafe { ShellExecuteW(HWND::default(), verb, target, PCWSTR::default(), PCWSTR::default(), SW_SHOWNORMAL) };
+    let result = unsafe {
+        ShellExecuteW(
+            HWND::default(),
+            verb,
+            target,
+            PCWSTR::default(),
+            PCWSTR::default(),
+            SW_SHOWNORMAL,
+        )
+    };
     // Values above 32 mean success.
-    if result.0 > 32 { Ok(()) } else { Err(()) }
+    if result.0 > 32 {
+        Ok(())
+    } else {
+        Err(())
+    }
 }
 
 // Only an existing folder on a local or mapped drive is opened. The explore verb has no meaning
@@ -52,5 +65,6 @@ pub fn open_folder(path: String) -> Result<(), String> {
     if !on_drive || !folder.is_absolute() || !folder.is_dir() {
         return Err("This folder is unavailable.".into());
     }
-    shell_execute("explore", folder.as_os_str()).map_err(|_| "Windows Explorer could not open this folder.".into())
+    shell_execute("explore", folder.as_os_str())
+        .map_err(|_| "Windows Explorer could not open this folder.".into())
 }
