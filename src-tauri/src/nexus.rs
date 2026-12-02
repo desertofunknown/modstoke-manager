@@ -14,6 +14,12 @@ pub(crate) const NEXUS_USER_AGENT: &str = concat!(
 pub(crate) const NEXUS_APPLICATION_NAME: &str = "Modstoke";
 pub(crate) const NEXUS_APPLICATION_VERSION: &str = env!("CARGO_PKG_VERSION");
 
+// Once Nexus answers 429, nothing more is sent to its API until the time it gave. When it gives
+// none that can be read, an hour is waited, which is the shorter of its two limits.
+static RATE_LIMITED_UNTIL: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+const RATE_LIMIT_DEFAULT_WAIT: std::time::Duration = std::time::Duration::from_secs(60 * 60);
+const RATE_LIMIT_LONGEST_WAIT: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
+
 #[derive(Serialize)]
 pub struct NexusUser {
     user_id: Option<u64>,
@@ -309,18 +315,23 @@ pub async fn nexus_fetch_file_dependencies(
     if let Some(version_id) = supplied_version_id {
         match nexus_request_dependencies_for_version(&client, version_id).await {
             Ok(result) => return Ok(result),
+            Err(error) if rate_limit_wait().is_some() => return Err(error),
             Err(error) => failures.push(error),
         }
     }
 
+    // A second way to the same answer, for a version ID that Nexus no longer knows. Never after
+    // a 429: that ends the lookup above.
     match nexus_resolve_v3_mod_file_version_id(&client, file_id).await {
         Ok(version_id) if Some(version_id.as_str()) != supplied_version_id => {
             match nexus_request_dependencies_for_version(&client, &version_id).await {
                 Ok(result) => return Ok(result),
+                Err(error) if rate_limit_wait().is_some() => return Err(error),
                 Err(error) => failures.push(error),
             }
         }
         Ok(_) => {}
+        Err(error) if rate_limit_wait().is_some() => return Err(error),
         Err(error) => failures.push(error),
     }
 
@@ -353,6 +364,7 @@ async fn nexus_request_dependencies_for_version(
                 }
                 first_empty_result.get_or_insert(result);
             }
+            Err(error) if rate_limit_wait().is_some() => return Err(error),
             Err(error) => failures.push(error),
         }
     }
@@ -430,11 +442,7 @@ async fn nexus_resolve_v3_mod_file_version_id(
         "{NEXUS_API_BASE}/v3/games/{NEXUS_GAME_DOMAIN}/mod-file-versions/{game_scoped_file_id}"
     );
     let context = format!("Version lookup for game file {game_scoped_file_id}");
-    let response = client
-        .get(url)
-        .send()
-        .await
-        .map_err(|error| format!("{context} failed: {error}"))?;
+    let response = nexus_dispatch(client.get(url), &context).await?;
 
     if !response.status().is_success() {
         return Err(format!("{context} failed: {}", response.status()));
@@ -465,11 +473,7 @@ async fn nexus_request_dependency_route(
         .extend(["v3", "mod-file-versions", version_id, "dependencies"])
         .extend(route.split('/'));
     let context = format!("Dependencies ({route}) for version {version_id}");
-    let response = client
-        .get(url)
-        .send()
-        .await
-        .map_err(|error| format!("{context} failed: {error}"))?;
+    let response = nexus_dispatch(client.get(url), &context).await?;
     let rate_limit = read_rate_limit(response.headers());
 
     if !response.status().is_success() {
@@ -655,7 +659,7 @@ async fn nexus_send(
     request: reqwest::RequestBuilder,
     context: &str,
 ) -> Result<(reqwest::Response, NexusRateLimit), String> {
-    let response = request.send().await.map_err(|e| e.to_string())?;
+    let response = nexus_dispatch(request, context).await?;
     let rate_limit = read_rate_limit(response.headers());
 
     if response.status() == reqwest::StatusCode::UNAUTHORIZED {
@@ -667,6 +671,82 @@ async fn nexus_send(
     }
 
     Ok((response, rate_limit))
+}
+
+// Every request to the Nexus API goes out through here, so a 429 on one stops them all.
+async fn nexus_dispatch(
+    request: reqwest::RequestBuilder,
+    context: &str,
+) -> Result<reqwest::Response, String> {
+    if let Some(wait) = rate_limit_wait() {
+        return Err(rate_limited_message(context, wait));
+    }
+
+    let response = request
+        .send()
+        .await
+        .map_err(|error| format!("{context} failed: {error}"))?;
+    if response.status() == reqwest::StatusCode::TOO_MANY_REQUESTS {
+        let wait = rate_limit_cooldown(response.headers());
+        *RATE_LIMITED_UNTIL.lock().unwrap() = Some(std::time::Instant::now() + wait);
+        return Err(rate_limited_message(context, wait));
+    }
+
+    Ok(response)
+}
+
+fn rate_limit_wait() -> Option<std::time::Duration> {
+    let until = (*RATE_LIMITED_UNTIL.lock().unwrap())?;
+    until
+        .checked_duration_since(std::time::Instant::now())
+        .filter(|wait| !wait.is_zero())
+}
+
+fn rate_limited_message(context: &str, wait: std::time::Duration) -> String {
+    let minutes = wait.as_secs().div_ceil(60).max(1);
+    format!("{context} was not sent: Nexus Mods has asked this app to wait. Its limit resets in about {minutes} min.")
+}
+
+// How long Nexus wants: its Retry-After, or else the reset time of the limit that ran out.
+fn rate_limit_cooldown(headers: &HeaderMap) -> std::time::Duration {
+    let seconds = read_header(headers, "Retry-After")
+        .and_then(|value| value.trim().parse::<u64>().ok())
+        .or_else(|| {
+            let daily_spent = read_header(headers, "X-RL-Daily-Remaining").as_deref().map(str::trim) == Some("0");
+            let reset = if daily_spent { "X-RL-Daily-Reset" } else { "X-RL-Hourly-Reset" };
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .ok()?
+                .as_secs();
+            utc_seconds(&read_header(headers, reset)?)?.checked_sub(now)
+        });
+
+    seconds
+        .map(std::time::Duration::from_secs)
+        .unwrap_or(RATE_LIMIT_DEFAULT_WAIT)
+        .clamp(std::time::Duration::from_secs(60), RATE_LIMIT_LONGEST_WAIT)
+}
+
+// Seconds since 1970 for a time written as Nexus writes its resets, 2019-02-01T12:00:00+00:00.
+fn utc_seconds(stamp: &str) -> Option<u64> {
+    let stamp = stamp.trim();
+    let (date, rest) = stamp.split_once(['T', ' '])?;
+    let clock = rest.strip_suffix("+00:00").or_else(|| rest.strip_suffix('Z'))?;
+    let mut date = date.splitn(3, '-').map(|part| part.parse::<u64>().ok());
+    let (year, month, day) = (date.next()??, date.next()??, date.next()??);
+    let mut clock = clock.splitn(3, ':').map(|part| part.split('.').next()?.parse::<u64>().ok());
+    let (hour, minute, second) = (clock.next()??, clock.next()??, clock.next()??);
+    if year < 1970 || !(1..=12).contains(&month) || !(1..=31).contains(&day) {
+        return None;
+    }
+
+    // Days since 1970 in the proleptic Gregorian calendar, counting years from March.
+    let year = if month <= 2 { year - 1 } else { year };
+    let era_year = year % 400;
+    let year_day = (153 * (if month > 2 { month - 3 } else { month + 9 }) + 2) / 5 + day - 1;
+    let era_day = era_year * 365 + era_year / 4 - era_year / 100 + year_day;
+    let days = (year / 400) * 146_097 + era_day - 719_468;
+    Some(days * 86_400 + hour * 3_600 + minute * 60 + second)
 }
 
 async fn nexus_json(
@@ -710,15 +790,4 @@ async fn read_json_or_empty(response: reqwest::Response) -> Result<serde_json::V
 
 async fn require_nexus_token() -> Result<String, String> {
     crate::nexus_auth::access_token().await?.ok_or_else(|| "Sign in with Nexus Mods first.".to_string())
-}
-
-// Hands a Nexus file link to the mod manager the player registered for nxm links, such as Vortex.
-#[tauri::command]
-pub fn open_nxm_link(url: String) -> Result<(), String> {
-    let link = regex::Regex::new(r"^nxm://sonsoftheforest/mods/\d{1,10}/files/\d{1,12}$").unwrap();
-    if !link.is_match(&url) {
-        return Err("This is not a Sons of the Forest file link from Nexus Mods.".into());
-    }
-    crate::system::shell_execute("open", std::ffi::OsStr::new(&url))
-        .map_err(|_| "No program is registered for Nexus download links. Install Vortex or another mod manager that handles them.".into())
 }

@@ -131,7 +131,6 @@ pub fn run() {
             server::directory::join_community_server,
             unzip_handler,
             downloads::download_to_cache,
-            nexus::open_nxm_link,
             steam::launch_game_through_steam,
             system::open_folder,
             mod_profile::read_mod_profile,

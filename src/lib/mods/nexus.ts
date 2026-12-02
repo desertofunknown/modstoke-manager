@@ -800,8 +800,10 @@ export function getNexusModDownloadUrl(mod: NexusMod): string {
     return `${getNexusModPageUrl(mod)}?tab=files`;
 }
 
-export function getNexusNxmUrl(mod: NexusMod, file: NexusModFile): string {
-    return `nxm://sonsoftheforest/mods/${mod.mod_id}/files/${file.file_id}`;
+// Nexus's own page for one file. Its mod manager download button issues the link Vortex needs,
+// with Nexus's authorization for that person and download.
+export function getNexusFileDownloadUrl(mod: NexusMod, file: NexusModFile): string {
+    return `${getNexusModPageUrl(mod)}?tab=files&file_id=${file.file_id}&nmm=1`;
 }
 
 export function pickRecommendedNexusFile(files: NexusModFile[]): NexusModFile | null {

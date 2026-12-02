@@ -24,7 +24,7 @@
         fetchNexusUserEndorsements,
         fetchNexusUserTrackedMods,
         finishNexusSignInWithCode,
-        getNexusNxmUrl,
+        getNexusFileDownloadUrl,
         getNexusModDownloadUrl,
         getNexusModPageUrl,
         getNexusSession,
@@ -86,7 +86,6 @@
     import type { SourceSummary } from "../lib/mods/sourceSummary";
     import * as dialog from "@tauri-apps/plugin-dialog"
     import * as shell from "@tauri-apps/plugin-shell"
-    import { invoke } from "@tauri-apps/api/core";
     import { dirname } from "@tauri-apps/api/path";
     import { openFolder } from "../lib/utils";
 
@@ -307,10 +306,6 @@
     let deploymentChecklistItems: DeploymentChecklistItem[] = [];
     let selectedInstallPlacement: InstallPlacement = "auto";
     let selectedInstallActionButtonLabel = "Choose File";
-    let selectedNxmUrl = "";
-    let lastSelectedNxmUrl = "";
-    let nxmCopyState = "";
-    let nxmCopyResetTimer: number | null = null;
     let activeNexusActionId: number | null = null;
     let activeNexusEndorseId: number | null = null;
     let activeNexusTrackId: number | null = null;
@@ -717,11 +712,6 @@
         selectedFileChangelogHtml = renderOptionalNexusRichText(selectedNexusFile?.changelog_html);
         selectedFileNotesAvailable = Boolean(selectedFileDescriptionHtml || selectedFileChangelogHtml);
     }
-    $: selectedNxmUrl = selectedMod && selectedNexusFile ? getNexusNxmUrl(selectedMod, selectedNexusFile) : "";
-    $: if (selectedNxmUrl !== lastSelectedNxmUrl) {
-        lastSelectedNxmUrl = selectedNxmUrl;
-        clearNxmCopyFeedback();
-    }
     $: {
         catalogMode;
         nexusSearchTerm;
@@ -814,7 +804,6 @@
         stopSignInStaleListener?.();
         stopSignInReceivedListener?.();
         cleanupManualRefreshCooldown();
-        clearNxmCopyFeedback();
         cleanupNexusLayoutObserver();
     });
 
@@ -1092,7 +1081,6 @@
         activeNexusEndorseId = null;
         activeNexusTrackId = null;
         activeNexusActionId = null;
-        clearNxmCopyFeedback();
     }
 
     function cacheableNexusCatalogMod(mod: NexusMod): NexusMod {
@@ -1748,13 +1736,8 @@
         await shell.open("https://www.nexusmods.com/games/sonsoftheforest");
     }
 
-    // Nexus file links go to the registered mod manager; web links open in the browser.
     async function openExternalTarget(target: string) {
-        if (target.startsWith("nxm://")) {
-            await invoke("open_nxm_link", { url: target });
-        } else {
-            await shell.open(target);
-        }
+        await shell.open(target);
     }
 
     async function openVortexStaging() {
@@ -2340,7 +2323,6 @@
         clearNestedDependencyCheck();
         selectedChangelogs = [];
         detailBackStack = [];
-        clearNxmCopyFeedback();
     }
 
     async function openPreviousDetail() {
@@ -2562,79 +2544,6 @@
         ];
     }
 
-    async function copySelectedNxmLink() {
-        if (!selectedNxmUrl) {
-            return;
-        }
-
-        try {
-            await copyTextToClipboard(selectedNxmUrl);
-            nxmCopyState = "Copied";
-        } catch (error) {
-            nxmCopyState = "Copy failed";
-            await dialog.message(`Could not copy automatically.\n\n${selectedNxmUrl}\n\n${error}`, {
-                title: "Vortex link",
-                kind: "info"
-            });
-        }
-
-        scheduleNxmCopyFeedbackReset();
-    }
-
-    async function copyTextToClipboard(value: string) {
-        if (copyTextWithSelection(value)) {
-            return;
-        }
-
-        if (navigator.clipboard?.writeText) {
-            await navigator.clipboard.writeText(value);
-            return;
-        }
-
-        throw new Error("Clipboard API is unavailable.");
-    }
-
-    function copyTextWithSelection(value: string): boolean {
-        const activeElement = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-        const textArea = document.createElement("textarea");
-        textArea.value = value;
-        textArea.setAttribute("readonly", "");
-        textArea.style.left = "-9999px";
-        textArea.style.opacity = "0";
-        textArea.style.position = "fixed";
-        textArea.style.top = "0";
-        document.body.appendChild(textArea);
-        textArea.focus();
-        textArea.select();
-
-        try {
-            return document.execCommand("copy");
-        } finally {
-            document.body.removeChild(textArea);
-            activeElement?.focus();
-        }
-    }
-
-    function scheduleNxmCopyFeedbackReset() {
-        if (nxmCopyResetTimer !== null) {
-            window.clearTimeout(nxmCopyResetTimer);
-        }
-
-        nxmCopyResetTimer = window.setTimeout(() => {
-            nxmCopyState = "";
-            nxmCopyResetTimer = null;
-        }, 1800);
-    }
-
-    function clearNxmCopyFeedback() {
-        if (nxmCopyResetTimer !== null) {
-            window.clearTimeout(nxmCopyResetTimer);
-            nxmCopyResetTimer = null;
-        }
-
-        nxmCopyState = "";
-    }
-
     async function installRecommendedWithVortex(mod: NexusMod) {
         const generation = nexusSessionGeneration;
         if (!isActive || !isCurrentNexusSession(generation)) return;
@@ -2672,16 +2581,18 @@
         }
     }
 
+    // The download link is Nexus's to issue. Its page for the file has the mod manager download
+    // button, which hands the file to Vortex for free and Premium accounts alike.
     async function sendFileToVortex(mod: NexusMod, file: NexusModFile) {
         try {
-            await openExternalTarget(getNexusNxmUrl(mod, file));
+            await shell.open(getNexusFileDownloadUrl(mod, file));
         } catch (error) {
-            status = `Could not send ${mod.name} to Vortex: ${error}`;
+            status = `Could not open the Nexus download page for ${mod.name}: ${error}`;
             return;
         }
-        status = `Sent ${mod.name} (${file.name}) to Vortex. Finish deployment in Vortex, then refresh inventory.`;
+        status = `Opened the Nexus download page for ${mod.name} (${file.name}). Confirm the download there and Nexus hands it to Vortex, then refresh inventory.`;
         window.setTimeout(() => {
-            if (status.startsWith("Sent ")) {
+            if (status.startsWith("Opened the Nexus download page")) {
                 status = "";
             }
         }, 7000);
@@ -5606,16 +5517,6 @@
                         {/if}
                     </div>
 
-                    {#if selectedNxmUrl}
-                        <div class="nxm-link-box">
-                            <span class="detail-section-title">Vortex Link</span>
-                            <div class="nxm-link-row">
-                                <code title={selectedNxmUrl}>{selectedNxmUrl}</code>
-                                <button on:click={copySelectedNxmLink}>{nxmCopyState || "Copy NXM"}</button>
-                            </div>
-                        </div>
-                    {/if}
-
                     {#if selectedInstallConflict}
                         <div class="detail-conflict-box" aria-live="polite">
                             <div class="detail-conflict-head">
@@ -7758,10 +7659,6 @@
         order: 5;
     }
 
-    .nxm-link-box {
-        order: 6;
-    }
-
     .detail-conflict-box {
         order: 7;
     }
@@ -7911,7 +7808,6 @@
     .dependency-box,
     .detail-conflict-box,
     .install-plan,
-    .nxm-link-box,
     .detail-facts {
         background: #171a21;
         border: 1px solid #303641;
@@ -8926,46 +8822,6 @@
         text-transform: none;
     }
 
-    .nxm-link-box {
-        display: flex;
-        flex: 0 0 auto;
-        flex-direction: column;
-        gap: 0.45em;
-        min-width: 0;
-    }
-
-    .nxm-link-row {
-        align-items: stretch;
-        display: grid;
-        gap: 0.5em;
-        grid-template-columns: minmax(0, 1fr) minmax(7.5em, auto);
-        min-width: 0;
-    }
-
-    .nxm-link-row code {
-        align-items: center;
-        background: rgba(0, 0, 0, 0.28);
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        box-sizing: border-box;
-        color: #b9d7df;
-        display: flex;
-        font-family: "JetBrains Mono", "Consolas", monospace;
-        font-size: 11px;
-        line-height: 1.25;
-        min-height: 2.75em;
-        min-width: 0;
-        overflow-wrap: anywhere;
-        padding: 0.45em 0.65em;
-        white-space: normal;
-    }
-
-    .nxm-link-row button {
-        margin: 0;
-        min-width: 0;
-        padding: 0 0.7em;
-        width: 100%;
-    }
-
     .detail-conflict-box {
         border-color: rgba(253, 198, 109, 0.28);
         flex: 0 0 auto;
@@ -9729,7 +9585,6 @@
         .detail-footer { grid-template-columns: minmax(0, 1fr) auto; }
         .detail-panel .detail-actions button { flex: 0 1 auto; }
         .file-filter-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        .nxm-link-row { grid-template-columns: 1fr; }
 
         .nexus-rich-text :global(.nexus-rich-image-left),
         .nexus-rich-text :global(.nexus-rich-image-right),
