@@ -1868,7 +1868,7 @@ function nexusBbFirstAttributeValue(rawAttrs?: string): string | undefined {
 function cleanNexusBbAttributeValue(value?: string): string | undefined {
     const cleaned = decodeHtmlEntities(value ?? "")
         .replace(/^[\s"'=]+|[\s"']+$/g, "")
-        .replace(/[\[\]\r\n]/g, " ")
+        .replace(/[[\]\r\n]/g, " ")
         .replace(/\s+/g, " ")
         .trim()
         .slice(0, 500);
@@ -2286,21 +2286,21 @@ function safeNexusLabel(value?: string): string {
 
 function safeNexusBbLabel(value?: string): string {
     return safeNexusLabel(value)
-        .replace(/[\[\]\r\n]/g, "")
+        .replace(/[[\]\r\n]/g, "")
         .trim()
         .slice(0, 70);
 }
 
 function safeNexusListItemLabel(value?: string): string {
     return safeNexusLabel(value)
-        .replace(/[\[\]\r\n]/g, "")
+        .replace(/[[\]\r\n]/g, "")
         .trim()
         .slice(0, 60);
 }
 
 function safeNexusImageAlt(value?: string): string {
     return safeNexusLabel(value)
-        .replace(/[\[\]\r\n]/g, "")
+        .replace(/[[\]\r\n]/g, "")
         .trim()
         .slice(0, 120);
 }
@@ -2478,8 +2478,8 @@ function nexusMediaRenderData(kind: string, rawAttrs?: string, attr?: string, te
         ?? nexusBbAttribute(rawAttrs, "name")
         ?? ""
     ) || (tag === "youtube" ? "YouTube Video" : tag === "video" ? "Video" : "Media");
-    const inlineLabel = tag === "youtube" ? `Open ${label}` : `Open ${label}`;
-    let urlLabel = url;
+    const inlineLabel = `Open ${label}`;
+    let urlLabel: string;
     try {
         const parsed = new URL(url);
         urlLabel = parsed.hostname.replace(/^www\./i, "") + parsed.pathname;

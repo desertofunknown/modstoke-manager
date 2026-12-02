@@ -231,7 +231,7 @@ export class ModDatabase {
     }
 
     public static async fetchMod(id: string): Promise<Mod | null> {
-        let resultData = await this.fetchJson<any>(MOD_REPOSITORY_API + "mods/" + encodeURIComponent(id));
+        const resultData = await this.fetchJson<{ status?: boolean; data?: Mod }>(MOD_REPOSITORY_API + "mods/" + encodeURIComponent(id));
         if(resultData.status === false){
             return null;
         }
@@ -316,9 +316,9 @@ export class ModDatabase {
         enabledPackagePath?: string,
         disabledPackagePath?: string): Promise<InstalledMod | null> {
         try {
-            let modManifestPath = await path.join(folderPath, "manifest.json");
-            let modManifest = await fs.readTextFile(modManifestPath);
-            let manifest = JSON.parse(modManifest);
+            const modManifestPath = await path.join(folderPath, "manifest.json");
+            const modManifest = await fs.readTextFile(modManifestPath);
+            const manifest = JSON.parse(modManifest);
             return {
                 gameRoot,
                 manifest: manifest,
@@ -527,11 +527,11 @@ export class ModDatabase {
             for (const file of files) {
                 const filePath = await path.join(rootPath, file.name);
                 if(file.name.endsWith(".dll") || file.name.endsWith(".disabled")){
-                    let isEnabled = file.name.endsWith(".dll");
-                    let folderName = file.name.replace(".dll", "").replace(".disabled", "");
-                    let folderPath = await path.join(rootPath, folderName);
-                    let enabledAssemblyPath = await path.join(rootPath, folderName + ".dll");
-                    let disabledAssemblyPath = await path.join(rootPath, folderName + ".disabled");
+                    const isEnabled = file.name.endsWith(".dll");
+                    const folderName = file.name.replace(".dll", "").replace(".disabled", "");
+                    const folderPath = await path.join(rootPath, folderName);
+                    const enabledAssemblyPath = await path.join(rootPath, folderName + ".dll");
+                    const disabledAssemblyPath = await path.join(rootPath, folderName + ".disabled");
 
                     if(!(await linkedExists(folderPath)))
                     {
@@ -539,7 +539,7 @@ export class ModDatabase {
                     }
 
                     scannedManifestFolders.add(pathKey(folderPath));
-                    let mod = await this.initInstalledMod(
+                    const mod = await this.initInstalledMod(
                         gameRoot,
                         folderPath,
                         isEnabled,
@@ -568,7 +568,7 @@ export class ModDatabase {
                     ? await path.join(rootPath, packageName)
                     : manifestFolder;
 
-                let mod = await this.initInstalledMod(
+                const mod = await this.initInstalledMod(
                     gameRoot,
                     manifestFolder,
                     !disabled,
@@ -595,7 +595,7 @@ export class ModDatabase {
     public static initModList(modList: Mod[]): void {
         const installedMods = this.currentInstalledMods();
         modList.forEach(mod => {
-            let installedMod = installedMods.find(installedMod => installedMod.manifest.id === mod.mod_id);
+            const installedMod = installedMods.find(installedMod => installedMod.manifest.id === mod.mod_id);
             mod.isInstalled = installedMod !== undefined;
             mod.installedMod = installedMod;
             mod.hasUpdate = mod.isInstalled && (installedMod?.manifest.version !== mod.latestVersion
@@ -731,15 +731,15 @@ export class ModDatabase {
 
         const gamePath = mod.gameRoot;
 
-        let subFolder = mod.manifest.type == "Mod" ? "Mods" : "Libs";
-        let modDllPath = await path.join(gamePath, subFolder, mod.modName + (mod.isEnabled ? ".dll" : ".disabled"));
-        let modFolder = await path.join(gamePath, subFolder, mod.modName);
+        const subFolder = mod.manifest.type == "Mod" ? "Mods" : "Libs";
+        const modDllPath = await path.join(gamePath, subFolder, mod.modName + (mod.isEnabled ? ".dll" : ".disabled"));
+        const modFolder = await path.join(gamePath, subFolder, mod.modName);
 
         return [modDllPath, modFolder];
     }
 
     public static async uninstallMod(mod: InstalledMod): Promise<void> {
-        let [modDllPath, modFolder] = await this.getPathsForMod(mod);
+        const [modDllPath, modFolder] = await this.getPathsForMod(mod);
 
         if(modDllPath && await fs.exists(modDllPath)) await fs.remove(modDllPath);
         if(modFolder && await fs.exists(modFolder)) await fs.remove(modFolder, { recursive: true });
@@ -786,8 +786,8 @@ export class ModDatabase {
         }
 
         const modPath = mod.gameRoot;
-        let modDllPath = await path.join(modPath, "Mods", `${mod.modName}.dll`);
-        let modDisabledPath = await path.join(modPath, "Mods", `${mod.modName}.disabled`);
+        const modDllPath = await path.join(modPath, "Mods", `${mod.modName}.dll`);
+        const modDisabledPath = await path.join(modPath, "Mods", `${mod.modName}.disabled`);
 
         if(shouldEnable && (await fs.exists(modDisabledPath))) {
             await fs.rename(modDisabledPath, modDllPath);

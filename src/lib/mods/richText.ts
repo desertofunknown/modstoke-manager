@@ -67,7 +67,7 @@ function plainStoreText(value?: string): string {
 }
 
 function normalizeStoreMarkup(value?: string): string {
-    let text = (value ?? "")
+    const text = (value ?? "")
         .replace(/\r\n?/g, "\n")
         .replace(/<!--[\s\S]*?-->/g, "")
         .replace(/<script\b[\s\S]*?<\/script>/gi, "")

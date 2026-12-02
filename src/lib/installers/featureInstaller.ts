@@ -62,7 +62,7 @@ export class FeatureInstaller {
         if(this.additionalFoldersToCreate)
         {
             for (const folder of this.additionalFoldersToCreate) {
-                let dir = await path.join(await getDirectoryPath(), folder);
+                const dir = await path.join(await getDirectoryPath(), folder);
                 if(!await fs.exists(dir)) {
                     await fs.mkdir(dir);
                 }
@@ -162,13 +162,13 @@ export class FeatureInstaller {
             return null;
         }
 
-        let localVersion = await this.getLocalVersion(gameRoot);
+        const localVersion = await this.getLocalVersion(gameRoot);
         if(!localVersion)
         {
             return null;
         }
 
-        let remoteVersion = targetVersion === undefined ? await this._installer?.getTargetVersion() : targetVersion;
+        const remoteVersion = targetVersion === undefined ? await this._installer?.getTargetVersion() : targetVersion;
         if(!remoteVersion)
         {
             return null;
@@ -224,17 +224,17 @@ export class FeatureInstaller {
     }
 }
 
-let openAcaiLoaderInstaller = new OpenAcaiLoaderInstaller();
+const openAcaiLoaderInstaller = new OpenAcaiLoaderInstaller();
 
-let ueUninstaller = new BaseUninstaller([
+const ueUninstaller = new BaseUninstaller([
     "Mods\\sinai-dev-UnityExplorer",
     "Mods\\UnityExplorer"
 ], [
     "Mods\\UnityExplorer.dll",
 ], "UnityExplorer");
-let ueInstaller = new GithubInstaller(unityExplorerInfo, "UnityExplorer");
+const ueInstaller = new GithubInstaller(unityExplorerInfo, "UnityExplorer");
 
-let openAcaiLoaderUninstaller = new BaseUninstaller([
+const openAcaiLoaderUninstaller = new BaseUninstaller([
     // Remove the pre-rebrand bridge folder so repaired installs cannot load both runtimes.
     "BepInEx\\plugins\\RedLoaderBepInExCompat",
     "BepInEx\\plugins\\OpenACAILoader",
@@ -251,15 +251,15 @@ openAcaiLoaderUninstaller.overrideCheckFiles = [
     "BepInEx\\plugins\\OpenACAILoader\\OpenACAI.Endnight.Loader.Core.dll"
 ];
 
-export let openAcaiLoaderFeature = new FeatureInstaller(openAcaiLoaderInstaller, openAcaiLoaderUninstaller, "BepInEx\\plugins\\OpenACAILoader\\openacai-loader.manifest.json");
+export const openAcaiLoaderFeature = new FeatureInstaller(openAcaiLoaderInstaller, openAcaiLoaderUninstaller, "BepInEx\\plugins\\OpenACAILoader\\openacai-loader.manifest.json");
 openAcaiLoaderFeature.displayName = "Modstoke Loader";
 openAcaiLoaderFeature.additionalFoldersToCreate = ["Mods"];
 openAcaiLoaderFeature.description = "Installs or repairs Modstoke Loader from a verified package while preserving existing user configuration.";
 
-export let ueFeature = new FeatureInstaller(ueInstaller, ueUninstaller);
+export const ueFeature = new FeatureInstaller(ueInstaller, ueUninstaller);
 ueFeature.description = "UnityExplorer is a modding tool which lets you analyze and manipulate the game at runtime."
 
-let melonUninstaller = new BaseUninstaller([
+const melonUninstaller = new BaseUninstaller([
     "MelonLoader",
     "Mods",
     "UserData",
@@ -269,5 +269,5 @@ let melonUninstaller = new BaseUninstaller([
     "version.dll",
 ], "MelonLoader");
 melonUninstaller.overrideCheckFiles = ["MelonLoader"];
-export let melonFeature = new FeatureInstaller(null, melonUninstaller);
+export const melonFeature = new FeatureInstaller(null, melonUninstaller);
 melonFeature.expectedMode = InstallMode.Uninstall;

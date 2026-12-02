@@ -341,7 +341,7 @@ async function findManifestFolders(rootPath: string, depth: number = 0): Promise
     }
 
     const results: string[] = [];
-    let files: fs.DirEntry[] = [];
+    let files: fs.DirEntry[];
     try {
         files = await fs.readDir(rootPath);
     } catch {
@@ -372,7 +372,7 @@ async function findFiles(rootPath: string, predicate: (fileName: string) => bool
     }
 
     const results: string[] = [];
-    let files: fs.DirEntry[] = [];
+    let files: fs.DirEntry[];
     try {
         files = await fs.readDir(rootPath);
     } catch {

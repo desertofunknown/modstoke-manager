@@ -1,0 +1,10 @@
+dist
+node_modules
+src-tauri
+package-lock.json
+.codex
+artifacts
+local-test
+output
+prebuilt
+public
