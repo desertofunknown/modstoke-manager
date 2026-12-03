@@ -6,12 +6,12 @@
     import LucideExternalLink from "~icons/lucide/external-link";
     import LucideImages from "~icons/lucide/images";
     import LucideCompass from "~icons/lucide/compass";
-    import LucideRefreshCw from "~icons/lucide/refresh-cw";
     import { fallbackPreviewUrl, showFallbackPreview } from "../lib/mods/modPreview";
     import { modalFocus } from "../lib/modalFocus";
     import type { ActionQueueKey } from "../lib/mods/nexusActionQueue";
     import NexusAccountMenu from "../lib/mods/NexusAccountMenu.svelte";
     import NexusActionQueue from "../lib/mods/NexusActionQueue.svelte";
+    import NexusCatalogToolbar from "../lib/mods/NexusCatalogToolbar.svelte";
     import NexusConflictReview from "../lib/mods/NexusConflictReview.svelte";
     import NexusDependencyBox from "../lib/mods/NexusDependencyBox.svelte";
     import NexusDetailChangelog from "../lib/mods/NexusDetailChangelog.svelte";
@@ -113,7 +113,8 @@
         nexusModMatchesCategoryFilter,
         nexusModMatchesTypeFilterValue,
         previewUrlListsEqual,
-        viewLabel
+        viewLabel,
+        type CatalogMode
     } from "../lib/mods/nexusCatalog";
     import {
         findLocalConflicts,
@@ -166,7 +167,6 @@
 
     const dispatch = createEventDispatcher<{ searchChange: string; summaryChange: SourceSummary }>();
 
-    type CatalogMode = "online" | "installed";
     type InstallFilter =
         | "all"
         | "attention"
@@ -4192,58 +4192,16 @@
 
     {#if session.is_connected}
         <section class="catalog-panel" class:catalog-has-error={catalogMode === "online" && !!catalogError}>
-            <div class="catalog-toolbar">
-                <div class="catalog-mode-buttons">
-                    <button class:cat-btn-selected={catalogMode === "online"} on:click={() => (catalogMode = "online")}>
-                        Discover
-                    </button>
-                    <button
-                        class:cat-btn-selected={catalogMode === "installed"}
-                        on:click={() => (catalogMode = "installed")}
-                    >
-                        Installed ({installedCount})
-                    </button>
-                </div>
-                <div class="view-buttons" class:feed-hidden={catalogMode === "installed"}>
-                    <button
-                        class="btn-left cat-btn"
-                        class:cat-btn-selected={selectedView === "all"}
-                        on:click={() => loadMods("all")}
-                    >
-                        {viewLabel("all")}
-                    </button>
-                    <button
-                        class="cat-btn middle-btn"
-                        class:cat-btn-selected={selectedView === "trending"}
-                        on:click={() => loadMods("trending")}
-                    >
-                        {viewLabel("trending")}
-                    </button>
-                    <button
-                        class="cat-btn middle-btn"
-                        class:cat-btn-selected={selectedView === "latest_added"}
-                        on:click={() => loadMods("latest_added")}
-                    >
-                        {viewLabel("latest_added")}
-                    </button>
-                    <button
-                        class="btn-right cat-btn"
-                        class:cat-btn-selected={selectedView === "latest_updated"}
-                        on:click={() => loadMods("latest_updated")}
-                    >
-                        {viewLabel("latest_updated")}
-                    </button>
-                </div>
-                <button
-                    class="cat-btn refresh-btn"
-                    disabled={isLoading || isCatalogLoading || isDisconnecting || refreshCooldownSeconds > 0}
-                    title={manualRefreshButtonTitle}
-                    on:click={() => loadMods(selectedView, true)}
-                >
-                    <LucideRefreshCw aria-hidden="true" />
-                    {manualRefreshButtonLabel}
-                </button>
-            </div>
+            <NexusCatalogToolbar
+                bind:mode={catalogMode}
+                view={selectedView}
+                {installedCount}
+                refreshLabel={manualRefreshButtonLabel}
+                refreshTitle={manualRefreshButtonTitle}
+                refreshDisabled={isLoading || isCatalogLoading || isDisconnecting || refreshCooldownSeconds > 0}
+                on:view={event => loadMods(event.detail)}
+                on:refresh={() => loadMods(selectedView, true)}
+            />
 
             {#if catalogMode === "online" && catalogError}
                 <NexusRequestError
@@ -5214,18 +5172,14 @@
         line-height: 1.5;
     }
 
-    .connect-row :global(svg),
-    .refresh-btn :global(svg) {
+    .connect-row :global(svg) {
         flex: 0 0 auto;
         height: 14px;
         width: 14px;
     }
 
     .connect-row,
-    .button-row,
-    .catalog-toolbar,
-    .catalog-mode-buttons,
-    .view-buttons {
+    .button-row {
         align-items: center;
         display: flex;
         gap: 6px;
@@ -5315,66 +5269,6 @@
         gap: 10px;
         min-height: 0;
         min-width: 0;
-    }
-
-    .catalog-toolbar {
-        flex: 0 0 auto;
-        flex-wrap: wrap;
-        gap: 10px;
-        justify-content: space-between;
-    }
-
-    .catalog-mode-buttons {
-        background: #101217;
-        border: 1px solid #303641;
-        border-radius: 8px;
-        gap: 3px;
-        padding: 3px;
-    }
-
-    .catalog-mode-buttons button {
-        background: transparent;
-        border-color: transparent;
-        min-height: 30px;
-        padding: 5px 12px;
-        white-space: nowrap;
-    }
-
-    .nexus-page .catalog-mode-buttons .cat-btn-selected {
-        background: #2e2a24;
-        border-color: #6d583c;
-        color: #f0be7a;
-    }
-
-    .view-buttons {
-        flex: 1 1 auto;
-        gap: 2px;
-        justify-content: flex-end;
-    }
-
-    .nexus-page .view-buttons .cat-btn {
-        background: transparent;
-        border-color: transparent;
-        border-radius: 6px;
-        color: #9da6b6;
-        padding: 6px 8px;
-    }
-
-    .nexus-page .view-buttons .cat-btn-selected {
-        background: #272a30;
-        color: #eeb66b;
-    }
-
-    .feed-hidden {
-        visibility: hidden;
-        pointer-events: none;
-    }
-
-    .refresh-btn {
-        align-items: center;
-        display: flex;
-        gap: 6px;
-        white-space: nowrap;
     }
 
     .api-note {
@@ -5853,15 +5747,11 @@
     }
 
     .nexus-embedded-store-preview.nexus-session-connected .account-panel,
-    .nexus-embedded-store-preview .catalog-toolbar,
     .nexus-embedded-store-preview .nexus-filter-row,
     .nexus-embedded-store-preview .action-queue-empty {
         display: none;
     }
 
-    .nexus-embedded-store-preview.nexus-embedded-controls-expanded .catalog-toolbar {
-        display: flex;
-    }
     .nexus-embedded-store-preview.nexus-embedded-controls-expanded .nexus-filter-row {
         display: grid;
     }
@@ -6229,16 +6119,6 @@
     }
 
     @media (max-width: 1120px) {
-        .catalog-toolbar {
-            gap: 8px;
-        }
-        .catalog-mode-buttons button {
-            padding: 5px 9px;
-        }
-        .nexus-page .view-buttons .cat-btn {
-            font-size: 11px;
-            padding: 6px;
-        }
     }
 
     @media (max-width: 1080px) {
@@ -6296,17 +6176,6 @@
         }
         .connect-row {
             justify-content: flex-start;
-        }
-        .catalog-toolbar {
-            flex-wrap: wrap;
-        }
-        .view-buttons {
-            order: 3;
-            flex-basis: 100%;
-            justify-content: flex-start;
-        }
-        .feed-hidden {
-            display: none;
         }
         .nexus-card {
             gap: 12px;

@@ -190,6 +190,9 @@ export function loaderTypeLabel(entry: InstalledInventoryEntry): string {
     }
 }
 
+// Whether the Nexus page lists the online catalog or what is installed.
+export type CatalogMode = "online" | "installed";
+
 export function viewLabel(view: NexusView): string {
     switch (view) {
         case "all":
