@@ -11,6 +11,7 @@
     import type { ActionQueueKey } from "../lib/mods/nexusActionQueue";
     import NexusAccountMenu from "../lib/mods/NexusAccountMenu.svelte";
     import NexusActionQueue from "../lib/mods/NexusActionQueue.svelte";
+    import NexusCatalogFilters from "../lib/mods/NexusCatalogFilters.svelte";
     import NexusCatalogToolbar from "../lib/mods/NexusCatalogToolbar.svelte";
     import NexusConflictReview from "../lib/mods/NexusConflictReview.svelte";
     import NexusDependencyBox from "../lib/mods/NexusDependencyBox.svelte";
@@ -114,7 +115,10 @@
         nexusModMatchesTypeFilterValue,
         previewUrlListsEqual,
         viewLabel,
-        type CatalogMode
+        type CatalogMode,
+        type FilterCountOption,
+        type InstallFilter,
+        type NexusSortMode
     } from "../lib/mods/nexusCatalog";
     import {
         findLocalConflicts,
@@ -167,20 +171,6 @@
 
     const dispatch = createEventDispatcher<{ searchChange: string; summaryChange: SourceSummary }>();
 
-    type InstallFilter =
-        | "all"
-        | "attention"
-        | "installed"
-        | "missing"
-        | "updates"
-        | "disabled"
-        | "vortex"
-        | "native"
-        | "manual"
-        | "tracked"
-        | "endorsements"
-        | "conflicts";
-    type NexusSortMode = "attention" | "updated" | "downloads" | "endorsements" | "name" | "version";
     type UpdateTone = "update" | "current" | "tracked" | "review" | "neutral";
     type DetailLoadSection = "description" | "files" | "changelog";
     type UpdateVerdict = {
@@ -204,11 +194,6 @@
         updatedAt: number;
         ownerId: number;
         mods: NexusMod[];
-    };
-    type FilterCountOption<T extends string = string> = {
-        count: number;
-        label: string;
-        value: T;
     };
 
     let session: NexusSession = { is_connected: false };
@@ -4279,61 +4264,22 @@
                 </div>
             {/if}
 
-            <div class="nexus-filter-row" class:compact-filter-row={!showEmbeddedSearch}>
-                {#if showEmbeddedSearch}
-                    <input
-                        class="generic-input key-input"
-                        value={nexusSearchTerm}
-                        on:input={event => handleNexusSearchInput((event.currentTarget as HTMLInputElement).value)}
-                        placeholder="Search Nexus mods…"
-                        aria-label="Search Nexus mods"
-                    />
-                {/if}
-                <select
-                    bind:value={selectedNexusCategory}
-                    disabled={catalogMode === "installed"}
-                    title={catalogMode === "installed"
-                        ? "Category filters apply to the online Nexus catalog."
-                        : "Filter online Nexus mods by category."}
-                    aria-label="Filter by Nexus category"
-                >
-                    {#each nexusCategoryFilterOptions as option (option.value)}
-                        <option value={option.value}>{option.label}</option>
-                    {/each}
-                </select>
-                <select bind:value={selectedInstallFilter} aria-label="Filter by installation state">
-                    {#each installFilterOptions as option (option.value)}
-                        <option value={option.value}>{option.label}</option>
-                    {/each}
-                </select>
-                <select bind:value={selectedModTypeFilter} aria-label="Filter by mod type">
-                    {#each modTypeFilterOptions as option (option.value)}
-                        <option value={option.value}>{option.label}</option>
-                    {/each}
-                </select>
-                {#if catalogMode === "online"}
-                    <select bind:value={selectedNexusSort} aria-label="Sort Nexus mods">
-                        <option value="attention">Sort: attention</option>
-                        <option value="updated">Sort: updated</option>
-                        <option value="downloads">Sort: downloads</option>
-                        <option value="endorsements">Sort: endorsements</option>
-                        <option value="name">Sort: name</option>
-                        <option value="version">Sort: version</option>
-                    </select>
-                {:else}
-                    <select bind:value={selectedInstalledSort} aria-label="Sort installed mods">
-                        <option value="attention">Sort: attention</option>
-                        <option value="name">Sort: name</option>
-                        <option value="source">Sort: source</option>
-                        <option value="location">Sort: location</option>
-                        <option value="state">Sort: state</option>
-                        <option value="version">Sort: version</option>
-                    </select>
-                {/if}
-                <button class="cat-btn filter-reset-btn" disabled={!hasActiveNexusFilters} on:click={clearNexusFilters}>
-                    Clear
-                </button>
-            </div>
+            <NexusCatalogFilters
+                mode={catalogMode}
+                showSearch={showEmbeddedSearch}
+                searchTerm={nexusSearchTerm}
+                bind:category={selectedNexusCategory}
+                bind:installFilter={selectedInstallFilter}
+                bind:modType={selectedModTypeFilter}
+                bind:nexusSort={selectedNexusSort}
+                bind:installedSort={selectedInstalledSort}
+                categoryOptions={nexusCategoryFilterOptions}
+                installOptions={installFilterOptions}
+                modTypeOptions={modTypeFilterOptions}
+                canClear={hasActiveNexusFilters}
+                on:search={event => handleNexusSearchInput(event.detail)}
+                on:clear={clearNexusFilters}
+            />
 
             <div class="notice api-note">
                 <span>{nexusCatalogCacheSummary()}</span>
@@ -5311,22 +5257,6 @@
         white-space: nowrap;
     }
 
-    .nexus-filter-row,
-    .nexus-filter-row.compact-filter-row {
-        display: grid;
-        flex: 0 0 auto;
-        gap: 7px;
-        grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
-        min-width: 0;
-        width: 100%;
-    }
-
-    .nexus-filter-row .key-input {
-        grid-column: 1 / -1;
-    }
-
-    .nexus-filter-row select,
-    .nexus-filter-row .key-input,
     .connect-row .key-input {
         background: #15181e;
         border: 1px solid #343a45;
@@ -5343,17 +5273,6 @@
         padding: 6px 9px;
         text-transform: none;
         width: 100%;
-    }
-
-    .nexus-filter-row select:disabled {
-        cursor: not-allowed;
-        opacity: 0.45;
-    }
-
-    .nexus-filter-row select:focus-visible,
-    .nexus-filter-row .key-input:focus-visible {
-        border-color: #eeb66b;
-        outline: 1px solid #eeb66b;
     }
 
     .nexus-scroller {
@@ -5747,13 +5666,8 @@
     }
 
     .nexus-embedded-store-preview.nexus-session-connected .account-panel,
-    .nexus-embedded-store-preview .nexus-filter-row,
     .nexus-embedded-store-preview .action-queue-empty {
         display: none;
-    }
-
-    .nexus-embedded-store-preview.nexus-embedded-controls-expanded .nexus-filter-row {
-        display: grid;
     }
 
     .nexus-embedded-store-preview .account-panel {

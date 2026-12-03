@@ -190,6 +190,27 @@ export function loaderTypeLabel(entry: InstalledInventoryEntry): string {
     }
 }
 
+export type InstallFilter =
+    | "all"
+    | "attention"
+    | "installed"
+    | "missing"
+    | "updates"
+    | "disabled"
+    | "vortex"
+    | "native"
+    | "manual"
+    | "tracked"
+    | "endorsements"
+    | "conflicts";
+export type NexusSortMode = "attention" | "updated" | "downloads" | "endorsements" | "name" | "version";
+
+export type FilterCountOption<T extends string = string> = {
+    count: number;
+    label: string;
+    value: T;
+};
+
 // Whether the Nexus page lists the online catalog or what is installed.
 export type CatalogMode = "online" | "installed";
 
