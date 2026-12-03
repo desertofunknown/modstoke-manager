@@ -14,9 +14,13 @@
     import { modalFocus } from "../lib/modalFocus";
     import NexusConflictEntry from "../lib/mods/NexusConflictEntry.svelte";
     import NexusDependencyBox from "../lib/mods/NexusDependencyBox.svelte";
+    import NexusDeploymentChecks from "../lib/mods/NexusDeploymentChecks.svelte";
+    import NexusDetailChangelog from "../lib/mods/NexusDetailChangelog.svelte";
     import NexusDetailConflict from "../lib/mods/NexusDetailConflict.svelte";
     import NexusDetailFacts from "../lib/mods/NexusDetailFacts.svelte";
     import NexusDetailGallery from "../lib/mods/NexusDetailGallery.svelte";
+    import NexusDetailNav from "../lib/mods/NexusDetailNav.svelte";
+    import type { DeploymentChecklistItem, DetailSectionTarget } from "../lib/mods/nexusDetailSections";
     import NexusFileNotes from "../lib/mods/NexusFileNotes.svelte";
     import NexusFilePicker from "../lib/mods/NexusFilePicker.svelte";
     import NexusInstallPlan from "../lib/mods/NexusInstallPlan.svelte";
@@ -174,7 +178,6 @@
         | "conflicts";
     type NexusSortMode = "attention" | "updated" | "downloads" | "endorsements" | "name" | "version";
     type UpdateTone = "update" | "current" | "tracked" | "review" | "neutral";
-    type DetailSectionTarget = "description" | "files" | "dependencies" | "plan" | "changelog" | "deployment";
     type DetailLoadSection = "description" | "files" | "changelog";
     type NexusSurfaceTab = "description" | "files" | "posts" | "images" | "bugs";
     type NexusSurfaceLink = {
@@ -183,21 +186,12 @@
         status: string;
         title: string;
     };
-    type DeploymentChecklistTone = "ready" | "review" | "blocked";
     type UpdateVerdict = {
         label: string;
         tone: UpdateTone;
         isUpdate: boolean;
         needsReview: boolean;
         reason: string;
-    };
-    type DeploymentChecklistItem = {
-        key: string;
-        label: string;
-        value: string;
-        detail: string;
-        tone: DeploymentChecklistTone;
-        target: DetailSectionTarget;
     };
     type NexusUiPreferences = {
         catalogMode: CatalogMode;
@@ -5139,52 +5133,43 @@
                 </div>
             </div>
 
-            <div class="detail-section-nav" aria-label="Detail sections">
-                <button type="button" on:click={() => scrollDetailSection("description")}>
-                    <span>Description</span>
-                    <b>
-                        {detailLoadingSections.includes("description")
+            <NexusDetailNav
+                items={[
+                    {
+                        target: "description",
+                        label: "Description",
+                        value: detailLoadingSections.includes("description")
                             ? "Loading"
                             : detailErrors.description
                               ? "Unavailable"
                               : selectedDetailDescriptionCanToggle
                                 ? "Long"
-                                : "Ready"}
-                    </b>
-                </button>
-                <button type="button" on:click={() => scrollDetailSection("files")}>
-                    <span>Files</span>
-                    <b>
-                        {detailLoadingSections.includes("files")
+                                : "Ready"
+                    },
+                    {
+                        target: "files",
+                        label: "Files",
+                        value: detailLoadingSections.includes("files")
                             ? "Loading"
                             : detailErrors.files
                               ? "Unavailable"
-                              : selectedModFiles.length}
-                    </b>
-                </button>
-                <button type="button" on:click={() => scrollDetailSection("dependencies")}>
-                    <span>Dependencies</span>
-                    <b>{detailDependencyNavText}</b>
-                </button>
-                <button type="button" on:click={() => scrollDetailSection("plan")}>
-                    <span>Plan</span>
-                    <b>{installPlanToneLabel(selectedInstallPlan.tone)}</b>
-                </button>
-                <button type="button" on:click={() => scrollDetailSection("changelog")}>
-                    <span>Changelog</span>
-                    <b>
-                        {detailLoadingSections.includes("changelog")
+                              : selectedModFiles.length
+                    },
+                    { target: "dependencies", label: "Dependencies", value: detailDependencyNavText },
+                    { target: "plan", label: "Plan", value: installPlanToneLabel(selectedInstallPlan.tone) },
+                    {
+                        target: "changelog",
+                        label: "Changelog",
+                        value: detailLoadingSections.includes("changelog")
                             ? "Loading"
                             : detailErrors.changelog
                               ? "Unavailable"
-                              : selectedChangelogs.length}
-                    </b>
-                </button>
-                <button type="button" on:click={() => scrollDetailSection("deployment")}>
-                    <span>Deploy</span>
-                    <b>{selectedNexusFile ? "Ready" : "Choose file"}</b>
-                </button>
-            </div>
+                              : selectedChangelogs.length
+                    },
+                    { target: "deployment", label: "Deploy", value: selectedNexusFile ? "Ready" : "Choose file" }
+                ]}
+                on:section={event => scrollDetailSection(event.detail)}
+            />
 
             {#if isDetailLoading}
                 <div class="loading-line">
@@ -5233,38 +5218,13 @@
                         />
                     </div>
 
-                    <div
-                        class:changelog-compact-note={selectedChangelogs.length === 0 && !detailErrors.changelog}
-                        class:changelog-box={selectedChangelogs.length > 0 || !!detailErrors.changelog}
-                        tabindex="-1"
-                        bind:this={detailChangelogSectionElement}
-                    >
-                        <span class="detail-section-title">Changelog</span>
-                        {#if detailErrors.changelog}
-                            <NexusRequestError
-                                title="Changelog unavailable"
-                                detail={detailErrors.changelog}
-                                action={detailLoadingSections.includes("changelog") ? "Retrying..." : "Retry changelog"}
-                                disabled={detailLoadingSections.includes("changelog")}
-                                on:retry={() => retryDetailSection("changelog")}
-                            />
-                        {:else if detailLoadingSections.includes("changelog")}
-                            <span class="dependency-empty">Loading changelog...</span>
-                        {:else if selectedChangelogs.length === 0}
-                            <span class="dependency-empty">
-                                No API-listed changelog entries were returned for this mod.
-                            </span>
-                        {/if}
-                        {#each selectedChangelogs as changelog (`${changelog.version}:${changelog.updated_at ?? ""}`)}
-                            <div class="changelog-row">
-                                <span>{changelog.version}</span>
-                                <NexusRichText
-                                    html={renderNexusRichText(changelog.changes, "No changelog text was returned.")}
-                                    variant="changelog"
-                                />
-                            </div>
-                        {/each}
-                    </div>
+                    <NexusDetailChangelog
+                        changelogs={selectedChangelogs}
+                        error={detailErrors.changelog}
+                        loading={detailLoadingSections.includes("changelog")}
+                        bind:element={detailChangelogSectionElement}
+                        on:retry={() => retryDetailSection("changelog")}
+                    />
                 </div>
 
                 <div class="detail-side">
@@ -5375,22 +5335,10 @@
 
                 <details class="deployment-readiness">
                     <summary>Deployment checks <LucideChevronDown aria-hidden="true" /></summary>
-                    <div class="deployment-checklist" aria-label="Deployment readiness checklist">
-                        {#each deploymentChecklistItems as item (item.key)}
-                            <button
-                                type="button"
-                                class="deployment-check-item"
-                                class:deployment-check-ready={item.tone === "ready"}
-                                class:deployment-check-review={item.tone === "review"}
-                                class:deployment-check-blocked={item.tone === "blocked"}
-                                title={item.detail}
-                                on:click={() => scrollDetailSection(item.target)}
-                            >
-                                <small>{item.label}</small>
-                                <b>{item.value}</b>
-                            </button>
-                        {/each}
-                    </div>
+                    <NexusDeploymentChecks
+                        items={deploymentChecklistItems}
+                        on:section={event => scrollDetailSection(event.detail)}
+                    />
                 </details>
 
                 <div class="detail-actions">
@@ -6837,56 +6785,6 @@
         z-index: 4;
     }
 
-    .detail-section-nav {
-        border-bottom: 1px solid #303641;
-        display: grid;
-        flex: 0 0 auto;
-        gap: 5px;
-        grid-template-columns: repeat(6, minmax(0, 1fr));
-        min-width: 0;
-        padding: 0 18px 12px;
-    }
-
-    .detail-section-nav button {
-        align-items: flex-start;
-        background: transparent;
-        border-color: transparent;
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-        min-height: 44px;
-        min-width: 0;
-        padding: 6px 8px;
-        text-align: left;
-    }
-
-    .detail-section-nav button:hover {
-        background: #20242c;
-        border-color: #3e4652;
-    }
-
-    .detail-section-nav span,
-    .detail-section-nav b {
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .detail-section-nav span {
-        color: #88939e;
-        font-size: 11px;
-        font-weight: 600;
-        letter-spacing: 0;
-        text-transform: none;
-    }
-
-    .detail-section-nav b {
-        color: #dce4ea;
-        font-size: 12px;
-        font-weight: 600;
-    }
-
     .detail-footer {
         align-items: center;
         background: #171a21;
@@ -6916,84 +6814,6 @@
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-    }
-
-    .deployment-checklist {
-        background: #20242c;
-        border: 1px solid #414956;
-        border-radius: 10px;
-        bottom: calc(100% + 8px);
-        box-shadow: 0 -12px 30px #0005;
-        box-sizing: border-box;
-        display: grid;
-        gap: 8px;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        max-height: min(360px, 50vh);
-        min-width: 0;
-        overflow-y: auto;
-        padding: 12px;
-        position: absolute;
-        right: 0;
-        width: min(420px, calc(100vw - 80px));
-    }
-
-    .deployment-check-item {
-        background: #171a21;
-        border: 1px solid #343a45;
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-        line-height: 1.4;
-        min-height: 62px;
-        min-width: 0;
-        padding: 10px;
-        text-align: left;
-    }
-
-    .deployment-check-item small,
-    .deployment-check-item b {
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .deployment-check-item small {
-        color: #9da6b6;
-        font-size: 11px;
-        font-weight: 600;
-        letter-spacing: 0;
-        text-transform: none;
-    }
-
-    .deployment-check-item b {
-        color: #dce4ea;
-        font-size: 11px;
-        font-weight: 600;
-    }
-
-    .deployment-check-ready {
-        border-color: rgba(98, 240, 155, 0.24);
-    }
-
-    .deployment-check-ready b {
-        color: #9ccbb2;
-    }
-
-    .deployment-check-review {
-        border-color: rgba(253, 198, 109, 0.34);
-    }
-
-    .deployment-check-review b {
-        color: #eeb66b;
-    }
-
-    .deployment-check-blocked {
-        border-color: rgba(253, 155, 157, 0.38);
-    }
-
-    .deployment-check-blocked b {
-        color: #efa6a2;
     }
 
     .detail-actions {
@@ -7122,9 +6942,7 @@
         padding-right: 0.2em;
     }
 
-    .detail-text,
-    .changelog-box,
-    .changelog-compact-note {
+    .detail-text {
         background: #171a21;
         border: 1px solid #303641;
         border-radius: 9px;
@@ -7175,45 +6993,6 @@
         line-height: 1.5;
     }
 
-    .changelog-box {
-        flex: 1 1 10em;
-        max-height: clamp(180px, 28vh, 340px);
-        min-height: 8.5em;
-        overflow-y: auto;
-    }
-
-    .changelog-compact-note {
-        align-items: center;
-        color: #9da6b6;
-        display: flex;
-        flex: 0 0 auto;
-        gap: 0.65em;
-        justify-content: space-between;
-        min-height: 2.7em;
-    }
-
-    .changelog-compact-note .dependency-empty {
-        margin: 0;
-        text-align: right;
-    }
-
-    .changelog-row {
-        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-        padding: 0.55em 0;
-    }
-
-    .changelog-row span {
-        color: #c7d4e3;
-        font-size: 12px;
-        font-weight: 600;
-    }
-
-    .dependency-empty {
-        color: #9aa5af;
-        font-size: 12px;
-        font-weight: 500;
-    }
-
     .detail-page-menu,
     .deployment-readiness {
         position: relative;
@@ -7233,9 +7012,7 @@
         margin: 10px 22px;
     }
 
-    .detail-panel .detail-text,
-    .detail-panel .changelog-box,
-    .detail-panel .changelog-compact-note {
+    .detail-panel .detail-text {
         background: transparent;
         border: 0;
         border-radius: 0;
@@ -7301,16 +7078,6 @@
         .detail-side {
             order: 3;
         }
-        .changelog-box,
-        .changelog-compact-note {
-            order: 4;
-        }
-
-        .changelog-box {
-            max-height: none;
-            min-height: 0;
-            overflow-y: visible;
-        }
     }
 
     @media (max-height: 760px) {
@@ -7332,9 +7099,6 @@
         }
         .detail-header {
             padding: 15px 20px 10px;
-        }
-        .detail-section-nav {
-            padding: 0 16px 9px;
         }
         .detail-grid {
             padding: 16px 20px;
@@ -7400,12 +7164,6 @@
         }
         .detail-panel .panel-title {
             font-size: 18px;
-        }
-        .detail-section-nav span {
-            font-size: 10px;
-        }
-        .detail-section-nav b {
-            font-size: 11px;
         }
         .detail-footer {
             grid-template-columns: minmax(0, 1fr) auto;
