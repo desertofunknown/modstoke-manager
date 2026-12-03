@@ -12,6 +12,7 @@
     import LucideX from "~icons/lucide/x";
     import { fallbackPreviewUrl } from "../lib/mods/modPreview";
     import { modalFocus } from "../lib/modalFocus";
+    import NexusConflictEntry from "../lib/mods/NexusConflictEntry.svelte";
     import {
         beginNexusSignIn,
         endorseNexusSotfMod,
@@ -96,7 +97,6 @@
         viewLabel
     } from "../lib/mods/nexusCatalog";
     import {
-        conflictEntryPath,
         conflictGroupSummary,
         findLocalConflicts,
         inventoryEntryKey,
@@ -3458,18 +3458,6 @@
         };
     }
 
-    function conflictEntryActionLabel(entry: InstalledInventoryEntry): string {
-        if (activeConflictEntryKey === inventoryEntryKey(entry)) {
-            return "Saving...";
-        }
-
-        if (entry.installSource === "vortex") {
-            return "Use Vortex";
-        }
-
-        return entry.enabled ? "Disable" : "Enable";
-    }
-
     function isConflictedEntry(entry: InstalledInventoryEntry | null | undefined): boolean {
         return !!entry && localConflictEntryKeys.has(inventoryEntryKey(entry));
     }
@@ -4824,33 +4812,13 @@
                                 </div>
 
                                 {#each conflict.entries as entry (inventoryEntryKey(entry))}
-                                    <div class="conflict-entry">
-                                        <div class="conflict-entry-main">
-                                            <span>{entry.name}</span>
-                                            <small>
-                                                {describeInstallSource(entry)} · {loaderTypeLabel(entry)} · {entry.expectedLocation}
-                                                · {entry.enabled ? "Enabled" : "Disabled"}
-                                            </small>
-                                            <small>{conflictEntryPath(entry)}</small>
-                                        </div>
-                                        <div class="conflict-entry-actions">
-                                            <span>{entry.version ?? "-"}</span>
-                                            <button
-                                                class:disable-action={entry.enabled}
-                                                disabled={entry.installSource === "vortex" ||
-                                                    activeConflictEntryKey === inventoryEntryKey(entry)}
-                                                on:click={() => setConflictEntryState(entry, !entry.enabled)}
-                                            >
-                                                {conflictEntryActionLabel(entry)}
-                                            </button>
-                                            {#if numericNexusId(entry.nexusModId)}
-                                                <button on:click={() => openConflictEntryDetails(entry)}>
-                                                    Details
-                                                </button>
-                                            {/if}
-                                            <button on:click={() => openInventoryLocation(entry)}>Open Folder</button>
-                                        </div>
-                                    </div>
+                                    <NexusConflictEntry
+                                        {entry}
+                                        saving={activeConflictEntryKey === inventoryEntryKey(entry)}
+                                        on:toggle={() => setConflictEntryState(entry, !entry.enabled)}
+                                        on:details={() => openConflictEntryDetails(entry)}
+                                        on:openFolder={() => openInventoryLocation(entry)}
+                                    />
                                 {/each}
                             </section>
                         {/each}
@@ -5718,33 +5686,14 @@
 
                             <div class="detail-conflict-list">
                                 {#each selectedInstallConflict.entries as entry (inventoryEntryKey(entry))}
-                                    <div class="conflict-entry">
-                                        <div class="conflict-entry-main">
-                                            <span>{entry.name}</span>
-                                            <small>
-                                                {describeInstallSource(entry)} · {loaderTypeLabel(entry)} · {entry.expectedLocation}
-                                                · {entry.enabled ? "Enabled" : "Disabled"}
-                                            </small>
-                                            <small>{conflictEntryPath(entry)}</small>
-                                        </div>
-                                        <div class="conflict-entry-actions">
-                                            <span>{entry.version ?? "-"}</span>
-                                            <button
-                                                class:disable-action={entry.enabled}
-                                                disabled={entry.installSource === "vortex" ||
-                                                    activeConflictEntryKey === inventoryEntryKey(entry)}
-                                                on:click={() => setConflictEntryState(entry, !entry.enabled)}
-                                            >
-                                                {conflictEntryActionLabel(entry)}
-                                            </button>
-                                            {#if numericNexusId(entry.nexusModId)}
-                                                <button on:click={() => openConflictEntryDetails(entry)}>
-                                                    Details
-                                                </button>
-                                            {/if}
-                                            <button on:click={() => openInventoryLocation(entry)}>Open Folder</button>
-                                        </div>
-                                    </div>
+                                    <NexusConflictEntry
+                                        {entry}
+                                        saving={activeConflictEntryKey === inventoryEntryKey(entry)}
+                                        stacked
+                                        on:toggle={() => setConflictEntryState(entry, !entry.enabled)}
+                                        on:details={() => openConflictEntryDetails(entry)}
+                                        on:openFolder={() => openInventoryLocation(entry)}
+                                    />
                                 {/each}
                             </div>
                         </div>
@@ -6344,8 +6293,8 @@
         text-align: left;
     }
 
-    .nexus-page button,
-    .detail-panel button {
+    .nexus-page :global(button),
+    .detail-panel :global(button) {
         -webkit-mask-image: none;
         background: #20242c;
         border: 1px solid #343a45;
@@ -6369,21 +6318,21 @@
             color 140ms ease;
     }
 
-    .nexus-page button:not(:disabled):hover,
-    .detail-panel button:not(:disabled):hover {
+    .nexus-page :global(button:not(:disabled):hover),
+    .detail-panel :global(button:not(:disabled):hover) {
         background: #2a303a;
         border-color: #4b5360;
         color: #f5f6f8;
     }
 
-    .nexus-page button:disabled,
-    .detail-panel button:disabled {
+    .nexus-page :global(button:disabled),
+    .detail-panel :global(button:disabled) {
         cursor: not-allowed;
         opacity: 0.48;
     }
 
-    .nexus-page button:focus-visible,
-    .detail-panel button:focus-visible,
+    .nexus-page :global(button:focus-visible),
+    .detail-panel :global(button:focus-visible),
     .account-menu > summary:focus-visible,
     .detail-page-menu > summary:focus-visible,
     .deployment-readiness > summary:focus-visible {
@@ -7003,8 +6952,7 @@
     }
 
     .conflict-review-head,
-    .conflict-group-title,
-    .conflict-entry {
+    .conflict-group-title {
         align-items: center;
         display: flex;
         gap: 12px;
@@ -7038,56 +6986,23 @@
         padding: 8px 0 0;
     }
 
-    .conflict-group-title span,
-    .conflict-entry-main span {
+    .conflict-group-title span {
         color: #d8dde6;
         font-size: 12px;
         font-weight: 550;
     }
 
-    .conflict-group-title small,
-    .conflict-entry small {
+    .conflict-group-title small {
         color: #9da6b6;
         font-size: 11px;
     }
 
-    .conflict-entry {
-        border-top: 1px solid #ffffff0a;
-        padding-top: 8px;
-    }
-
-    .conflict-entry-main {
-        display: flex;
-        flex: 1 1 auto;
-        flex-direction: column;
-        gap: 3px;
-        min-width: 0;
-    }
-
     .conflict-group-title span,
-    .conflict-group-title small,
-    .conflict-entry-main span,
-    .conflict-entry-main small {
+    .conflict-group-title small {
         min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-    }
-
-    .conflict-entry-actions {
-        align-items: center;
-        display: flex;
-        flex: 0 0 auto;
-        gap: 8px;
-    }
-
-    .conflict-entry-actions span {
-        color: #eeb66b;
-        font-size: 11px;
-    }
-
-    .conflict-entry-actions .disable-action {
-        color: #efa6a2;
     }
 
     .nexus-scroller {
@@ -9320,27 +9235,6 @@
         min-height: 0;
         overflow-y: auto;
         padding-right: 0.2em;
-    }
-
-    .detail-conflict-box .conflict-entry {
-        align-items: stretch;
-        flex-direction: column;
-        gap: 0.45em;
-    }
-
-    .detail-conflict-box .conflict-entry-actions {
-        flex-wrap: wrap;
-        width: 100%;
-    }
-
-    .detail-conflict-box .conflict-entry-actions span {
-        flex: 1 1 4.5em;
-        max-width: none;
-    }
-
-    .detail-conflict-box .conflict-entry-actions button {
-        flex: 1 1 8em;
-        min-width: 0;
     }
 
     .file-picker,
