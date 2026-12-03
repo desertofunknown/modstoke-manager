@@ -13,6 +13,7 @@
     import { fallbackPreviewUrl, showFallbackPreview } from "../lib/mods/modPreview";
     import { modalFocus } from "../lib/modalFocus";
     import NexusConflictEntry from "../lib/mods/NexusConflictEntry.svelte";
+    import NexusDependencyRow from "../lib/mods/NexusDependencyRow.svelte";
     import NexusDetailGallery from "../lib/mods/NexusDetailGallery.svelte";
     import {
         beginNexusSignIn,
@@ -119,7 +120,6 @@
         preferredNexusFileVersion
     } from "../lib/mods/nexusFiles";
     import {
-        dependencyRequirementLabel,
         inferNexusInstallTarget,
         type InstallPlacement,
         installPlacementLabel,
@@ -130,6 +130,7 @@
     } from "../lib/mods/nexusInstallTarget";
     import { isRateLimitLow, isRateLimitWarning, rateLimitLabel, rateLimitStyle } from "../lib/mods/nexusRateLimit";
     import { compareVersionValues, versionsDiffer } from "../lib/mods/nexusVersions";
+    import type { ResolvedDependency, ResolvedNestedDependency } from "../lib/mods/nexusDependencies";
     import { gameExePath, getDirectoryPath, isPathValid } from "../lib/store";
     import {
         clampNumber,
@@ -173,7 +174,6 @@
         | "endorsements"
         | "conflicts";
     type NexusSortMode = "attention" | "updated" | "downloads" | "endorsements" | "name" | "version";
-    type DependencyStatus = "installed" | "missing" | "version-mismatch" | "review";
     type UpdateTone = "update" | "current" | "tracked" | "review" | "neutral";
     type DetailSectionTarget = "description" | "files" | "dependencies" | "plan" | "changelog" | "deployment";
     type DetailLoadSection = "description" | "files" | "changelog";
@@ -214,14 +214,6 @@
         updatedAt: number;
         ownerId: number;
         mods: NexusMod[];
-    };
-    type ResolvedDependency = NexusModDependency & {
-        match: InstalledInventoryEntry | null;
-        status: DependencyStatus;
-        selectedCandidate?: NexusModDependency;
-    };
-    type ResolvedNestedDependency = Omit<NestedDependencySource, "dependency"> & {
-        dependency: ResolvedDependency;
     };
     type InstallPlan = {
         action: string;
@@ -2549,10 +2541,6 @@
         );
     }
 
-    function nestedDependencyStatusLabel(source: ResolvedNestedDependency): string {
-        return dependencyStatusLabel(source.dependency);
-    }
-
     function describeNestedDependencyTraversal(traversal: NestedDependencyTraversal | null): string {
         if (!traversal) {
             return "";
@@ -3038,60 +3026,6 @@
         }
 
         return parts;
-    }
-
-    function dependencyStatusLabel(dependency: ResolvedDependency): string {
-        if (dependency.candidates && !dependency.selectedCandidate) {
-            return dependency.candidates.length > 0
-                ? "Choose one compatible file below; no enabled installed candidate satisfies this requirement."
-                : "Nexus returned this requirement without a compatible file. Review the author's requirements.";
-        }
-        if (dependency.match && !dependency.match.enabled) {
-            return "Installed but disabled; enable this dependency before using the mod.";
-        }
-
-        switch (dependency.status) {
-            case "installed":
-                return dependency.match
-                    ? `Installed: ${describeInstallSource(dependency.match)}${dependency.version_requirement ? `; ${dependency.version_requirement}` : ""}`
-                    : "Installed";
-            case "version-mismatch":
-                return `Version mismatch: installed ${dependency.match?.version ?? "unknown"}; wants ${dependency.version ?? dependency.version_requirement ?? "review"}`;
-            case "review":
-                return dependency.version_requirement
-                    ? `Installed: ${describeInstallSource(dependency.match)}; ${dependency.version_requirement} needs review`
-                    : `Installed: ${describeInstallSource(dependency.match)}; version unknown`;
-            default:
-                return dependency.version_requirement
-                    ? `Missing from this game folder; ${dependency.version_requirement}`
-                    : "Missing from this game folder";
-        }
-    }
-
-    function dependencyPrimaryActionLabel(dependency: ResolvedDependency): string {
-        switch (dependency.status) {
-            case "missing":
-                return "Install";
-            case "version-mismatch":
-                return "Update";
-            case "review":
-                return "Review";
-            default:
-                return "Details";
-        }
-    }
-
-    function dependencyPrimaryActionTitle(dependency: ResolvedDependency): string {
-        switch (dependency.status) {
-            case "missing":
-                return "Open this dependency in the manager so you can choose a file and hand it to Vortex.";
-            case "version-mismatch":
-                return "Open this dependency in the manager to review the required version.";
-            case "review":
-                return "Open this dependency in the manager to review version or range details.";
-            default:
-                return "Open this dependency in the manager.";
-        }
     }
 
     function shouldShowDependencyFooterReviewAction(): boolean {
@@ -5790,35 +5724,6 @@
                         {/if}
                     {/snippet}
 
-                    {#snippet dependencyAlternativesBlock(dependency: ResolvedDependency)}
-                        {#if dependency.candidates && dependency.candidates.length > 0}
-                            <details class="dependency-alternatives">
-                                <summary>Accepts one of {dependency.candidates.length} compatible files</summary>
-                                {#each dependency.candidates as candidate}
-                                    <div class="dependency-alternative">
-                                        <span>
-                                            {candidate.mod_name} · {candidate.file_name ??
-                                                candidate.group_name ??
-                                                "Candidate file"}
-                                            {dependencyRequirementLabel(candidate)
-                                                ? `· ${dependencyRequirementLabel(candidate)}`
-                                                : ""}
-                                        </span>
-                                        {#if candidate.mod_id}
-                                            <button
-                                                type="button"
-                                                on:click={() =>
-                                                    openDependencyDetails(resolveDependencyStatus(candidate))}
-                                            >
-                                                Details
-                                            </button>
-                                        {/if}
-                                    </div>
-                                {/each}
-                            </details>
-                        {/if}
-                    {/snippet}
-
                     {#snippet dependencyBoxBlock()}
                         <div class="dependency-box" tabindex="-1" bind:this={detailDependenciesSectionElement}>
                             <div class="dependency-box-head">
@@ -5916,57 +5821,14 @@
                                 </span>
                             {:else}
                                 {#each resolvedDependencies as dependency (`${dependency.id}:${dependency.mod_id ?? ""}:${dependency.file_id ?? ""}:${dependency.nexus_file_id ?? ""}`)}
-                                    <div
-                                        class="dependency-row"
-                                        class:dependency-installed={dependency.status === "installed"}
-                                        class:dependency-missing={dependency.status === "missing"}
-                                        class:dependency-mismatch={dependency.status === "version-mismatch"}
-                                        class:dependency-review={dependency.status === "review"}
-                                    >
-                                        <div class="dependency-head">
-                                            <span>
-                                                {dependency.candidates?.length && !dependency.selectedCandidate
-                                                    ? "Choose a compatible dependency"
-                                                    : dependency.mod_name}
-                                            </span>
-                                            <b>
-                                                {dependency.status === "installed"
-                                                    ? "Installed"
-                                                    : dependency.status === "missing"
-                                                      ? "Missing"
-                                                      : dependency.status === "version-mismatch"
-                                                        ? "Version"
-                                                        : "Review"}
-                                            </b>
-                                        </div>
-                                        <small>
-                                            {dependency.file_name ?? dependency.group_name ?? "Candidate file"}
-                                            {dependencyRequirementLabel(dependency)
-                                                ? `· ${dependencyRequirementLabel(dependency)}`
-                                                : ""}
-                                        </small>
-                                        <small>{dependencyStatusLabel(dependency)}</small>
-                                        {@render dependencyAlternativesBlock(dependency)}
-                                        <div class="dependency-actions">
-                                            {#if dependency.mod_id && (!dependency.candidates || dependency.selectedCandidate)}
-                                                <button
-                                                    class="dependency-primary-action"
-                                                    class:dependency-primary-warn={dependency.status === "missing" ||
-                                                        dependency.status === "version-mismatch"}
-                                                    title={dependencyPrimaryActionTitle(dependency)}
-                                                    on:click={() => openDependencyDetails(dependency)}
-                                                >
-                                                    {dependencyPrimaryActionLabel(dependency)}
-                                                </button>
-                                                <button on:click={() => openDependencyPage(dependency)}>Nexus</button>
-                                            {/if}
-                                            {#if dependency.match}
-                                                <button on:click={() => openDependencyLocation(dependency)}>
-                                                    Open Folder
-                                                </button>
-                                            {/if}
-                                        </div>
-                                    </div>
+                                    <NexusDependencyRow
+                                        {dependency}
+                                        on:details={() => openDependencyDetails(dependency)}
+                                        on:page={() => openDependencyPage(dependency)}
+                                        on:openFolder={() => openDependencyLocation(dependency)}
+                                        on:candidate={event =>
+                                            openDependencyDetails(resolveDependencyStatus(event.detail))}
+                                    />
                                 {/each}
                             {/if}
                             {#if resolvedDependencies.length > 0}
@@ -5976,64 +5838,15 @@
                                 <div class="dependency-nested-section">
                                     <span class="dependency-subtitle">Nested dependencies</span>
                                     {#each resolvedNestedDependencies as source (source.key)}
-                                        <div
-                                            class="dependency-row"
-                                            class:dependency-installed={source.dependency.status === "installed"}
-                                            class:dependency-missing={source.dependency.status === "missing"}
-                                            class:dependency-mismatch={source.dependency.status === "version-mismatch"}
-                                            class:dependency-review={source.dependency.status === "review"}
-                                        >
-                                            <div class="dependency-head">
-                                                <span>
-                                                    {source.dependency.candidates?.length &&
-                                                    !source.dependency.selectedCandidate
-                                                        ? "Choose a compatible dependency"
-                                                        : source.dependency.mod_name}
-                                                </span>
-                                                <b>
-                                                    {source.dependency.status === "installed"
-                                                        ? "Installed"
-                                                        : source.dependency.status === "missing"
-                                                          ? "Missing"
-                                                          : source.dependency.status === "version-mismatch"
-                                                            ? "Version"
-                                                            : "Review"}
-                                                </b>
-                                            </div>
-                                            <small>From {source.parentName} · depth {source.depth}</small>
-                                            <small>
-                                                {source.dependency.file_name ??
-                                                    source.dependency.group_name ??
-                                                    "Candidate file"}
-                                                {dependencyRequirementLabel(source.dependency)
-                                                    ? `· ${dependencyRequirementLabel(source.dependency)}`
-                                                    : ""}
-                                            </small>
-                                            <small>{nestedDependencyStatusLabel(source)}</small>
-                                            {@render dependencyAlternativesBlock(source.dependency)}
-                                            <div class="dependency-actions">
-                                                {#if source.dependency.mod_id && (!source.dependency.candidates || source.dependency.selectedCandidate)}
-                                                    <button
-                                                        class="dependency-primary-action"
-                                                        class:dependency-primary-warn={source.dependency.status ===
-                                                            "missing" ||
-                                                            source.dependency.status === "version-mismatch"}
-                                                        title={dependencyPrimaryActionTitle(source.dependency)}
-                                                        on:click={() => openDependencyDetails(source.dependency)}
-                                                    >
-                                                        {dependencyPrimaryActionLabel(source.dependency)}
-                                                    </button>
-                                                    <button on:click={() => openDependencyPage(source.dependency)}>
-                                                        Nexus
-                                                    </button>
-                                                {/if}
-                                                {#if source.dependency.match}
-                                                    <button on:click={() => openDependencyLocation(source.dependency)}>
-                                                        Open Folder
-                                                    </button>
-                                                {/if}
-                                            </div>
-                                        </div>
+                                        <NexusDependencyRow
+                                            dependency={source.dependency}
+                                            origin={`From ${source.parentName} · depth ${source.depth}`}
+                                            on:details={() => openDependencyDetails(source.dependency)}
+                                            on:page={() => openDependencyPage(source.dependency)}
+                                            on:openFolder={() => openDependencyLocation(source.dependency)}
+                                            on:candidate={event =>
+                                                openDependencyDetails(resolveDependencyStatus(event.detail))}
+                                        />
                                     {/each}
                                 </div>
                             {/if}
@@ -9280,19 +9093,10 @@
     }
 
     .file-meta,
-    .dependency-empty,
-    .dependency-row small {
+    .dependency-empty {
         color: #9aa5af;
         font-size: 12px;
         font-weight: 500;
-    }
-
-    .dependency-row {
-        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-        display: flex;
-        flex-direction: column;
-        gap: 0.15em;
-        padding: 0.55em 0;
     }
 
     .dependency-nested-section {
@@ -9388,110 +9192,6 @@
         min-height: 2.1em;
         min-width: 5.8em;
         padding: 0.3em 0.5em;
-    }
-
-    .dependency-row span {
-        color: #eeb66b;
-        font-weight: 600;
-    }
-
-    .dependency-head {
-        align-items: flex-start;
-        display: flex;
-        gap: 0.55em;
-        justify-content: space-between;
-        min-width: 0;
-    }
-
-    .dependency-head span {
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .dependency-head b {
-        background: rgba(255, 255, 255, 0.06);
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        color: #aeb7c5;
-        flex: 0 0 auto;
-        font-size: 11px;
-        font-weight: 600;
-        padding: 0.18em 0.45em;
-        text-transform: none;
-    }
-
-    .dependency-installed .dependency-head span,
-    .dependency-installed .dependency-head b {
-        color: #9ccbb2;
-    }
-
-    .dependency-missing .dependency-head span,
-    .dependency-missing .dependency-head b,
-    .dependency-mismatch .dependency-head span,
-    .dependency-mismatch .dependency-head b {
-        color: #eeb66b;
-    }
-
-    .dependency-review .dependency-head span,
-    .dependency-review .dependency-head b {
-        color: #c7d4e3;
-    }
-
-    .dependency-actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.35em;
-        margin-top: 0.25em;
-    }
-
-    .dependency-alternatives summary {
-        color: #c7d4e3;
-        cursor: pointer;
-        font-size: 0.85em;
-        padding: 0.4em 0;
-    }
-
-    .dependency-alternative {
-        align-items: center;
-        border-top: 1px solid rgba(255, 255, 255, 0.1);
-        display: flex;
-        gap: 0.6em;
-        padding: 0.5em 0;
-    }
-
-    .dependency-alternative span {
-        color: #aeb7c5;
-        flex: 1;
-        font-size: 0.85em;
-        font-weight: 400;
-        min-width: 0;
-        overflow-wrap: anywhere;
-    }
-
-    .dependency-alternative button {
-        flex: 0 0 auto;
-        font-size: 11px;
-        margin: 0;
-        min-width: 5em;
-        padding: 0.35em 0.55em;
-    }
-
-    .dependency-actions button {
-        font-size: 11px;
-        margin: 0;
-        min-height: 2.15em;
-        min-width: 6em;
-        padding: 0.35em 0.55em;
-    }
-
-    .dependency-actions .dependency-primary-action {
-        color: #c7d4e3;
-        min-width: 7.2em;
-    }
-
-    .dependency-actions .dependency-primary-warn {
-        color: #eeb66b;
     }
 
     .detail-page-menu,

@@ -1,12 +1,8 @@
-import type { NexusMod, NexusModDependency, NexusModFile } from "./nexus";
+import type { NexusMod, NexusModFile } from "./nexus";
 
 export type InstallPlanTone = "ready" | "review" | "blocked";
 
 export type InstallPlacement = "auto" | "bepinex-plugin" | "redloader-mod" | "redloader-library" | "manual-review";
-
-export function dependencyRequirementLabel(dependency: NexusModDependency): string {
-    return dependency.version ? `v${dependency.version}` : (dependency.version_requirement ?? "");
-}
 
 export function installPlanDependencyLookupState(
     message: string
