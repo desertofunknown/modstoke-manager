@@ -6851,7 +6851,10 @@
 
     .thumbnail-nav,
     .thumbnail-count,
-    .category-source-badge,
+    .category-source-badge {
+        border-radius: 7px;
+    }
+
     .detail-panel .detail-actions .track-btn,
     .detail-panel .detail-actions .endorse-btn {
         background: transparent;
