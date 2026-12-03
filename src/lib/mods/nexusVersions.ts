@@ -1,0 +1,64 @@
+import semver from "semver";
+
+type VersionComparison = "same" | "remote-newer" | "local-newer" | "different" | "unknown";
+
+export function versionsDiffer(left?: string, right?: string): boolean {
+    const comparison = compareVersionValues(left, right);
+    return comparison !== "same" && comparison !== "unknown";
+}
+
+export function compareVersionValues(localVersion?: string, nexusVersion?: string): VersionComparison {
+    const local = normalizedSemver(localVersion);
+    const remote = normalizedSemver(nexusVersion);
+
+    if (local && remote) {
+        if (semver.eq(local, remote)) {
+            return "same";
+        }
+
+        if (semver.gt(remote, local)) {
+            return "remote-newer";
+        }
+
+        if (semver.lt(remote, local)) {
+            return "local-newer";
+        }
+    }
+
+    const localToken = normalizedVersionToken(localVersion);
+    const remoteToken = normalizedVersionToken(nexusVersion);
+    if (!localToken || !remoteToken) {
+        return "unknown";
+    }
+
+    return localToken === remoteToken ? "same" : "different";
+}
+
+function normalizedSemver(value?: string): string | null {
+    const raw = value?.trim();
+    if (!raw) {
+        return null;
+    }
+
+    const cleaned = raw
+        .replace(/^[vV]\s*/, "")
+        .replace(/[_\s]+/g, "-")
+        .replace(/[^0-9A-Za-z.+-]/g, "");
+    const valid = semver.valid(cleaned);
+    if (valid) {
+        return valid;
+    }
+
+    return semver.coerce(cleaned)?.version ?? null;
+}
+
+function normalizedVersionToken(value?: string): string | null {
+    const normalized = value
+        ?.trim()
+        .toLowerCase()
+        .replace(/^[vV]\s*/, "")
+        .replace(/[_\s]+/g, "")
+        .replace(/[^a-z0-9.+-]/g, "");
+
+    return normalized || null;
+}

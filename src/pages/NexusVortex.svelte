@@ -1,6 +1,5 @@
 <script lang="ts">
     import { createEventDispatcher, onDestroy, onMount, tick } from "svelte";
-    import semver from "semver";
     import SvgSpinnersBlocksWave from "~icons/svg-spinners/blocks-wave";
     import LucideChevronLeft from "~icons/lucide/chevron-left";
     import LucideChevronRight from "~icons/lucide/chevron-right";
@@ -39,7 +38,6 @@
         trackNexusSotfMod,
         untrackNexusSotfMod,
         type NexusCategory,
-        type NexusCategorySource,
         type NexusEndorsement,
         type NexusModChangelog,
         type NexusModDependency,
@@ -75,14 +73,75 @@
     import {
         describeInstallSource,
         findMatchingInstall,
-        normalizeMatchKey,
         readVortexDeployment,
         scanInstalledInventory,
         setInventoryEntryEnabled,
         type InstalledInventoryEntry
     } from "../lib/mods/modInventory";
+    import {
+        buildNexusCategoryOptions,
+        cacheableNexusCatalogMod,
+        catalogPreviewUrlsFromLoadedDetails,
+        installedEntryMatchesTypeFilterValue,
+        installedSortLabel,
+        type InstalledSortMode,
+        loaderTypeLabel,
+        type ModTypeFilter,
+        modUpdatedValue,
+        nexusCategorySourceBadge,
+        nexusCategorySourceTitle,
+        nexusModMatchesCategoryFilter,
+        nexusModMatchesTypeFilterValue,
+        previewUrlListsEqual,
+        viewLabel
+    } from "../lib/mods/nexusCatalog";
+    import {
+        conflictEntryPath,
+        conflictGroupSummary,
+        findLocalConflicts,
+        inventoryEntryKey,
+        type LocalConflict,
+        numericNexusId
+    } from "../lib/mods/nexusConflicts";
+    import {
+        describeFileChoiceReadiness,
+        describeFileListFilter,
+        describeFileReviewReadiness,
+        describeSelectedFileReadiness,
+        fileChoiceBadge,
+        fileChoiceCategoryLabel,
+        fileVersionLabel,
+        filterDisplayedNexusFiles,
+        isMainNexusFileChoice,
+        isReviewNexusFile,
+        type NexusFileListFilter,
+        preferredNexusFileVersion
+    } from "../lib/mods/nexusFiles";
+    import {
+        dependencyRequirementLabel,
+        inferNexusInstallTarget,
+        type InstallPlacement,
+        installPlacementLabel,
+        installPlacementTarget,
+        installPlanDependencyLookupState,
+        type InstallPlanTone,
+        installPlanToneLabel
+    } from "../lib/mods/nexusInstallTarget";
+    import { isRateLimitLow, isRateLimitWarning, rateLimitLabel, rateLimitStyle } from "../lib/mods/nexusRateLimit";
+    import { compareVersionValues, versionsDiffer } from "../lib/mods/nexusVersions";
     import { gameExePath, getDirectoryPath, isPathValid } from "../lib/store";
-    import { clampNumber, cssPixels, errorMessage, formatCount } from "../lib/format";
+    import {
+        clampNumber,
+        compareNumbers,
+        compareText,
+        cssPixels,
+        errorMessage,
+        formatCatalogLoadedAt,
+        formatCount,
+        formatSizeKb,
+        formatTimestamp,
+        titleCase
+    } from "../lib/format";
     import type { SourceSummary } from "../lib/mods/sourceSummary";
     import * as dialog from "@tauri-apps/plugin-dialog";
     import * as shell from "@tauri-apps/plugin-shell";
@@ -112,18 +171,11 @@
         | "tracked"
         | "endorsements"
         | "conflicts";
-    type ModTypeFilter =
-        "all" | "bepinex-plugin" | "redloader-mod" | "redloader-library" | "vortex" | "native" | "manual";
     type NexusSortMode = "attention" | "updated" | "downloads" | "endorsements" | "name" | "version";
-    type InstalledSortMode = "attention" | "name" | "source" | "location" | "state" | "version";
     type DependencyStatus = "installed" | "missing" | "version-mismatch" | "review";
-    type InstallPlanTone = "ready" | "review" | "blocked";
     type UpdateTone = "update" | "current" | "tracked" | "review" | "neutral";
-    type InstallPlacement = "auto" | "bepinex-plugin" | "redloader-mod" | "redloader-library" | "manual-review";
-    type VersionComparison = "same" | "remote-newer" | "local-newer" | "different" | "unknown";
     type DetailSectionTarget = "description" | "files" | "dependencies" | "plan" | "changelog" | "deployment";
     type DetailLoadSection = "description" | "files" | "changelog";
-    type NexusFileListFilter = "all" | "main" | "review" | "selected";
     type NexusSurfaceTab = "description" | "files" | "posts" | "images" | "bugs";
     type NexusSurfaceLink = {
         key: NexusSurfaceTab;
@@ -169,11 +221,6 @@
     };
     type ResolvedNestedDependency = Omit<NestedDependencySource, "dependency"> & {
         dependency: ResolvedDependency;
-    };
-    type LocalConflict = {
-        key: string;
-        label: string;
-        entries: InstalledInventoryEntry[];
     };
     type InstallPlan = {
         action: string;
@@ -1219,32 +1266,6 @@
         activeNexusActionId = null;
     }
 
-    function cacheableNexusCatalogMod(mod: NexusMod): NexusMod {
-        const imageUrls = uniquePreviewUrls([...(mod.image_urls ?? []), mod.picture_url]).slice(0, 12);
-
-        return {
-            mod_id: Number(mod.mod_id) || 0,
-            name: mod.name ?? `Nexus Mod #${mod.mod_id}`,
-            summary: mod.summary,
-            version: mod.version,
-            author: mod.author,
-            uploaded_by: mod.uploaded_by,
-            picture_url: mod.picture_url ?? imageUrls[0],
-            image_urls: imageUrls,
-            category_id: mod.category_id,
-            category_name: mod.category_name,
-            category_source: mod.category_source,
-            endorsement_count: mod.endorsement_count,
-            mod_downloads: mod.mod_downloads,
-            mod_unique_downloads: mod.mod_unique_downloads,
-            created_timestamp: mod.created_timestamp,
-            updated_timestamp: mod.updated_timestamp,
-            created_time: mod.created_time,
-            updated_time: mod.updated_time,
-            loader_type: mod.loader_type
-        };
-    }
-
     function applySharedSearch(value: string) {
         if (value === nexusSearchTerm) {
             return;
@@ -1884,19 +1905,6 @@
         return trackedMods.some(tracked => tracked.mod_id === modId);
     }
 
-    function numericNexusId(value?: number | string | null): number | null {
-        if (typeof value === "number" && Number.isFinite(value) && value > 0) {
-            return value;
-        }
-
-        if (typeof value === "string") {
-            const parsed = Number(value.trim());
-            return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
-        }
-
-        return null;
-    }
-
     async function openNexusGame() {
         await shell.open("https://www.nexusmods.com/games/sonsoftheforest");
     }
@@ -2471,37 +2479,6 @@
             [modId]: merged
         };
         catalogPreviewCacheVersion += 1;
-    }
-
-    function catalogPreviewUrlsFromLoadedDetails(
-        details: NexusMod,
-        file: NexusModFile | null,
-        changelogs: NexusModChangelog[]
-    ): string[] {
-        const richTextSources = [
-            details.description,
-            file?.description,
-            file?.changelog_html,
-            ...changelogs.map(changelog => changelog.changes)
-        ];
-        return uniquePreviewUrls([
-            ...(details.image_urls ?? []),
-            details.picture_url,
-            ...richTextSources.flatMap(source => nexusRichTextImageUrls(source))
-        ]);
-    }
-
-    function previewUrlListsEqual(left: string[], right: string[]): boolean {
-        return left.length === right.length && left.every((value, index) => value === right[index]);
-    }
-
-    function preferredNexusFileVersion(files: NexusModFile[]): string | undefined {
-        const recommended = pickRecommendedNexusFile(files) ?? files[0];
-        return recommended?.mod_version ?? recommended?.version;
-    }
-
-    function fileVersionLabel(file: NexusModFile): string {
-        return file.mod_version ?? file.version ?? "-";
     }
 
     function closeModDetails() {
@@ -3219,10 +3196,6 @@
         return "Jump to dependency details.";
     }
 
-    function dependencyRequirementLabel(dependency: NexusModDependency): string {
-        return dependency.version ? `v${dependency.version}` : (dependency.version_requirement ?? "");
-    }
-
     function buildInstallPlan(
         mod: NexusMod | null,
         file: NexusModFile | null,
@@ -3394,31 +3367,6 @@
         };
     }
 
-    function installPlanDependencyLookupState(message: string): "checking" | "failed" | "empty" | "loaded" | "unknown" {
-        const normalized = message.trim().toLowerCase();
-        if (!normalized) {
-            return "unknown";
-        }
-
-        if (normalized.includes("checking")) {
-            return "checking";
-        }
-
-        if (normalized.includes("failed")) {
-            return "failed";
-        }
-
-        if (normalized.includes("no api") || normalized.includes("returned no")) {
-            return "empty";
-        }
-
-        if (normalized.includes("returned")) {
-            return "loaded";
-        }
-
-        return "unknown";
-    }
-
     function installPlanAction(mod: NexusMod, match: InstalledInventoryEntry | null): string {
         if (!match) {
             return "Install with Vortex";
@@ -3429,213 +3377,6 @@
         }
 
         return match.installSource === "vortex" ? "Repair/redeploy in Vortex" : "Import/update via Vortex";
-    }
-
-    function installPlacementLabel(placement: InstallPlacement): string {
-        switch (placement) {
-            case "bepinex-plugin":
-                return "BepInEx plugin";
-            case "redloader-mod":
-                return "RedLoader mod";
-            case "redloader-library":
-                return "RedLoader library";
-            case "manual-review":
-                return "Manual review";
-            default:
-                return "Auto";
-        }
-    }
-
-    function installPlacementTarget(placement: InstallPlacement): string | null {
-        switch (placement) {
-            case "bepinex-plugin":
-                return "BepInEx/plugins";
-            case "redloader-mod":
-                return "Mods";
-            case "redloader-library":
-                return "Libs";
-            case "manual-review":
-                return "Manual review";
-            default:
-                return null;
-        }
-    }
-
-    function inferNexusInstallTarget(mod: NexusMod, file: NexusModFile): string {
-        const text = [mod.loader_type, mod.category_name, mod.name, file.category_name, file.name, file.description]
-            .filter(Boolean)
-            .join(" ")
-            .toLowerCase();
-
-        if (/\b(bepinex|plugin|plugins)\b/.test(text)) {
-            return "BepInEx/plugins";
-        }
-
-        if (/\b(library|libraries|lib|libs)\b/.test(text)) {
-            return "Libs";
-        }
-
-        return "Mods";
-    }
-
-    function sortNexusFilesForDisplay(files: NexusModFile[], recommendedFileId: number | null): NexusModFile[] {
-        return [...files].sort(
-            (a, b) =>
-                nexusFileDisplayRank(a, recommendedFileId) - nexusFileDisplayRank(b, recommendedFileId) ||
-                (b.uploaded_timestamp ?? 0) - (a.uploaded_timestamp ?? 0) ||
-                a.name.localeCompare(b.name)
-        );
-    }
-
-    function filterDisplayedNexusFiles(
-        files: NexusModFile[],
-        recommendedFileId: number | null,
-        selectedId: number | null,
-        filter: NexusFileListFilter
-    ): NexusModFile[] {
-        const sorted = sortNexusFilesForDisplay(files, recommendedFileId);
-
-        switch (filter) {
-            case "main":
-                return sorted.filter(file => isMainNexusFileChoice(file, recommendedFileId));
-            case "review":
-                return sorted.filter(isReviewNexusFile);
-            case "selected":
-                return selectedId === null ? [] : sorted.filter(file => file.file_id === selectedId);
-            default:
-                return sorted;
-        }
-    }
-
-    function isMainNexusFileChoice(file: NexusModFile, recommendedFileId: number | null): boolean {
-        return (
-            !isReviewNexusFile(file) &&
-            (file.file_id === recommendedFileId || file.is_primary || normalizedNexusFileCategory(file) === "main")
-        );
-    }
-
-    function describeFileListFilter(filter: NexusFileListFilter): string {
-        switch (filter) {
-            case "main":
-                return "current main or recommended files";
-            case "review":
-                return "archived, old, or removed files";
-            case "selected":
-                return "the selected file";
-            default:
-                return "files";
-        }
-    }
-
-    function nexusFileDisplayRank(file: NexusModFile, recommendedFileId: number | null): number {
-        if (recommendedFileId !== null && file.file_id === recommendedFileId) {
-            return 0;
-        }
-
-        const category = normalizedNexusFileCategory(file);
-        if (file.is_primary || category === "main") {
-            return 1;
-        }
-
-        if (category === "optional" || category === "miscellaneous") {
-            return 2;
-        }
-
-        return isReviewNexusFile(file) ? 4 : 3;
-    }
-
-    function normalizedNexusFileCategory(file: NexusModFile): string {
-        return (file.category_name ?? "unknown").trim().toLowerCase();
-    }
-
-    function isReviewNexusFile(file: NexusModFile): boolean {
-        return /^(archived|old_version|removed)$/i.test(normalizedNexusFileCategory(file));
-    }
-
-    function fileChoiceCategoryLabel(file: NexusModFile): string {
-        return (file.category_name ?? "file").replace(/_/g, " ");
-    }
-
-    function fileChoiceBadge(file: NexusModFile, recommendedFileId: number | null): string {
-        if (recommendedFileId !== null && file.file_id === recommendedFileId) {
-            return "Recommended";
-        }
-
-        if (isReviewNexusFile(file)) {
-            return "Review";
-        }
-
-        const category = normalizedNexusFileCategory(file);
-        if (file.is_primary) {
-            return "Primary";
-        }
-
-        if (category === "main") {
-            return "Main";
-        }
-
-        return "";
-    }
-
-    function describeFileChoiceReadiness(
-        fileCount: number,
-        recommendedCount: number,
-        reviewCount: number,
-        loading: boolean
-    ): string {
-        if (fileCount === 0) {
-            return loading ? "Loading files" : "No files returned";
-        }
-
-        const parts = [`${fileCount} total`];
-        if (recommendedCount > 0) {
-            parts.push(`${recommendedCount} main`);
-        }
-
-        if (reviewCount > 0) {
-            parts.push(`${reviewCount} review`);
-        }
-
-        return parts.join(" · ");
-    }
-
-    function describeSelectedFileReadiness(
-        file: NexusModFile | null,
-        recommendedFileId: number | null,
-        fileCount: number
-    ): string {
-        if (!file) {
-            return fileCount > 0 ? "Choose a file" : "No file selected";
-        }
-
-        const badge = fileChoiceBadge(file, recommendedFileId);
-        const review = isReviewNexusFile(file) ? "Review" : "Ready";
-        return [badge, fileChoiceCategoryLabel(file), `v${fileVersionLabel(file)}`, formatSizeKb(file.size), review]
-            .filter(Boolean)
-            .join(" · ");
-    }
-
-    function describeFileReviewReadiness(fileCount: number, reviewCount: number): string {
-        if (fileCount === 0) {
-            return "No review files";
-        }
-
-        if (reviewCount === 0) {
-            return "No archived/old files";
-        }
-
-        return `${reviewCount} archived/old`;
-    }
-
-    function installPlanToneLabel(tone: InstallPlanTone): string {
-        switch (tone) {
-            case "ready":
-                return "Ready";
-            case "blocked":
-                return "Blocked";
-            default:
-                return "Review";
-        }
     }
 
     async function openDependencyPage(dependency: ResolvedDependency) {
@@ -3715,127 +3456,6 @@
             category_source: "inferred",
             loader_type: "Unknown"
         };
-    }
-
-    function findLocalConflicts(entries: InstalledInventoryEntry[]): LocalConflict[] {
-        const groups = new Map<string, InstalledInventoryEntry[]>();
-
-        for (const entry of entries) {
-            for (const key of conflictCandidateKeys(entry)) {
-                groups.set(key, [...(groups.get(key) ?? []), entry]);
-            }
-        }
-
-        const seenGroups = new Set<string>();
-        const conflicts: LocalConflict[] = [];
-
-        for (const [key, groupedEntries] of groups) {
-            const uniqueEntries = uniqueInventoryEntries(groupedEntries);
-            if (uniqueEntries.length < 2) {
-                continue;
-            }
-
-            const distinctInstallTargets = new Set(uniqueEntries.map(conflictInstallTarget));
-            if (distinctInstallTargets.size < 2) {
-                continue;
-            }
-
-            const signature = uniqueEntries.map(inventoryEntryKey).sort().join("||");
-            if (seenGroups.has(signature)) {
-                continue;
-            }
-
-            seenGroups.add(signature);
-            conflicts.push({
-                key,
-                label: conflictLabel(key, uniqueEntries),
-                entries: uniqueEntries
-            });
-        }
-
-        return conflicts.sort((left, right) => left.label.localeCompare(right.label));
-    }
-
-    function conflictCandidateKeys(entry: InstalledInventoryEntry): string[] {
-        const keys: string[] = [];
-        const nexusId = numericNexusId(entry.nexusModId);
-        if (nexusId) {
-            keys.push(`nexus:${nexusId}`);
-        }
-
-        const nameKey = normalizeMatchKey(entry.name);
-        if (nameKey.length >= 4) {
-            keys.push(`name:${nameKey}`);
-        }
-
-        const idKey = normalizeMatchKey(entry.id);
-        if (idKey.length >= 4 && idKey !== nameKey) {
-            keys.push(`id:${idKey}`);
-        }
-
-        const packageKey = normalizeMatchKey(entry.vortexPackage);
-        if (packageKey.length >= 4 && packageKey !== nameKey && packageKey !== idKey) {
-            keys.push(`package:${packageKey}`);
-        }
-
-        return keys;
-    }
-
-    function uniqueInventoryEntries(entries: InstalledInventoryEntry[]): InstalledInventoryEntry[] {
-        const seen = new Set<string>();
-        return entries.filter(entry => {
-            const key = inventoryEntryKey(entry);
-            if (seen.has(key)) {
-                return false;
-            }
-
-            seen.add(key);
-            return true;
-        });
-    }
-
-    function inventoryEntryKey(entry: InstalledInventoryEntry): string {
-        return [
-            entry.installSource,
-            entry.expectedLocation,
-            entry.nexusModId ?? "",
-            entry.packagePath ?? "",
-            entry.assemblyPath ?? "",
-            entry.vortexPackage ?? "",
-            entry.id,
-            entry.name
-        ].join("|");
-    }
-
-    function conflictInstallTarget(entry: InstalledInventoryEntry): string {
-        return [
-            entry.installSource,
-            entry.expectedLocation,
-            entry.packagePath ?? entry.assemblyPath ?? entry.vortexPackage ?? entry.id
-        ].join("|");
-    }
-
-    function conflictLabel(key: string, entries: InstalledInventoryEntry[]): string {
-        const displayName =
-            entries
-                .map(entry => entry.name)
-                .sort((left, right) => left.length - right.length || left.localeCompare(right))[0] ?? "Duplicate mod";
-
-        if (key.startsWith("nexus:")) {
-            return `${displayName} (${key.replace("nexus:", "Nexus #")})`;
-        }
-
-        return displayName;
-    }
-
-    function conflictGroupSummary(conflict: LocalConflict): string {
-        const sources = Array.from(new Set(conflict.entries.map(describeInstallSource))).join(" / ");
-        const locations = Array.from(new Set(conflict.entries.map(entry => entry.expectedLocation))).join(" / ");
-        return `${conflict.entries.length} installs · ${sources} · ${locations}`;
-    }
-
-    function conflictEntryPath(entry: InstalledInventoryEntry): string {
-        return entry.packagePath ?? entry.assemblyPath ?? entry.vortexPackage ?? entry.id;
     }
 
     function conflictEntryActionLabel(entry: InstalledInventoryEntry): string {
@@ -4001,43 +3621,6 @@
         }
 
         return 3;
-    }
-
-    function modUpdatedValue(mod: NexusMod): number {
-        if (mod.updated_timestamp) {
-            return mod.updated_timestamp;
-        }
-
-        const parsed = mod.updated_time ? Date.parse(mod.updated_time) : Number.NaN;
-        return Number.isFinite(parsed) ? parsed / 1000 : 0;
-    }
-
-    function compareText(left: string, right: string): number {
-        return left.localeCompare(right, undefined, { numeric: true, sensitivity: "base" });
-    }
-
-    function compareNumbers(left: number | undefined, right: number | undefined): number {
-        return (left ?? 0) - (right ?? 0);
-    }
-
-    function buildNexusCategoryOptions(categories: NexusCategory[], loadedMods: NexusMod[]): string[] {
-        const ordered = categories
-            .map(category => category.name)
-            .filter(
-                (name, index, names) =>
-                    name &&
-                    names.findIndex(candidate => nexusCategoryKey(candidate) === nexusCategoryKey(name)) === index
-            );
-        const orderedNames = new Set(ordered.map(name => nexusCategoryKey(name)));
-        const extra = Array.from(
-            new Set(
-                loadedMods
-                    .map(mod => mod.category_name)
-                    .filter((name): name is string => !!name && !orderedNames.has(nexusCategoryKey(name)))
-            )
-        ).sort((left, right) => left.localeCompare(right));
-
-        return [...ordered, ...extra];
     }
 
     function buildNexusCategoryFilterOptions(): FilterCountOption[] {
@@ -4211,23 +3794,6 @@
         }
     }
 
-    function installedSortLabel(sort: InstalledSortMode): string {
-        switch (sort) {
-            case "name":
-                return "Name";
-            case "source":
-                return "Source";
-            case "location":
-                return "Location";
-            case "state":
-                return "State";
-            case "version":
-                return "Version";
-            default:
-                return "Attention";
-        }
-    }
-
     function buildNexusEmptyState(): { title: string; detail: string; chips: string[] } {
         const isOnline = catalogMode === "online";
         const loadedCount = isOnline ? mods.length : inventory.length;
@@ -4367,35 +3933,6 @@
         return value.length > 36 ? `${value.slice(0, 33)}...` : value;
     }
 
-    function nexusCategoryKey(category: string | undefined): string {
-        return (category ?? "").trim().replace(/\s+/g, " ").toLowerCase();
-    }
-
-    function nexusCategorySourceBadge(source: NexusCategorySource | undefined): string | null {
-        switch (source) {
-            case "local":
-                return "taxonomy";
-            case "inferred":
-                return "inferred";
-            default:
-                return null;
-        }
-    }
-
-    function nexusCategorySourceTitle(mod: NexusMod | null | undefined): string {
-        const category = mod?.category_name ?? "Nexus";
-        switch (mod?.category_source) {
-            case "api":
-                return `${category} category from Nexus game metadata.`;
-            case "local":
-                return `${category} category from the local Sons Of The Forest taxonomy cache.`;
-            case "inferred":
-                return `${category} category inferred from API-provided mod text because the feed omitted category data.`;
-            default:
-                return `${category} category.`;
-        }
-    }
-
     function matchesNexusSearch(mod: NexusMod): boolean {
         const search = nexusSearchTerm.trim().toLowerCase();
 
@@ -4433,10 +3970,6 @@
             nexusModMatchesTypeFilterValue(mod, match, selectedModTypeFilter) &&
             nexusModMatchesInstallFilter(mod, match, selectedInstallFilter)
         );
-    }
-
-    function nexusModMatchesCategoryFilter(mod: NexusMod, category: string): boolean {
-        return category === "all" || nexusCategoryKey(mod.category_name) === nexusCategoryKey(category);
     }
 
     function nexusModMatchesInstallFilter(
@@ -4543,64 +4076,6 @@
         return true;
     }
 
-    function nexusModMatchesTypeFilterValue(
-        mod: NexusMod,
-        match: InstalledInventoryEntry | null,
-        filter: ModTypeFilter
-    ): boolean {
-        if (filter === "all") {
-            return true;
-        }
-
-        if (filter === "vortex" || filter === "native" || filter === "manual") {
-            return match?.installSource === filter;
-        }
-
-        if (match) {
-            return match.loaderType === filter;
-        }
-
-        const text = [mod.loader_type, mod.category_name, mod.name, mod.summary, mod.description]
-            .filter(Boolean)
-            .join(" ")
-            .toLowerCase();
-
-        switch (filter) {
-            case "bepinex-plugin":
-                return /\b(bepinex|plugin|plugins)\b/.test(text);
-            case "redloader-library":
-                return /\b(redloader|red loader)\b/.test(text) && /\b(library|libraries|lib|libs)\b/.test(text);
-            case "redloader-mod":
-                return /\b(redloader|red loader)\b/.test(text) && !/\b(library|libraries|lib|libs)\b/.test(text);
-            default:
-                return true;
-        }
-    }
-
-    function installedEntryMatchesTypeFilterValue(entry: InstalledInventoryEntry, filter: ModTypeFilter): boolean {
-        switch (filter) {
-            case "all":
-                return true;
-            case "vortex":
-            case "native":
-            case "manual":
-                return entry.installSource === filter;
-            default:
-                return entry.loaderType === filter;
-        }
-    }
-
-    function loaderTypeLabel(entry: InstalledInventoryEntry): string {
-        switch (entry.loaderType) {
-            case "bepinex-plugin":
-                return "BepInEx plugin";
-            case "redloader-library":
-                return "RedLoader library";
-            default:
-                return "RedLoader mod";
-        }
-    }
-
     function nexusMembershipLabel(): string {
         if (session.user?.is_premium) {
             return session.user.membership_tier ? `Premium ${titleCase(session.user.membership_tier)}` : "Premium";
@@ -4658,14 +4133,6 @@
         ];
 
         return parts.join(" ");
-    }
-
-    function titleCase(value: string): string {
-        return value
-            .replace(/[_-]+/g, " ")
-            .replace(/\s+/g, " ")
-            .trim()
-            .replace(/\b\w/g, letter => letter.toUpperCase());
     }
 
     function vortexActionLabel(mod: NexusMod): string {
@@ -4789,11 +4256,6 @@
         );
     }
 
-    function versionsDiffer(left?: string, right?: string): boolean {
-        const comparison = compareVersionValues(left, right);
-        return comparison !== "same" && comparison !== "unknown";
-    }
-
     function updateVerdictForVersions(localVersion?: string, nexusVersion?: string): UpdateVerdict {
         const comparison = compareVersionValues(localVersion, nexusVersion);
 
@@ -4851,134 +4313,6 @@
                         : "Neither local inventory nor Nexus exposed a comparable version."
                 };
         }
-    }
-
-    function compareVersionValues(localVersion?: string, nexusVersion?: string): VersionComparison {
-        const local = normalizedSemver(localVersion);
-        const remote = normalizedSemver(nexusVersion);
-
-        if (local && remote) {
-            if (semver.eq(local, remote)) {
-                return "same";
-            }
-
-            if (semver.gt(remote, local)) {
-                return "remote-newer";
-            }
-
-            if (semver.lt(remote, local)) {
-                return "local-newer";
-            }
-        }
-
-        const localToken = normalizedVersionToken(localVersion);
-        const remoteToken = normalizedVersionToken(nexusVersion);
-        if (!localToken || !remoteToken) {
-            return "unknown";
-        }
-
-        return localToken === remoteToken ? "same" : "different";
-    }
-
-    function normalizedSemver(value?: string): string | null {
-        const raw = value?.trim();
-        if (!raw) {
-            return null;
-        }
-
-        const cleaned = raw
-            .replace(/^[vV]\s*/, "")
-            .replace(/[_\s]+/g, "-")
-            .replace(/[^0-9A-Za-z.+-]/g, "");
-        const valid = semver.valid(cleaned);
-        if (valid) {
-            return valid;
-        }
-
-        return semver.coerce(cleaned)?.version ?? null;
-    }
-
-    function normalizedVersionToken(value?: string): string | null {
-        const normalized = value
-            ?.trim()
-            .toLowerCase()
-            .replace(/^[vV]\s*/, "")
-            .replace(/[_\s]+/g, "")
-            .replace(/[^a-z0-9.+-]/g, "");
-
-        return normalized || null;
-    }
-
-    function viewLabel(view: NexusView): string {
-        switch (view) {
-            case "all":
-                return "All";
-            case "latest_added":
-                return "Latest";
-            case "latest_updated":
-                return "Updated";
-            default:
-                return "Trending";
-        }
-    }
-
-    function formatTimestamp(value?: number, fallback?: string): string {
-        if (value) {
-            return new Date(value * 1000).toLocaleDateString();
-        }
-
-        return fallback ? new Date(fallback).toLocaleDateString() : "-";
-    }
-
-    function formatCatalogLoadedAt(value: number | null): string {
-        if (!value) {
-            return "Not loaded";
-        }
-
-        return `Loaded ${new Date(value).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
-    }
-
-    function rateLimitLabel(remaining?: string, limit?: string): string {
-        return `${remaining ?? "-"} / ${limit ?? "-"}`;
-    }
-
-    function rateLimitStyle(remaining?: string, limit?: string): string {
-        return `--rate-percent: ${rateLimitPercent(remaining, limit)}%`;
-    }
-
-    function rateLimitPercent(remaining?: string, limit?: string): number {
-        const remainingValue = Number(remaining);
-        const limitValue = Number(limit);
-        if (!Number.isFinite(remainingValue) || !Number.isFinite(limitValue) || limitValue <= 0) {
-            return 0;
-        }
-
-        return Math.max(0, Math.min(100, Math.round((remainingValue / limitValue) * 100)));
-    }
-
-    function isRateLimitLow(remaining?: string, limit?: string): boolean {
-        return rateLimitPercent(remaining, limit) > 0 && rateLimitPercent(remaining, limit) <= 10;
-    }
-
-    function isRateLimitWarning(remaining?: string, limit?: string): boolean {
-        const percent = rateLimitPercent(remaining, limit);
-        return percent > 10 && percent <= 25;
-    }
-
-    function formatSizeKb(value?: number): string {
-        if (!value) {
-            return "-";
-        }
-
-        if (value > 1024 * 1024) {
-            return `${(value / 1024 / 1024).toFixed(1)} GB`;
-        }
-
-        if (value > 1024) {
-            return `${(value / 1024).toFixed(1)} MB`;
-        }
-
-        return `${Math.round(value)} KB`;
     }
 </script>
 
