@@ -8,7 +8,6 @@
     import LucideChevronDown from "~icons/lucide/chevron-down";
     import LucideCompass from "~icons/lucide/compass";
     import LucideRefreshCw from "~icons/lucide/refresh-cw";
-    import LucideX from "~icons/lucide/x";
     import { fallbackPreviewUrl, showFallbackPreview } from "../lib/mods/modPreview";
     import { modalFocus } from "../lib/modalFocus";
     import type { ActionQueueKey } from "../lib/mods/nexusActionQueue";
@@ -21,8 +20,14 @@
     import NexusDetailConflict from "../lib/mods/NexusDetailConflict.svelte";
     import NexusDetailFacts from "../lib/mods/NexusDetailFacts.svelte";
     import NexusDetailGallery from "../lib/mods/NexusDetailGallery.svelte";
+    import NexusDetailHeader from "../lib/mods/NexusDetailHeader.svelte";
     import NexusDetailNav from "../lib/mods/NexusDetailNav.svelte";
-    import type { DeploymentChecklistItem, DetailSectionTarget } from "../lib/mods/nexusDetailSections";
+    import type {
+        DeploymentChecklistItem,
+        DetailSectionTarget,
+        NexusSurfaceLink,
+        NexusSurfaceTab
+    } from "../lib/mods/nexusDetailSections";
     import NexusFileNotes from "../lib/mods/NexusFileNotes.svelte";
     import NexusFilePicker from "../lib/mods/NexusFilePicker.svelte";
     import NexusInstallPlan from "../lib/mods/NexusInstallPlan.svelte";
@@ -180,13 +185,6 @@
     type NexusSortMode = "attention" | "updated" | "downloads" | "endorsements" | "name" | "version";
     type UpdateTone = "update" | "current" | "tracked" | "review" | "neutral";
     type DetailLoadSection = "description" | "files" | "changelog";
-    type NexusSurfaceTab = "description" | "files" | "posts" | "images" | "bugs";
-    type NexusSurfaceLink = {
-        key: NexusSurfaceTab;
-        label: string;
-        status: string;
-        title: string;
-    };
     type UpdateVerdict = {
         label: string;
         tone: UpdateTone;
@@ -4883,61 +4881,16 @@
             tabindex="-1"
             use:modalFocus={{ generation: detailGeneration, close: closeModDetails }}
         >
-            <div class="detail-header">
-                <div class="detail-title">
-                    <span class="panel-title" id="nexus-detail-title">
-                        {selectedModDetails?.name ?? selectedMod.name}
-                    </span>
-                    <span class="panel-subtitle" title={nexusCategorySourceTitle(selectedModDetails ?? selectedMod)}>
-                        {selectedModDetails?.category_name ?? selectedMod.category_name ?? "Nexus"}
-                        {#if nexusCategorySourceBadge(selectedModDetails?.category_source ?? selectedMod.category_source)}
-                            <span
-                                class="category-source-badge"
-                                class:category-source-inferred={(selectedModDetails?.category_source ??
-                                    selectedMod.category_source) === "inferred"}
-                            >
-                                {nexusCategorySourceBadge(
-                                    selectedModDetails?.category_source ?? selectedMod.category_source
-                                )}
-                            </span>
-                        {/if}
-                        <span class="byline-divider">·</span>
-                        {selectedModDetails?.loader_type ?? selectedMod.loader_type ?? "Unknown type"}
-                        <span class="byline-divider">·</span>
-                        {selectedModDetails?.author ??
-                            selectedModDetails?.uploaded_by ??
-                            selectedMod.author ??
-                            selectedMod.uploaded_by ??
-                            "Unknown author"}
-                    </span>
-                </div>
-                <div class="detail-header-actions">
-                    {#if detailBackStack.length > 0}
-                        <button class="back-detail" on:click={openPreviousDetail}>Back</button>
-                    {/if}
-                    <details class="detail-page-menu">
-                        <summary>On Nexus <LucideChevronDown aria-hidden="true" /></summary>
-                        <div class="detail-link-actions" aria-label="Nexus page sections">
-                            <span class="detail-link-heading">On Nexus Mods</span>
-                            {#each nexusSurfaceLinks as surface (surface.key)}
-                                <button
-                                    title={surface.title}
-                                    on:click={() =>
-                                        surface.key === "files"
-                                            ? openSelectedDownloadPage()
-                                            : openSelectedModTab(surface.key)}
-                                >
-                                    <span>{surface.label}</span>
-                                    <small>{surface.status}</small>
-                                </button>
-                            {/each}
-                        </div>
-                    </details>
-                    <button class="close-detail" on:click={closeModDetails} aria-label="Close Nexus mod details">
-                        <LucideX aria-hidden="true" /> Close
-                    </button>
-                </div>
-            </div>
+            <NexusDetailHeader
+                mod={selectedMod}
+                details={selectedModDetails}
+                links={nexusSurfaceLinks}
+                canGoBack={detailBackStack.length > 0}
+                on:back={openPreviousDetail}
+                on:close={closeModDetails}
+                on:openLink={event =>
+                    event.detail === "files" ? openSelectedDownloadPage() : openSelectedModTab(event.detail)}
+            />
 
             <NexusDetailNav
                 items={[
@@ -5275,7 +5228,6 @@
 
     .nexus-page :global(button:focus-visible),
     .detail-panel :global(button:focus-visible),
-    .detail-page-menu > summary:focus-visible,
     .deployment-readiness > summary:focus-visible {
         outline: 2px solid #eeb66b;
         outline-offset: 3px;
@@ -5350,7 +5302,6 @@
         line-height: 1.5;
     }
 
-    .detail-page-menu > summary,
     .deployment-readiness > summary {
         align-items: center;
         background: #20242c;
@@ -5368,12 +5319,10 @@
         padding: 0 10px;
     }
 
-    .detail-page-menu > summary::-webkit-details-marker,
     .deployment-readiness > summary::-webkit-details-marker {
         display: none;
     }
 
-    .detail-page-menu[open] > summary,
     .deployment-readiness[open] > summary {
         border-color: #806441;
         color: #eeb66b;
@@ -5381,9 +5330,7 @@
 
     .connect-row :global(svg),
     .refresh-btn :global(svg),
-    .detail-page-menu summary :global(svg),
-    .deployment-readiness summary :global(svg),
-    .close-detail :global(svg) {
+    .deployment-readiness summary :global(svg) {
         flex: 0 0 auto;
         height: 14px;
         width: 14px;
@@ -6377,18 +6324,6 @@
         color: #aab3bd;
     }
 
-    .detail-header {
-        align-items: center;
-        display: flex;
-        flex: 0 0 auto;
-        gap: 18px;
-        justify-content: space-between;
-        min-width: 0;
-        padding: 20px 22px 14px;
-        position: relative;
-        z-index: 4;
-    }
-
     .detail-footer {
         align-items: center;
         background: #171a21;
@@ -6442,85 +6377,6 @@
     }
 
     .detail-actions .inventory-refresh-btn {
-        min-width: 0;
-    }
-
-    .detail-link-actions {
-        background: #20242c;
-        border: 1px solid #414956;
-        border-radius: 10px;
-        box-shadow: 0 12px 30px #0005;
-        display: grid;
-        gap: 6px;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        padding: 12px;
-        position: absolute;
-        right: 0;
-        top: calc(100% + 8px);
-        width: 300px;
-    }
-
-    .detail-link-heading {
-        color: #9da6b6;
-        font-size: 11px;
-        grid-column: 1 / -1;
-        line-height: 1.5;
-        padding: 0 2px 3px;
-    }
-
-    .detail-link-actions button {
-        align-items: start;
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-        line-height: 1.4;
-        min-height: 52px;
-        min-width: 0;
-        padding: 8px;
-        text-align: left;
-    }
-
-    .detail-link-actions button span,
-    .detail-link-actions button small {
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .detail-link-actions button small {
-        color: #9da6b6;
-        font-size: 11px;
-        font-weight: 600;
-        text-transform: none;
-    }
-
-    .detail-title {
-        display: flex;
-        flex-direction: column;
-        min-width: 0;
-    }
-
-    .detail-header-actions {
-        align-items: center;
-        display: flex;
-        flex: 0 0 auto;
-        gap: 7px;
-    }
-
-    .detail-header-actions button {
-        margin: 0;
-    }
-
-    .back-detail {
-        min-width: 5.5em;
-    }
-
-    .close-detail {
-        align-items: center;
-        color: #c9d0db;
-        display: flex;
-        gap: 6px;
         min-width: 0;
     }
 
@@ -6597,18 +6453,8 @@
         line-height: 1.5;
     }
 
-    .detail-page-menu,
     .deployment-readiness {
         position: relative;
-    }
-
-    .detail-panel .panel-title {
-        font-size: 21px;
-        line-height: 1.35;
-    }
-
-    .detail-panel .panel-subtitle {
-        margin-top: 5px;
     }
 
     .detail-panel > .loading-line {
@@ -6687,18 +6533,12 @@
         .catalog-panel {
             gap: 8px;
         }
-        .detail-header {
-            padding: 15px 20px 10px;
-        }
         .detail-grid {
             padding: 16px 20px;
         }
         .detail-footer {
             gap: 8px 14px;
             padding: 11px 18px;
-        }
-        .detail-panel .panel-title {
-            font-size: 19px;
         }
         .detail-panel .detail-actions button {
             min-height: 32px;
@@ -6741,16 +6581,6 @@
         .card-pills {
             justify-content: flex-start;
             max-width: 100%;
-        }
-        .detail-header {
-            align-items: flex-start;
-        }
-        .detail-header-actions {
-            flex-wrap: wrap;
-            justify-content: flex-end;
-        }
-        .detail-panel .panel-title {
-            font-size: 18px;
         }
         .detail-footer {
             grid-template-columns: minmax(0, 1fr) auto;

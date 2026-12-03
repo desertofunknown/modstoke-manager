@@ -17,3 +17,13 @@ export type DeploymentChecklistItem = {
     tone: DeploymentChecklistTone;
     target: DetailSectionTarget;
 };
+
+// The tabs of a mod's page on the Nexus Mods site that the header's menu opens.
+export type NexusSurfaceTab = "description" | "files" | "posts" | "images" | "bugs";
+
+export type NexusSurfaceLink = {
+    key: NexusSurfaceTab;
+    label: string;
+    status: string;
+    title: string;
+};
