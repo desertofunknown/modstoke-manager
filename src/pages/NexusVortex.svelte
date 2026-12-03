@@ -13,7 +13,7 @@
     import { fallbackPreviewUrl, showFallbackPreview } from "../lib/mods/modPreview";
     import { modalFocus } from "../lib/modalFocus";
     import NexusConflictEntry from "../lib/mods/NexusConflictEntry.svelte";
-    import NexusDependencyRow from "../lib/mods/NexusDependencyRow.svelte";
+    import NexusDependencyBox from "../lib/mods/NexusDependencyBox.svelte";
     import NexusDetailConflict from "../lib/mods/NexusDetailConflict.svelte";
     import NexusDetailFacts from "../lib/mods/NexusDetailFacts.svelte";
     import NexusDetailGallery from "../lib/mods/NexusDetailGallery.svelte";
@@ -61,7 +61,6 @@
         advanceNestedDependencyTraversal,
         createNestedDependencyTraversal,
         NESTED_DEPENDENCY_BATCH_SIZE,
-        NESTED_DEPENDENCY_DEPTH_STEP,
         type NestedDependencySource,
         type NestedDependencyTraversal
     } from "../lib/mods/nexusDependencyTraversal";
@@ -605,8 +604,6 @@
     }
     $: nestedDependencySources = nestedDependencyTraversal?.sources ?? [];
     $: selectedDependencyLookupState = installPlanDependencyLookupState(selectedDependencyMessage);
-    $: apiDependencyNeedsReview =
-        selectedDependencyLookupState === "checking" || selectedDependencyLookupState === "failed";
     $: nestedDependencyCheckPending =
         isResolvingNestedDependencies ||
         (resolvedDependencies.some(canCheckNestedDependency) && nestedDependencyTraversal?.status !== "complete");
@@ -5328,178 +5325,31 @@
                         {/if}
                     {/snippet}
 
-                    {#snippet authorRequirementSectionBlock()}
-                        {#if selectedAuthorRequirements.length > 0}
-                            <div class="author-requirement-section">
-                                <span class="dependency-subtitle">Author requirement hints</span>
-                                {#each selectedAuthorRequirements as requirement (requirement.key)}
-                                    <div
-                                        class="author-requirement-row"
-                                        class:author-requirement-detected={requirement.status === "detected"}
-                                        class:author-requirement-warning={requirement.status === "warning"}
-                                    >
-                                        <div class="author-requirement-main">
-                                            <span>{requirement.label}</span>
-                                            <small>
-                                                {requirement.source}{requirement.mod_id
-                                                    ? ` · Mod ${requirement.mod_id}`
-                                                    : ""} · {requirement.status === "detected"
-                                                    ? "Detected locally"
-                                                    : requirement.status === "warning"
-                                                      ? "Compatibility warning"
-                                                      : "Review manually"}
-                                            </small>
-                                            {#if requirement.detail}
-                                                <small>{requirement.detail}</small>
-                                            {/if}
-                                            {#if requirement.excerpt}
-                                                <small class="author-requirement-excerpt">
-                                                    Matched: {requirement.excerpt}
-                                                </small>
-                                            {/if}
-                                        </div>
-                                        {#if requirement.mod_id || requirement.url || requirement.match}
-                                            <button on:click={() => openAuthorRequirement(requirement)}>
-                                                {requirement.mod_id ? "Details" : requirement.match ? "Folder" : "Open"}
-                                            </button>
-                                        {/if}
-                                    </div>
-                                {/each}
-                                <span class="dependency-empty">
-                                    These came from Nexus author text, selected file notes, or changelog text and are
-                                    not API dependency rows.
-                                </span>
-                            </div>
-                        {/if}
-                    {/snippet}
-
                     {#snippet dependencyBoxBlock()}
-                        <div class="dependency-box" tabindex="-1" bind:this={detailDependenciesSectionElement}>
-                            <div class="dependency-box-head">
-                                <span class="detail-section-title">Dependencies</span>
-                                {#if selectedDependencyLookupState === "failed" && selectedFileId !== null}
-                                    <button
-                                        type="button"
-                                        on:click={() =>
-                                            selectedFileId !== null && loadDependenciesForFile(selectedFileId)}
-                                    >
-                                        Retry Lookup
-                                    </button>
-                                {/if}
-                                <button
-                                    type="button"
-                                    disabled={!nestedDependencyCheckPending || isResolvingNestedDependencies}
-                                    title={nestedDependencyCheckAvailable()
-                                        ? nestedDependencyTraversal?.status === "complete"
-                                            ? "All discovered dependency file IDs have been checked"
-                                            : `Check up to ${NESTED_DEPENDENCY_BATCH_SIZE} remaining files; continue up to ${NESTED_DEPENDENCY_DEPTH_STEP} deeper levels when needed`
-                                        : "No dependency file IDs were returned for recursive checks"}
-                                    on:click={resolveNestedDependencies}
-                                >
-                                    {isResolvingNestedDependencies
-                                        ? "Checking..."
-                                        : nestedDependencyTraversal?.status === "failed"
-                                          ? "Retry Check"
-                                          : nestedDependencyTraversal?.status === "partial"
-                                            ? `Check Next ${NESTED_DEPENDENCY_BATCH_SIZE}`
-                                            : nestedDependencyTraversal?.status === "complete"
-                                              ? "Checked"
-                                              : "Check Nested"}
-                                </button>
-                            </div>
-                            <div class="dependency-readiness-grid" aria-label="Dependency readiness summary">
-                                <span
-                                    class="dependency-readiness-chip"
-                                    class:dependency-readiness-ok={resolvedDependencies.length > 0 &&
-                                        dependencyIssueCount === 0 &&
-                                        dependencyReviewCount === 0}
-                                    class:dependency-readiness-warn={dependencyIssueCount > 0}
-                                    class:dependency-readiness-review={(dependencyReviewCount > 0 ||
-                                        apiDependencyNeedsReview) &&
-                                        dependencyIssueCount === 0}
-                                    title={apiDependencyReadinessText}
-                                >
-                                    <small>API</small>
-                                    <b>{resolvedDependencies.length}</b>
-                                    <span>{apiDependencyReadinessText}</span>
-                                </span>
-                                <span
-                                    class="dependency-readiness-chip"
-                                    class:dependency-readiness-ok={selectedAuthorRequirements.length > 0 &&
-                                        authorRequirementWarningCount === 0 &&
-                                        authorRequirementReviewCount === 0}
-                                    class:dependency-readiness-warn={authorRequirementWarningCount > 0}
-                                    class:dependency-readiness-review={authorRequirementReviewCount > 0 &&
-                                        authorRequirementWarningCount === 0}
-                                    title={authorRequirementReadinessText}
-                                >
-                                    <small>Author</small>
-                                    <b>{selectedAuthorRequirements.length}</b>
-                                    <span>{authorRequirementReadinessText}</span>
-                                </span>
-                                <span
-                                    class="dependency-readiness-chip"
-                                    class:dependency-readiness-ok={nestedDependencyTraversal?.status === "complete" &&
-                                        nestedDependencyIssueCount === 0 &&
-                                        nestedDependencyReviewCount === 0}
-                                    class:dependency-readiness-warn={nestedDependencyIssueCount > 0}
-                                    class:dependency-readiness-review={(nestedDependencyCheckPending ||
-                                        nestedDependencyReviewCount > 0) &&
-                                        nestedDependencyIssueCount === 0}
-                                    title={nestedDependencyReadinessText}
-                                >
-                                    <small>Nested</small>
-                                    <b>{resolvedNestedDependencies.length}</b>
-                                    <span>{nestedDependencyReadinessText}</span>
-                                </span>
-                            </div>
-                            {#if resolvedDependencies.length === 0}
-                                {@render authorRequirementSectionBlock()}
-                            {/if}
-                            {#if nestedDependencySummary}
-                                <span class="dependency-empty">{nestedDependencySummary}</span>
-                            {/if}
-                            {#if selectedDependencyMessage}
-                                <span class="dependency-empty">{selectedDependencyMessage}</span>
-                            {/if}
-                            {#if resolvedDependencies.length === 0}
-                                <span class="dependency-empty">
-                                    {selectedDependencyMessage
-                                        ? "Still review the author directions for manual requirements."
-                                        : "No API-listed dependencies for the selected file. Still review the author directions for manual requirements."}
-                                </span>
-                            {:else}
-                                {#each resolvedDependencies as dependency (`${dependency.id}:${dependency.mod_id ?? ""}:${dependency.file_id ?? ""}:${dependency.nexus_file_id ?? ""}`)}
-                                    <NexusDependencyRow
-                                        {dependency}
-                                        on:details={() => openDependencyDetails(dependency)}
-                                        on:page={() => openDependencyPage(dependency)}
-                                        on:openFolder={() => openDependencyLocation(dependency)}
-                                        on:candidate={event =>
-                                            openDependencyDetails(resolveDependencyStatus(event.detail))}
-                                    />
-                                {/each}
-                            {/if}
-                            {#if resolvedDependencies.length > 0}
-                                {@render authorRequirementSectionBlock()}
-                            {/if}
-                            {#if resolvedNestedDependencies.length > 0}
-                                <div class="dependency-nested-section">
-                                    <span class="dependency-subtitle">Nested dependencies</span>
-                                    {#each resolvedNestedDependencies as source (source.key)}
-                                        <NexusDependencyRow
-                                            dependency={source.dependency}
-                                            origin={`From ${source.parentName} · depth ${source.depth}`}
-                                            on:details={() => openDependencyDetails(source.dependency)}
-                                            on:page={() => openDependencyPage(source.dependency)}
-                                            on:openFolder={() => openDependencyLocation(source.dependency)}
-                                            on:candidate={event =>
-                                                openDependencyDetails(resolveDependencyStatus(event.detail))}
-                                        />
-                                    {/each}
-                                </div>
-                            {/if}
-                        </div>
+                        <NexusDependencyBox
+                            dependencies={resolvedDependencies}
+                            nested={resolvedNestedDependencies}
+                            requirements={selectedAuthorRequirements}
+                            lookupState={selectedDependencyLookupState}
+                            canRetryLookup={selectedDependencyLookupState === "failed" && selectedFileId !== null}
+                            traversalStatus={nestedDependencyTraversal?.status}
+                            nestedCheckAvailable={nestedDependencyCheckAvailable()}
+                            nestedCheckPending={nestedDependencyCheckPending}
+                            resolvingNested={isResolvingNestedDependencies}
+                            apiReadiness={apiDependencyReadinessText}
+                            authorReadiness={authorRequirementReadinessText}
+                            nestedReadiness={nestedDependencyReadinessText}
+                            nestedSummary={nestedDependencySummary}
+                            lookupMessage={selectedDependencyMessage}
+                            bind:element={detailDependenciesSectionElement}
+                            on:retryLookup={() => selectedFileId !== null && loadDependenciesForFile(selectedFileId)}
+                            on:checkNested={resolveNestedDependencies}
+                            on:details={event => openDependencyDetails(event.detail)}
+                            on:page={event => openDependencyPage(event.detail)}
+                            on:openFolder={event => openDependencyLocation(event.detail)}
+                            on:candidate={event => openDependencyDetails(resolveDependencyStatus(event.detail))}
+                            on:requirement={event => openAuthorRequirement(event.detail)}
+                        />
                     {/snippet}
 
                     {#if detailDependenciesFirst}
@@ -7272,14 +7122,9 @@
         padding-right: 0.2em;
     }
 
-    .dependency-box {
-        order: 3;
-    }
-
     .detail-text,
     .changelog-box,
-    .changelog-compact-note,
-    .dependency-box {
+    .changelog-compact-note {
         background: #171a21;
         border: 1px solid #303641;
         border-radius: 9px;
@@ -7330,111 +7175,6 @@
         line-height: 1.5;
     }
 
-    .dependency-box {
-        display: flex;
-        flex-direction: column;
-        flex: 1 1 15em;
-        gap: 0.45em;
-        max-height: var(--detail-scroll-section-max);
-        min-height: clamp(15em, 28vh, 22em);
-        overflow-y: auto;
-    }
-
-    .dependency-box-head {
-        align-items: center;
-        display: flex;
-        gap: 0.65em;
-        justify-content: space-between;
-        min-width: 0;
-    }
-
-    .dependency-box-head button {
-        flex: 0 0 auto;
-        font-size: 11px;
-        margin: 0;
-        min-height: 2.15em;
-        min-width: 8.4em;
-        padding: 0.35em 0.55em;
-    }
-
-    .dependency-box-head button:disabled {
-        cursor: default;
-        opacity: 0.52;
-    }
-
-    .dependency-readiness-grid {
-        display: grid;
-        gap: 0.45em;
-        grid-template-columns: repeat(auto-fit, minmax(8.4em, 1fr));
-    }
-
-    .dependency-readiness-chip {
-        align-content: start;
-        background: rgba(255, 255, 255, 0.045);
-        border: 1px solid rgba(255, 255, 255, 0.11);
-        box-sizing: border-box;
-        display: grid;
-        gap: 0.16em;
-        grid-template-columns: auto minmax(0, 1fr);
-        min-height: 5.1em;
-        min-width: 0;
-        padding: 0.45em 0.5em;
-    }
-
-    .dependency-readiness-chip small {
-        color: #88939e;
-        font-size: 11px;
-        font-weight: 600;
-        grid-column: 1 / -1;
-        letter-spacing: 0;
-        text-transform: none;
-    }
-
-    .dependency-readiness-chip b {
-        color: #dce4ea;
-        font-size: 1.05em;
-        line-height: 1.05;
-    }
-
-    .dependency-readiness-chip span {
-        align-self: center;
-        color: #a8b2bc;
-        font-size: 11px;
-        font-weight: 550;
-        grid-column: 1 / -1;
-        line-height: 1.25;
-        min-width: 0;
-        overflow-wrap: anywhere;
-        white-space: normal;
-    }
-
-    .dependency-readiness-ok {
-        border-color: rgba(98, 240, 155, 0.34);
-    }
-
-    .dependency-readiness-ok b,
-    .dependency-readiness-ok small {
-        color: #9ccbb2;
-    }
-
-    .dependency-readiness-warn {
-        border-color: rgba(253, 198, 109, 0.42);
-    }
-
-    .dependency-readiness-warn b,
-    .dependency-readiness-warn small {
-        color: #eeb66b;
-    }
-
-    .dependency-readiness-review {
-        border-color: rgba(120, 217, 244, 0.34);
-    }
-
-    .dependency-readiness-review b,
-    .dependency-readiness-review small {
-        color: #c7d4e3;
-    }
-
     .changelog-box {
         flex: 1 1 10em;
         max-height: clamp(180px, 28vh, 340px);
@@ -7474,101 +7214,6 @@
         font-weight: 500;
     }
 
-    .dependency-nested-section {
-        border-top: 1px solid rgba(255, 255, 255, 0.11);
-        display: flex;
-        flex-direction: column;
-        gap: 0.1em;
-        margin-top: 0.25em;
-        padding-top: 0.45em;
-    }
-
-    .dependency-subtitle {
-        color: #d4d9df;
-        font-size: 11px;
-        font-weight: 600;
-        text-transform: none;
-    }
-
-    .author-requirement-section {
-        border-top: 1px solid rgba(120, 217, 244, 0.14);
-        display: flex;
-        flex-direction: column;
-        gap: 0.35em;
-        margin-top: 0.3em;
-        padding-top: 0.5em;
-    }
-
-    .author-requirement-row {
-        align-items: center;
-        background: rgba(120, 217, 244, 0.05);
-        border: 1px solid rgba(120, 217, 244, 0.12);
-        display: flex;
-        gap: 0.55em;
-        justify-content: space-between;
-        min-width: 0;
-        padding: 0.45em 0.55em;
-    }
-
-    .author-requirement-detected {
-        background: rgba(98, 240, 155, 0.055);
-        border-color: rgba(98, 240, 155, 0.2);
-    }
-
-    .author-requirement-warning {
-        background: rgba(253, 198, 109, 0.06);
-        border-color: rgba(253, 198, 109, 0.24);
-    }
-
-    .author-requirement-main {
-        display: flex;
-        flex: 1 1 auto;
-        flex-direction: column;
-        min-width: 0;
-    }
-
-    .author-requirement-main span {
-        color: #c7d4e3;
-        font-size: 0.84em;
-        font-weight: 600;
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .author-requirement-main small {
-        color: #9aa5af;
-        font-size: 11px;
-        font-weight: 500;
-    }
-
-    .author-requirement-main .author-requirement-excerpt {
-        color: #b9c6cf;
-        font-size: 11px;
-        font-style: italic;
-        line-height: 1.25;
-    }
-
-    .author-requirement-detected .author-requirement-main span,
-    .author-requirement-detected .author-requirement-main small {
-        color: #9edeb9;
-    }
-
-    .author-requirement-warning .author-requirement-main span,
-    .author-requirement-warning .author-requirement-main small {
-        color: #f1cf92;
-    }
-
-    .author-requirement-row button {
-        flex: 0 0 auto;
-        font-size: 11px;
-        margin: 0;
-        min-height: 2.1em;
-        min-width: 5.8em;
-        padding: 0.3em 0.5em;
-    }
-
     .detail-page-menu,
     .deployment-readiness {
         position: relative;
@@ -7600,11 +7245,6 @@
     .thumbnail-nav,
     .thumbnail-count,
     .category-source-badge,
-    .dependency-readiness-chip,
-    .author-requirement-row {
-        border-radius: 7px;
-    }
-
     .detail-panel .detail-actions .track-btn,
     .detail-panel .detail-actions .endorse-btn {
         background: transparent;
@@ -7666,7 +7306,6 @@
             order: 4;
         }
 
-        .dependency-box,
         .changelog-box {
             max-height: none;
             min-height: 0;
