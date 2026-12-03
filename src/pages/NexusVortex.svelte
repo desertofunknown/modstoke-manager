@@ -18,6 +18,7 @@
     import NexusDetailFacts from "../lib/mods/NexusDetailFacts.svelte";
     import NexusDetailGallery from "../lib/mods/NexusDetailGallery.svelte";
     import NexusFileNotes from "../lib/mods/NexusFileNotes.svelte";
+    import NexusFilePicker from "../lib/mods/NexusFilePicker.svelte";
     import NexusInstallPlan from "../lib/mods/NexusInstallPlan.svelte";
     import NexusRequestError from "../lib/mods/NexusRequestError.svelte";
     import NexusRichText from "../lib/mods/NexusRichText.svelte";
@@ -112,15 +113,9 @@
         numericNexusId
     } from "../lib/mods/nexusConflicts";
     import {
-        describeFileChoiceReadiness,
-        describeFileListFilter,
-        describeFileReviewReadiness,
         describeSelectedFileReadiness,
-        fileChoiceBadge,
         fileChoiceCategoryLabel,
         fileVersionLabel,
-        filterDisplayedNexusFiles,
-        isMainNexusFileChoice,
         isReviewNexusFile,
         type NexusFileListFilter,
         preferredNexusFileVersion
@@ -146,7 +141,6 @@
         errorMessage,
         formatCatalogLoadedAt,
         formatCount,
-        formatSizeKb,
         formatTimestamp,
         titleCase
     } from "../lib/format";
@@ -318,8 +312,6 @@
     let selectedFileId: number | null = null;
     let selectedFileListFilter: NexusFileListFilter = "all";
     let recommendedNexusFile: NexusModFile | null = null;
-    let selectedFileCanUseRecommended = false;
-    let selectedFileRecommendedActionTitle = "";
     let selectedFileFooterReviewVisible = false;
     let selectedFileFooterReviewTitle = "";
     let selectedDependencies: NexusModDependency[] = [];
@@ -438,22 +430,10 @@
     $: selectedNexusFile = selectedModFiles.find(file => file.file_id === selectedFileId) ?? null;
     $: recommendedNexusFileId = pickRecommendedNexusFile(selectedModFiles)?.file_id ?? null;
     $: recommendedNexusFile = selectedModFiles.find(file => file.file_id === recommendedNexusFileId) ?? null;
-    $: selectedFileCanUseRecommended = Boolean(
-        selectedNexusFile && recommendedNexusFile && selectedNexusFile.file_id !== recommendedNexusFile.file_id
-    );
-    $: selectedFileRecommendedActionTitle = recommendedNexusFile
-        ? `Switch back to the recommended Nexus file: ${recommendedNexusFile.name}.`
-        : "Nexus did not return a recommended file for this mod.";
     $: selectedFileFooterReviewVisible = Boolean(selectedNexusFile && isReviewNexusFile(selectedNexusFile));
     $: selectedFileFooterReviewTitle = selectedNexusFile
         ? `The selected file is marked ${fileChoiceCategoryLabel(selectedNexusFile)}. Jump to Files to review the safer recommended choice before Vortex handoff.`
         : "Jump to file choices before Vortex handoff.";
-    $: displayedSelectedModFiles = filterDisplayedNexusFiles(
-        selectedModFiles,
-        recommendedNexusFileId,
-        selectedFileId,
-        selectedFileListFilter
-    );
     $: {
         selectedMod;
         selectedModDetails;
@@ -772,28 +752,11 @@
         ? `${fileChoiceCategoryLabel(selectedNexusFile)} - ${selectedNexusFile.name}`
         : "No file selected";
     $: selectedFileVersionLabel = selectedNexusFile ? fileVersionLabel(selectedNexusFile) : "-";
-    $: selectedFileReviewCount = selectedModFiles.filter(isReviewNexusFile).length;
-    $: selectedFileRecommendedCount = selectedModFiles.filter(file =>
-        isMainNexusFileChoice(file, recommendedNexusFileId)
-    ).length;
-    $: fileChoiceReadinessText = detailErrors.files
-        ? "Files unavailable"
-        : describeFileChoiceReadiness(
-              selectedModFiles.length,
-              selectedFileRecommendedCount,
-              selectedFileReviewCount,
-              detailLoadingSections.includes("files")
-          );
     $: selectedFileReadinessText = describeSelectedFileReadiness(
         selectedNexusFile,
         recommendedNexusFileId,
         selectedModFiles.length
     );
-    $: fileReviewReadinessText = detailErrors.files
-        ? "Files need a retry"
-        : detailLoadingSections.includes("files")
-          ? "Loading files"
-          : describeFileReviewReadiness(selectedModFiles.length, selectedFileReviewCount);
     $: {
         selectedNexusFile;
         recommendedNexusFileId;
@@ -5342,142 +5305,17 @@
                         />
                     {/if}
 
-                    <div class="file-picker" tabindex="-1" bind:this={detailFilesSectionElement}>
-                        <div class="file-picker-head">
-                            <span class="detail-section-title">Files</span>
-                            {#if selectedFileCanUseRecommended}
-                                <button
-                                    class="use-recommended-file-btn"
-                                    type="button"
-                                    title={selectedFileRecommendedActionTitle}
-                                    on:click={selectRecommendedNexusFile}
-                                >
-                                    Use Recommended
-                                </button>
-                            {/if}
-                        </div>
-                        {#if detailErrors.files}
-                            <NexusRequestError
-                                title="Downloadable files unavailable"
-                                hint="Retry to check which files Nexus offers for this mod."
-                                detail={detailErrors.files}
-                                action={detailLoadingSections.includes("files") ? "Retrying..." : "Retry files"}
-                                disabled={detailLoadingSections.includes("files")}
-                                on:retry={() => retryDetailSection("files")}
-                            />
-                        {/if}
-                        <div class="file-readiness-grid" aria-label="File choice summary">
-                            <span
-                                class="file-readiness-chip"
-                                class:file-readiness-ok={selectedModFiles.length > 0 && selectedFileReviewCount === 0}
-                                class:file-readiness-review={selectedFileReviewCount > 0}
-                                class:file-readiness-warn={!!detailErrors.files}
-                                title={fileChoiceReadinessText}
-                            >
-                                <small>Files</small>
-                                <b>
-                                    {selectedModFiles.length === 0 &&
-                                    (detailErrors.files || detailLoadingSections.includes("files"))
-                                        ? "—"
-                                        : selectedModFiles.length}
-                                </b>
-                                <span>{fileChoiceReadinessText}</span>
-                            </span>
-                            <span
-                                class="file-readiness-chip"
-                                class:file-readiness-ok={!!selectedNexusFile && !isReviewNexusFile(selectedNexusFile)}
-                                class:file-readiness-review={!!selectedNexusFile &&
-                                    isReviewNexusFile(selectedNexusFile)}
-                                class:file-readiness-warn={!selectedNexusFile && selectedModFiles.length > 0}
-                                title={selectedFileReadinessText}
-                            >
-                                <small>Selected</small>
-                                <b>{selectedNexusFile ? "1" : "0"}</b>
-                                <span>{selectedFileReadinessText}</span>
-                            </span>
-                            <span
-                                class="file-readiness-chip"
-                                class:file-readiness-ok={selectedModFiles.length > 0 && selectedFileReviewCount === 0}
-                                class:file-readiness-review={selectedFileReviewCount > 0}
-                                title={fileReviewReadinessText}
-                            >
-                                <small>Review</small>
-                                <b>{selectedFileReviewCount}</b>
-                                <span>{fileReviewReadinessText}</span>
-                            </span>
-                        </div>
-                        <div class="file-filter-row" aria-label="File choice filters">
-                            <button
-                                type="button"
-                                class:file-filter-selected={selectedFileListFilter === "all"}
-                                aria-pressed={selectedFileListFilter === "all"}
-                                disabled={selectedModFiles.length === 0}
-                                on:click={() => (selectedFileListFilter = "all")}
-                            >
-                                All <b>{selectedModFiles.length}</b>
-                            </button>
-                            <button
-                                type="button"
-                                class:file-filter-selected={selectedFileListFilter === "main"}
-                                aria-pressed={selectedFileListFilter === "main"}
-                                disabled={selectedFileRecommendedCount === 0}
-                                on:click={() => (selectedFileListFilter = "main")}
-                            >
-                                Main <b>{selectedFileRecommendedCount}</b>
-                            </button>
-                            <button
-                                type="button"
-                                class:file-filter-selected={selectedFileListFilter === "review"}
-                                aria-pressed={selectedFileListFilter === "review"}
-                                disabled={selectedFileReviewCount === 0}
-                                on:click={() => (selectedFileListFilter = "review")}
-                            >
-                                Review <b>{selectedFileReviewCount}</b>
-                            </button>
-                            <button
-                                type="button"
-                                class:file-filter-selected={selectedFileListFilter === "selected"}
-                                aria-pressed={selectedFileListFilter === "selected"}
-                                disabled={!selectedNexusFile}
-                                on:click={() => (selectedFileListFilter = "selected")}
-                            >
-                                Selected <b>{selectedNexusFile ? 1 : 0}</b>
-                            </button>
-                        </div>
-                        {#if selectedModFiles.length === 0 && !detailLoadingSections.includes("files") && !detailErrors.files}
-                            <div class="notice empty-nexus">No downloadable files were returned by Nexus.</div>
-                        {:else if selectedModFiles.length > 0 && displayedSelectedModFiles.length === 0 && !detailLoadingSections.includes("files")}
-                            <div class="notice empty-nexus">
-                                No {describeFileListFilter(selectedFileListFilter)} match this file set.
-                            </div>
-                        {/if}
-
-                        {#if displayedSelectedModFiles.length > 0}
-                            <div class="file-row-list">
-                                {#each displayedSelectedModFiles as file (file.file_id)}
-                                    <button
-                                        class="file-row"
-                                        class:file-row-selected={selectedFileId === file.file_id}
-                                        class:file-row-recommended={recommendedNexusFileId === file.file_id}
-                                        class:file-row-review={isReviewNexusFile(file)}
-                                        on:click={() => selectNexusFile(file.file_id)}
-                                    >
-                                        <span class="file-row-head">
-                                            <span class="file-name">{file.name}</span>
-                                            {#if fileChoiceBadge(file, recommendedNexusFileId)}
-                                                <b>{fileChoiceBadge(file, recommendedNexusFileId)}</b>
-                                            {/if}
-                                        </span>
-                                        <span class="file-meta">
-                                            {fileChoiceCategoryLabel(file)} · v{fileVersionLabel(file)} · {formatSizeKb(
-                                                file.size
-                                            )}
-                                        </span>
-                                    </button>
-                                {/each}
-                            </div>
-                        {/if}
-                    </div>
+                    <NexusFilePicker
+                        files={selectedModFiles}
+                        {selectedFileId}
+                        error={detailErrors.files}
+                        loading={detailLoadingSections.includes("files")}
+                        bind:filter={selectedFileListFilter}
+                        bind:element={detailFilesSectionElement}
+                        on:select={event => selectNexusFile(event.detail)}
+                        on:useRecommended={selectRecommendedNexusFile}
+                        on:retry={() => retryDetailSection("files")}
+                    />
 
                     {#snippet selectedFileNotesBlock()}
                         {#if selectedFileNotesAvailable}
@@ -7434,10 +7272,6 @@
         padding-right: 0.2em;
     }
 
-    .file-picker {
-        order: 2;
-    }
-
     .dependency-box {
         order: 3;
     }
@@ -7445,7 +7279,6 @@
     .detail-text,
     .changelog-box,
     .changelog-compact-note,
-    .file-picker,
     .dependency-box {
         background: #171a21;
         border: 1px solid #303641;
@@ -7497,7 +7330,6 @@
         line-height: 1.5;
     }
 
-    .file-picker,
     .dependency-box {
         display: flex;
         flex-direction: column;
@@ -7530,80 +7362,13 @@
         opacity: 0.52;
     }
 
-    .file-picker-head {
-        align-items: center;
-        display: flex;
-        gap: 0.65em;
-        justify-content: space-between;
-        min-width: 0;
-    }
-
-    .file-picker-head .detail-section-title {
-        min-width: 0;
-    }
-
-    .use-recommended-file-btn {
-        color: #9ccbb2;
-        flex: 0 0 auto;
-        font-size: 11px;
-        margin: 0;
-        min-height: 2.15em;
-        min-width: 9.2em;
-        padding: 0.35em 0.55em;
-    }
-
-    .dependency-readiness-grid,
-    .file-readiness-grid {
+    .dependency-readiness-grid {
         display: grid;
         gap: 0.45em;
         grid-template-columns: repeat(auto-fit, minmax(8.4em, 1fr));
     }
 
-    .file-filter-row {
-        display: grid;
-        gap: 0.35em;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-
-    .file-filter-row button {
-        -webkit-mask-image: none;
-        align-items: center;
-        background: rgba(18, 18, 18, 0.78);
-        border: 1px solid rgba(255, 255, 255, 0.12);
-        box-shadow: none;
-        color: #9fb0bf;
-        display: inline-flex;
-        font-size: 11px;
-        font-weight: 600;
-        justify-content: center;
-        margin: 0;
-        mask-image: none;
-        min-height: 2.2em;
-        min-width: 0;
-        padding: 0.28em 0.45em;
-        text-transform: none;
-        white-space: nowrap;
-    }
-
-    .file-filter-row button:disabled {
-        cursor: default;
-        opacity: 0.42;
-    }
-
-    .file-filter-row button:not(:disabled):hover,
-    .file-filter-row .file-filter-selected {
-        border-color: rgba(98, 240, 155, 0.42);
-        color: #9ccbb2;
-    }
-
-    .file-filter-row b {
-        color: inherit;
-        font-size: 0.96em;
-        margin-left: 0.35em;
-    }
-
-    .dependency-readiness-chip,
-    .file-readiness-chip {
+    .dependency-readiness-chip {
         align-content: start;
         background: rgba(255, 255, 255, 0.045);
         border: 1px solid rgba(255, 255, 255, 0.11);
@@ -7616,8 +7381,7 @@
         padding: 0.45em 0.5em;
     }
 
-    .dependency-readiness-chip small,
-    .file-readiness-chip small {
+    .dependency-readiness-chip small {
         color: #88939e;
         font-size: 11px;
         font-weight: 600;
@@ -7626,15 +7390,13 @@
         text-transform: none;
     }
 
-    .dependency-readiness-chip b,
-    .file-readiness-chip b {
+    .dependency-readiness-chip b {
         color: #dce4ea;
         font-size: 1.05em;
         line-height: 1.05;
     }
 
-    .dependency-readiness-chip span,
-    .file-readiness-chip span {
+    .dependency-readiness-chip span {
         align-self: center;
         color: #a8b2bc;
         font-size: 11px;
@@ -7646,39 +7408,30 @@
         white-space: normal;
     }
 
-    .dependency-readiness-ok,
-    .file-readiness-ok {
+    .dependency-readiness-ok {
         border-color: rgba(98, 240, 155, 0.34);
     }
 
     .dependency-readiness-ok b,
-    .dependency-readiness-ok small,
-    .file-readiness-ok b,
-    .file-readiness-ok small {
+    .dependency-readiness-ok small {
         color: #9ccbb2;
     }
 
-    .dependency-readiness-warn,
-    .file-readiness-warn {
+    .dependency-readiness-warn {
         border-color: rgba(253, 198, 109, 0.42);
     }
 
     .dependency-readiness-warn b,
-    .dependency-readiness-warn small,
-    .file-readiness-warn b,
-    .file-readiness-warn small {
+    .dependency-readiness-warn small {
         color: #eeb66b;
     }
 
-    .dependency-readiness-review,
-    .file-readiness-review {
+    .dependency-readiness-review {
         border-color: rgba(120, 217, 244, 0.34);
     }
 
     .dependency-readiness-review b,
-    .dependency-readiness-review small,
-    .file-readiness-review b,
-    .file-readiness-review small {
+    .dependency-readiness-review small {
         color: #c7d4e3;
     }
 
@@ -7715,85 +7468,6 @@
         font-weight: 600;
     }
 
-    .file-row-list {
-        display: grid;
-        gap: 0.45em;
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, 16.75em), 1fr));
-        min-width: 0;
-    }
-
-    .file-row {
-        background: rgba(44, 44, 44, 0.9);
-        border: 1px solid rgba(255, 255, 255, 0.12);
-        box-shadow: none;
-        display: flex;
-        flex-direction: column;
-        gap: 0.16em;
-        margin: 0;
-        min-height: 3.8em;
-        padding: 0.48em 0.6em;
-        text-align: left;
-        width: 100%;
-        -webkit-mask-image: none;
-        mask-image: none;
-    }
-
-    .file-row-selected {
-        border-color: rgba(98, 240, 155, 0.7);
-        color: #9ccbb2;
-    }
-
-    .file-row-recommended:not(.file-row-selected) {
-        border-color: rgba(98, 240, 155, 0.35);
-    }
-
-    .file-row-review:not(.file-row-selected) {
-        border-color: rgba(253, 198, 109, 0.35);
-    }
-
-    .file-row-head {
-        align-items: center;
-        display: flex;
-        gap: 0.6em;
-        justify-content: space-between;
-        min-width: 0;
-    }
-
-    .file-row-head b {
-        background: rgba(255, 255, 255, 0.06);
-        border: 1px solid rgba(255, 255, 255, 0.12);
-        color: #aeb7c5;
-        flex: 0 0 auto;
-        font-size: 11px;
-        font-weight: 600;
-        padding: 0.2em 0.45em;
-        text-transform: none;
-    }
-
-    .file-row-recommended .file-row-head b {
-        color: #9ccbb2;
-    }
-
-    .file-row-review .file-row-head b {
-        color: #eeb66b;
-    }
-
-    .file-name {
-        color: #eef0f4;
-        display: -webkit-box;
-        font-weight: 600;
-        line-height: 1.18;
-        min-width: 0;
-        overflow: hidden;
-        overflow-wrap: anywhere;
-        text-overflow: ellipsis;
-        white-space: normal;
-        line-clamp: 2;
-        -webkit-box-orient: vertical;
-        -webkit-line-clamp: 2;
-    }
-
-    .file-meta,
     .dependency-empty {
         color: #9aa5af;
         font-size: 12px;
@@ -7926,26 +7600,9 @@
     .thumbnail-nav,
     .thumbnail-count,
     .category-source-badge,
-    .file-readiness-chip,
     .dependency-readiness-chip,
-    .file-row,
     .author-requirement-row {
         border-radius: 7px;
-    }
-
-    .detail-panel .file-row-selected {
-        background: #2c261d;
-        border-color: #b88c51;
-    }
-
-    .detail-panel .file-row-recommended:not(.file-row-selected) {
-        border-color: #668575;
-    }
-
-    .detail-panel .file-filter-selected {
-        background: #2c261d;
-        border-color: #806441;
-        color: #eeb66b;
     }
 
     .detail-panel .detail-actions .track-btn,
@@ -8009,7 +7666,6 @@
             order: 4;
         }
 
-        .file-picker,
         .dependency-box,
         .changelog-box {
             max-height: none;
@@ -8117,9 +7773,6 @@
         }
         .detail-panel .detail-actions button {
             flex: 0 1 auto;
-        }
-        .file-filter-row {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
         }
     }
 </style>
