@@ -4,6 +4,22 @@ export type InstallPlanTone = "ready" | "review" | "blocked";
 
 export type InstallPlacement = "auto" | "bepinex-plugin" | "redloader-mod" | "redloader-library" | "manual-review";
 
+export const INSTALL_PLACEMENTS: InstallPlacement[] = [
+    "auto",
+    "bepinex-plugin",
+    "redloader-mod",
+    "redloader-library",
+    "manual-review"
+];
+
+export type InstallPlan = {
+    action: string;
+    target: string;
+    placement: string;
+    tone: InstallPlanTone;
+    notes: string[];
+};
+
 export function installPlanDependencyLookupState(
     message: string
 ): "checking" | "failed" | "empty" | "loaded" | "unknown" {

@@ -14,7 +14,10 @@
     import { modalFocus } from "../lib/modalFocus";
     import NexusConflictEntry from "../lib/mods/NexusConflictEntry.svelte";
     import NexusDependencyRow from "../lib/mods/NexusDependencyRow.svelte";
+    import NexusDetailConflict from "../lib/mods/NexusDetailConflict.svelte";
+    import NexusDetailFacts from "../lib/mods/NexusDetailFacts.svelte";
     import NexusDetailGallery from "../lib/mods/NexusDetailGallery.svelte";
+    import NexusInstallPlan from "../lib/mods/NexusInstallPlan.svelte";
     import {
         beginNexusSignIn,
         endorseNexusSotfMod,
@@ -125,7 +128,7 @@
         installPlacementLabel,
         installPlacementTarget,
         installPlanDependencyLookupState,
-        type InstallPlanTone,
+        type InstallPlan,
         installPlanToneLabel
     } from "../lib/mods/nexusInstallTarget";
     import { isRateLimitLow, isRateLimitWarning, rateLimitLabel, rateLimitStyle } from "../lib/mods/nexusRateLimit";
@@ -214,13 +217,6 @@
         updatedAt: number;
         ownerId: number;
         mods: NexusMod[];
-    };
-    type InstallPlan = {
-        action: string;
-        target: string;
-        placement: string;
-        tone: InstallPlanTone;
-        notes: string[];
     };
     type FilterCountOption<T extends string = string> = {
         count: number;
@@ -411,13 +407,6 @@
         "vortex",
         "native",
         "manual"
-    ];
-    const INSTALL_PLACEMENTS: InstallPlacement[] = [
-        "auto",
-        "bepinex-plugin",
-        "redloader-mod",
-        "redloader-library",
-        "manual-review"
     ];
     const NEXUS_SORT_MODES: NexusSortMode[] = ["attention", "updated", "downloads", "endorsements", "name", "version"];
     const INSTALLED_SORT_MODES: InstalledSortMode[] = ["attention", "name", "source", "location", "state", "version"];
@@ -780,10 +769,6 @@
         ? `${fileChoiceCategoryLabel(selectedNexusFile)} - ${selectedNexusFile.name}`
         : "No file selected";
     $: selectedFileVersionLabel = selectedNexusFile ? fileVersionLabel(selectedNexusFile) : "-";
-    $: selectedFileUploadedLabel = selectedNexusFile
-        ? formatTimestamp(selectedNexusFile.uploaded_timestamp, selectedNexusFile.uploaded_time)
-        : "-";
-    $: selectedFileSizeLabel = selectedNexusFile ? formatSizeKb(selectedNexusFile.size) : "-";
     $: selectedFileReviewCount = selectedModFiles.filter(isReviewNexusFile).length;
     $: selectedFileRecommendedCount = selectedModFiles.filter(file =>
         isMainNexusFileChoice(file, recommendedNexusFileId)
@@ -4046,10 +4031,6 @@
         return selectedMod ? selectedModUpdateVerdict().label : "-";
     }
 
-    function selectedModUpdateTone(): UpdateTone {
-        return selectedModUpdateVerdict().tone;
-    }
-
     function selectedModUpdateReason(): string {
         return selectedModUpdateVerdict().reason;
     }
@@ -5344,169 +5325,38 @@
                 </div>
 
                 <div class="detail-side" class:detail-side-dependencies-first={detailDependenciesFirst}>
-                    <div class="detail-facts">
-                        <span>Version <b>{selectedModDetails?.version ?? "-"}</b></span>
-                        <span>Type <b>{selectedModDetails?.loader_type ?? "Unknown"}</b></span>
-                        <span>
-                            Update <b
-                                title={selectedModUpdateReason()}
-                                class:update-state-update={selectedModUpdateTone() === "update"}
-                                class:update-state-current={selectedModUpdateTone() === "current"}
-                                class:update-state-tracked={selectedModUpdateTone() === "tracked"}
-                                class:update-state-review={selectedModUpdateTone() === "review"}
-                            >
-                                {selectedModUpdateLabel()}
-                            </b>
-                        </span>
-                        <span>Tracked <b>{isNexusModTracked(selectedMod.mod_id) ? "Yes" : "No"}</b></span>
-                        <span>
-                            Updated <b>
-                                {formatTimestamp(
-                                    selectedModDetails?.updated_timestamp,
-                                    selectedModDetails?.updated_time
-                                )}
-                            </b>
-                        </span>
-                        <span>Downloads <b>{formatCount(selectedModDetails?.mod_downloads)}</b></span>
-                        <span>Installed <b>{describeInstallSource(installedMatch(selectedMod))}</b></span>
-                        <span>
-                            Dependencies <b
-                                class:update-state-update={totalDependencyIssueCount > 0}
-                                class:update-state-tracked={(totalDependencyReviewCount > 0 ||
-                                    nestedDependencyCheckPending ||
-                                    apiDependencyNeedsReview) &&
-                                    totalDependencyIssueCount === 0}
-                                class:update-state-current={(resolvedDependencies.length > 0 ||
-                                    resolvedNestedDependencies.length > 0 ||
-                                    authorRequirementDetectedCount > 0) &&
-                                    totalDependencyIssueCount === 0 &&
-                                    totalDependencyReviewCount === 0 &&
-                                    !nestedDependencyCheckPending &&
-                                    !apiDependencyNeedsReview}
-                            >
-                                {dependencySummaryText}
-                            </b>
-                        </span>
-                    </div>
+                    <NexusDetailFacts
+                        details={selectedModDetails}
+                        updateLabel={selectedModUpdateLabel()}
+                        updateReason={selectedModUpdateReason()}
+                        tracked={isNexusModTracked(selectedMod.mod_id)}
+                        installed={describeInstallSource(installedMatch(selectedMod))}
+                        dependencies={dependencySummaryText}
+                    />
 
-                    <div
-                        class="install-plan"
-                        class:install-plan-ready={selectedInstallPlan.tone === "ready"}
-                        class:install-plan-review={selectedInstallPlan.tone === "review"}
-                        class:install-plan-blocked={selectedInstallPlan.tone === "blocked"}
-                        bind:this={detailInstallPlanSectionElement}
-                        tabindex="-1"
-                    >
-                        <div class="install-plan-head">
-                            <span class="detail-section-title">Install Plan</span>
-                            <b>{installPlanToneLabel(selectedInstallPlan.tone)}</b>
-                        </div>
-                        <label class="install-placement-control">
-                            <span>Placement</span>
-                            <select
-                                bind:value={selectedInstallPlacement}
-                                aria-label="Install placement override"
-                                disabled={!selectedNexusFile}
-                            >
-                                {#each INSTALL_PLACEMENTS as placement (placement)}
-                                    <option value={placement}>{installPlacementLabel(placement)}</option>
-                                {/each}
-                            </select>
-                        </label>
-                        <div class="install-plan-facts">
-                            <span>Action <b>{selectedInstallPlan.action}</b></span>
-                            <span>Placement <b>{selectedInstallPlan.placement}</b></span>
-                            <span>Target <b>{selectedInstallPlan.target}</b></span>
-                            <span class="install-plan-file-fact">File <b>{selectedInstallFileLabel}</b></span>
-                            <span>File ID <b>{selectedNexusFile?.file_id ?? "-"}</b></span>
-                            <span>File version <b>{selectedFileVersionLabel}</b></span>
-                            <span>Uploaded <b>{selectedFileUploadedLabel}</b></span>
-                            <span>Size <b>{selectedFileSizeLabel}</b></span>
-                            <span>
-                                API deps <b title={apiDependencyReadinessText}>{resolvedDependencies.length}</b>
-                            </span>
-                            <span>
-                                Author hints <b title={authorRequirementReadinessText}>
-                                    {authorRequirementReadinessText}
-                                </b>
-                            </span>
-                            <span>
-                                Instructions <b>
-                                    {selectedAuthorInstructions.length > 0
-                                        ? `${selectedAuthorInstructions.length} found`
-                                        : "Review text"}
-                                </b>
-                            </span>
-                            <span class="install-plan-file-fact">
-                                Nested <b title={nestedDependencyReadinessText}>{nestedDependencyReadinessText}</b>
-                            </span>
-                        </div>
-                        <div class="install-plan-notes">
-                            {#each selectedInstallPlan.notes as note (note)}
-                                <span>{note}</span>
-                            {/each}
-                        </div>
-                        {#if selectedAuthorInstructions.length > 0}
-                            <div class="author-instructions" aria-label="Author installation instructions">
-                                <div class="author-instructions-head">
-                                    <span class="detail-section-title">Author Instructions</span>
-                                    <b>{selectedAuthorInstructions.length}</b>
-                                </div>
-                                <div class="author-instruction-list">
-                                    {#each selectedAuthorInstructions as instruction (instruction.key)}
-                                        <button
-                                            type="button"
-                                            class="author-instruction-row"
-                                            class:author-instruction-warning={instruction.kind === "warning"}
-                                            class:author-instruction-requirement={instruction.kind === "requirement"}
-                                            title={`${instruction.source}: ${instruction.detail}`}
-                                            on:click={() => scrollDetailSection(instruction.target)}
-                                        >
-                                            <small>{instruction.source} · {instruction.kind}</small>
-                                            <span>{instruction.title}</span>
-                                            <p>{instruction.detail}</p>
-                                        </button>
-                                    {/each}
-                                </div>
-                            </div>
-                        {/if}
-                    </div>
+                    <NexusInstallPlan
+                        plan={selectedInstallPlan}
+                        file={selectedNexusFile}
+                        fileLabel={selectedInstallFileLabel}
+                        apiDependencyCount={resolvedDependencies.length}
+                        apiDependencyReadiness={apiDependencyReadinessText}
+                        authorHintReadiness={authorRequirementReadinessText}
+                        nestedReadiness={nestedDependencyReadinessText}
+                        instructions={selectedAuthorInstructions}
+                        bind:placement={selectedInstallPlacement}
+                        bind:element={detailInstallPlanSectionElement}
+                        on:section={event => scrollDetailSection(event.detail)}
+                    />
 
                     {#if selectedInstallConflict}
-                        <div class="detail-conflict-box" aria-live="polite">
-                            <div class="detail-conflict-head">
-                                <div>
-                                    <span class="detail-section-title">Local Conflict</span>
-                                    <small>
-                                        Review the duplicate deployment group before handing this file to Vortex.
-                                    </small>
-                                </div>
-                                <button
-                                    class="conflict-review-btn"
-                                    type="button"
-                                    on:click={() => reviewLocalConflict(selectedInstallConflict)}
-                                >
-                                    Review Conflict
-                                </button>
-                                <b>{selectedInstallConflict.entries.length} installs</b>
-                            </div>
-                            <span class="detail-conflict-note">
-                                {selectedInstallConflict.label} · {conflictGroupSummary(selectedInstallConflict)}
-                            </span>
-
-                            <div class="detail-conflict-list">
-                                {#each selectedInstallConflict.entries as entry (inventoryEntryKey(entry))}
-                                    <NexusConflictEntry
-                                        {entry}
-                                        saving={activeConflictEntryKey === inventoryEntryKey(entry)}
-                                        stacked
-                                        on:toggle={() => setConflictEntryState(entry, !entry.enabled)}
-                                        on:details={() => openConflictEntryDetails(entry)}
-                                        on:openFolder={() => openInventoryLocation(entry)}
-                                    />
-                                {/each}
-                            </div>
-                        </div>
+                        <NexusDetailConflict
+                            conflict={selectedInstallConflict}
+                            savingKey={activeConflictEntryKey}
+                            on:review={() => reviewLocalConflict(selectedInstallConflict)}
+                            on:toggle={event => setConflictEntryState(event.detail, !event.detail.enabled)}
+                            on:details={event => openConflictEntryDetails(event.detail)}
+                            on:openFolder={event => openInventoryLocation(event.detail)}
+                        />
                     {/if}
 
                     <div class="file-picker" tabindex="-1" bind:this={detailFilesSectionElement}>
@@ -7670,10 +7520,6 @@
         padding-right: 0.2em;
     }
 
-    .detail-facts {
-        order: 1;
-    }
-
     .file-picker {
         order: 2;
     }
@@ -7694,23 +7540,12 @@
         order: 4;
     }
 
-    .install-plan {
-        order: 5;
-    }
-
-    .detail-conflict-box {
-        order: 7;
-    }
-
     .detail-text,
     .changelog-box,
     .changelog-compact-note,
     .file-picker,
     .selected-file-notes,
-    .dependency-box,
-    .detail-conflict-box,
-    .install-plan,
-    .detail-facts {
+    .dependency-box {
         background: #171a21;
         border: 1px solid #303641;
         border-radius: 9px;
@@ -8445,218 +8280,6 @@
         line-height: 1.5;
     }
 
-    .detail-facts {
-        color: #9da6b6;
-        display: grid;
-        font-size: 12px;
-        gap: 0.45em;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .detail-facts b {
-        color: #e4e4e4;
-    }
-
-    .install-plan {
-        flex: 0 0 auto;
-    }
-
-    .install-plan-head {
-        align-items: center;
-        display: flex;
-        gap: 0.65em;
-        justify-content: space-between;
-        min-width: 0;
-    }
-
-    .install-plan-head b {
-        background: rgba(255, 255, 255, 0.06);
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        color: #aeb7c5;
-        flex: 0 0 auto;
-        font-size: 11px;
-        font-weight: 600;
-        padding: 0.2em 0.5em;
-        text-transform: none;
-    }
-
-    .install-plan-ready .install-plan-head b {
-        color: #9ccbb2;
-    }
-
-    .install-plan-review .install-plan-head b {
-        color: #eeb66b;
-    }
-
-    .install-plan-blocked .install-plan-head b {
-        color: #efa6a2;
-    }
-
-    .install-placement-control {
-        align-items: center;
-        color: #9da6b6;
-        display: grid;
-        font-size: 12px;
-        gap: 0.5em;
-        grid-template-columns: minmax(5.5em, 0.35fr) minmax(0, 1fr);
-        margin-top: 0.55em;
-        min-width: 0;
-    }
-
-    .install-placement-control span {
-        font-weight: 600;
-        text-transform: none;
-    }
-
-    .install-placement-control select {
-        margin: 0;
-        min-width: 0;
-        width: 100%;
-    }
-
-    .install-plan-facts {
-        color: #9da6b6;
-        display: grid;
-        font-size: 12px;
-        gap: 0.35em 0.75em;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        margin-top: 0.55em;
-    }
-
-    .install-plan-facts span,
-    .install-plan-facts b {
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .install-plan-facts b {
-        color: #c9d0db;
-        display: block;
-        font-weight: 550;
-    }
-
-    .install-plan-file-fact {
-        grid-column: 1 / -1;
-    }
-
-    .install-plan-file-fact b {
-        overflow-wrap: anywhere;
-        white-space: normal;
-    }
-
-    .install-plan-notes {
-        display: flex;
-        flex-direction: column;
-        gap: 0.18em;
-        margin-top: 0.55em;
-    }
-
-    .install-plan-notes span {
-        color: #9aa5af;
-        font-size: 12px;
-        font-weight: 500;
-        min-width: 0;
-        overflow-wrap: anywhere;
-    }
-
-    .install-plan-ready .install-plan-notes span {
-        color: #98d9af;
-    }
-
-    .author-instructions {
-        border-top: 1px solid rgba(255, 255, 255, 0.1);
-        display: flex;
-        flex-direction: column;
-        gap: 0.45em;
-        margin-top: 0.65em;
-        padding-top: 0.55em;
-    }
-
-    .author-instructions-head {
-        align-items: center;
-        display: flex;
-        gap: 0.65em;
-        justify-content: space-between;
-        min-width: 0;
-    }
-
-    .author-instructions-head b {
-        background: rgba(120, 217, 244, 0.08);
-        border: 1px solid rgba(120, 217, 244, 0.22);
-        color: #bdeefa;
-        flex: 0 0 auto;
-        font-size: 11px;
-        font-weight: 600;
-        padding: 0.2em 0.5em;
-        text-transform: none;
-    }
-
-    .author-instruction-list {
-        display: grid;
-        gap: 0.38em;
-        max-height: clamp(9em, 18vh, 14em);
-        min-height: 0;
-        overflow-y: auto;
-    }
-
-    .author-instruction-row {
-        background: rgba(255, 255, 255, 0.035);
-        border: 1px solid rgba(120, 217, 244, 0.16);
-        box-shadow: none;
-        display: grid;
-        gap: 0.18em;
-        line-height: 1.24;
-        margin: 0;
-        min-width: 0;
-        padding: 0.48em 0.58em;
-        text-align: left;
-        text-transform: none;
-        -webkit-mask-image: none;
-        mask-image: none;
-    }
-
-    .author-instruction-row small {
-        color: #9da6b6;
-        font-size: 11px;
-        font-weight: 600;
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        text-transform: none;
-        white-space: nowrap;
-    }
-
-    .author-instruction-row span {
-        color: #dce4ea;
-        font-size: 12px;
-        font-weight: 600;
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .author-instruction-row p {
-        color: #aeb9c2;
-        font-size: 11px;
-        font-weight: 500;
-        margin: 0;
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .author-instruction-warning {
-        border-color: rgba(253, 198, 109, 0.35);
-    }
-
-    .author-instruction-requirement {
-        border-color: rgba(98, 240, 155, 0.22);
-    }
-
     .selected-file-notes {
         display: flex;
         flex: 0 0 auto;
@@ -8722,71 +8345,6 @@
         font-weight: 600;
         margin-bottom: 0.35em;
         text-transform: none;
-    }
-
-    .detail-conflict-box {
-        border-color: rgba(253, 198, 109, 0.28);
-        flex: 0 0 auto;
-        max-height: clamp(135px, 20vh, 230px);
-        min-height: 0;
-        overflow: hidden;
-    }
-
-    .detail-conflict-head {
-        align-items: center;
-        display: flex;
-        gap: 0.65em;
-        justify-content: space-between;
-        min-width: 0;
-    }
-
-    .detail-conflict-head > div {
-        display: flex;
-        flex: 1 1 auto;
-        flex-direction: column;
-        gap: 0.16em;
-        min-width: 0;
-    }
-
-    .detail-conflict-head small {
-        color: #9aa5af;
-        font-size: 11px;
-        font-weight: 500;
-        line-height: 1.22;
-    }
-
-    .detail-conflict-head b {
-        background: rgba(255, 255, 255, 0.06);
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        color: #eeb66b;
-        flex: 0 0 auto;
-        font-size: 11px;
-        font-weight: 600;
-        padding: 0.2em 0.5em;
-        text-transform: none;
-    }
-
-    .detail-conflict-note {
-        color: #9aa5af;
-        display: block;
-        font-size: 12px;
-        font-weight: 500;
-        margin-top: 0.45em;
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .detail-conflict-list {
-        display: flex;
-        flex-direction: column;
-        gap: 0.45em;
-        margin-top: 0.5em;
-        max-height: calc(clamp(135px, 20vh, 230px) - 4.5em);
-        min-height: 0;
-        overflow-y: auto;
-        padding-right: 0.2em;
     }
 
     .file-picker,
@@ -9222,22 +8780,14 @@
         padding: 4px 0;
     }
 
-    .detail-panel .detail-facts {
-        background: transparent;
-        border: 0;
-        padding: 0 0 4px;
-    }
-
     .thumbnail-nav,
     .thumbnail-count,
     .category-source-badge,
     .file-readiness-chip,
     .dependency-readiness-chip,
     .file-row,
-    .author-instruction-row,
     .author-requirement-row,
-    .selected-file-notes,
-    .detail-conflict-box {
+    .selected-file-notes {
         border-radius: 7px;
     }
 
