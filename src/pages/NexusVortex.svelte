@@ -5,7 +5,6 @@
     import LucideChevronRight from "~icons/lucide/chevron-right";
     import LucideExternalLink from "~icons/lucide/external-link";
     import LucideImages from "~icons/lucide/images";
-    import LucideChevronDown from "~icons/lucide/chevron-down";
     import LucideCompass from "~icons/lucide/compass";
     import LucideRefreshCw from "~icons/lucide/refresh-cw";
     import { fallbackPreviewUrl, showFallbackPreview } from "../lib/mods/modPreview";
@@ -15,10 +14,10 @@
     import NexusActionQueue from "../lib/mods/NexusActionQueue.svelte";
     import NexusConflictEntry from "../lib/mods/NexusConflictEntry.svelte";
     import NexusDependencyBox from "../lib/mods/NexusDependencyBox.svelte";
-    import NexusDeploymentChecks from "../lib/mods/NexusDeploymentChecks.svelte";
     import NexusDetailChangelog from "../lib/mods/NexusDetailChangelog.svelte";
     import NexusDetailConflict from "../lib/mods/NexusDetailConflict.svelte";
     import NexusDetailFacts from "../lib/mods/NexusDetailFacts.svelte";
+    import NexusDetailFooter from "../lib/mods/NexusDetailFooter.svelte";
     import NexusDetailGallery from "../lib/mods/NexusDetailGallery.svelte";
     import NexusDetailHeader from "../lib/mods/NexusDetailHeader.svelte";
     import NexusDetailNav from "../lib/mods/NexusDetailNav.svelte";
@@ -5081,90 +5080,32 @@
                 </div>
             </div>
 
-            <div
-                class="detail-footer"
-                aria-label="Nexus deployment actions"
-                tabindex="-1"
-                bind:this={detailFooterElement}
-            >
-                <div class="detail-footer-copy">
-                    <span class="detail-section-title">Deployment</span>
-                    <small title={selectedInstallFileLabel}>{selectedInstallFileLabel}</small>
-                </div>
-
-                <details class="deployment-readiness">
-                    <summary>Deployment checks <LucideChevronDown aria-hidden="true" /></summary>
-                    <NexusDeploymentChecks
-                        items={deploymentChecklistItems}
-                        on:section={event => scrollDetailSection(event.detail)}
-                    />
-                </details>
-
-                <div class="detail-actions">
-                    {#if selectedFileFooterReviewVisible}
-                        <button
-                            class="file-review-btn"
-                            title={selectedFileFooterReviewTitle}
-                            on:click={() => scrollDetailSection("files")}
-                        >
-                            Review File Choice
-                        </button>
-                    {/if}
-                    {#if showDependencyFooterReview}
-                        <button
-                            class="dependency-review-btn"
-                            title={dependencyFooterReviewTooltip}
-                            on:click={() => scrollDetailSection("dependencies")}
-                        >
-                            {dependencyFooterReviewText}
-                        </button>
-                    {/if}
-                    <button class="install" disabled={!selectedNexusFile} on:click={installSelectedFileWithVortex}>
-                        {selectedInstallActionButtonLabel}
-                    </button>
-                    <button
-                        class="track-btn"
-                        disabled={activeNexusTrackId === selectedMod.mod_id}
-                        on:click={toggleSelectedModTracking}
-                    >
-                        {activeNexusTrackId === selectedMod.mod_id
-                            ? "Saving..."
-                            : isNexusModTracked(selectedMod.mod_id)
-                              ? "Tracked"
-                              : "Track"}
-                    </button>
-                    {#if installedMatch(selectedMod)}
-                        {#if isNexusModEndorsed(selectedMod.mod_id)}
-                            <button class="endorsed-btn" disabled>Endorsed</button>
-                        {:else}
-                            <button
-                                class="endorse-btn"
-                                disabled={activeNexusEndorseId === selectedMod.mod_id}
-                                on:click={endorseSelectedMod}
-                            >
-                                {activeNexusEndorseId === selectedMod.mod_id ? "Endorsing..." : "Endorse"}
-                            </button>
-                        {/if}
-                    {/if}
-                    {#if selectedInstallConflict}
-                        <button
-                            class="conflict-review-btn"
-                            on:click={() => reviewLocalConflict(selectedInstallConflict)}
-                        >
-                            Review Conflict
-                        </button>
-                    {/if}
-                    <button
-                        class="inventory-refresh-btn"
-                        disabled={isRefreshingInventory}
-                        title="Rescan local and Vortex-managed mod inventory"
-                        on:click={refreshLocalInventoryFromUi}
-                    >
-                        {isRefreshingInventory ? "Scanning..." : "Refresh Inventory"}
-                    </button>
-                    <button on:click={openSelectedModPage}>Open Page</button>
-                </div>
-            </div>
+            <NexusDetailFooter
+                fileLabel={selectedInstallFileLabel}
+                checklist={deploymentChecklistItems}
+                showFileReview={selectedFileFooterReviewVisible}
+                fileReviewTitle={selectedFileFooterReviewTitle}
+                showDependencyReview={showDependencyFooterReview}
+                dependencyReviewText={dependencyFooterReviewText}
+                dependencyReviewTitle={dependencyFooterReviewTooltip}
+                canInstall={!!selectedNexusFile}
+                installLabel={selectedInstallActionButtonLabel}
+                tracked={isNexusModTracked(selectedMod.mod_id)}
+                savingTrack={activeNexusTrackId === selectedMod.mod_id}
+                installed={!!installedMatch(selectedMod)}
+                endorsed={isNexusModEndorsed(selectedMod.mod_id)}
+                endorsing={activeNexusEndorseId === selectedMod.mod_id}
+                hasConflict={!!selectedInstallConflict}
+                refreshingInventory={isRefreshingInventory}
+                bind:element={detailFooterElement}
+                on:section={event => scrollDetailSection(event.detail)}
+                on:install={installSelectedFileWithVortex}
+                on:toggleTrack={toggleSelectedModTracking}
+                on:endorse={endorseSelectedMod}
+                on:reviewConflict={() => selectedInstallConflict && reviewLocalConflict(selectedInstallConflict)}
+                on:refreshInventory={refreshLocalInventoryFromUi}
+                on:openPage={openSelectedModPage}
+            />
         </div>
     </div>
 {/if}
@@ -5227,15 +5168,13 @@
     }
 
     .nexus-page :global(button:focus-visible),
-    .detail-panel :global(button:focus-visible),
-    .deployment-readiness > summary:focus-visible {
+    .detail-panel :global(button:focus-visible) {
         outline: 2px solid #eeb66b;
         outline-offset: 3px;
     }
 
     .nexus-page .install,
-    .nexus-page .button-row .vortex-install-btn,
-    .detail-panel .detail-actions .install {
+    .nexus-page .button-row .vortex-install-btn {
         background: #eeb66b;
         border-color: #eeb66b;
         color: #211b13;
@@ -5243,8 +5182,7 @@
     }
 
     .nexus-page .install:not(:disabled):hover,
-    .nexus-page .button-row .vortex-install-btn:not(:disabled):hover,
-    .detail-panel .detail-actions .install:not(:disabled):hover {
+    .nexus-page .button-row .vortex-install-btn:not(:disabled):hover {
         background: #f6c583;
         border-color: #f6c583;
         color: #211b13;
@@ -5302,35 +5240,8 @@
         line-height: 1.5;
     }
 
-    .deployment-readiness > summary {
-        align-items: center;
-        background: #20242c;
-        border: 1px solid #343a45;
-        border-radius: 7px;
-        color: #c9d0db;
-        cursor: pointer;
-        display: flex;
-        font-size: 12px;
-        font-weight: 550;
-        gap: 7px;
-        line-height: 1.4;
-        list-style: none;
-        min-height: 32px;
-        padding: 0 10px;
-    }
-
-    .deployment-readiness > summary::-webkit-details-marker {
-        display: none;
-    }
-
-    .deployment-readiness[open] > summary {
-        border-color: #806441;
-        color: #eeb66b;
-    }
-
     .connect-row :global(svg),
-    .refresh-btn :global(svg),
-    .deployment-readiness summary :global(svg) {
+    .refresh-btn :global(svg) {
         flex: 0 0 auto;
         height: 14px;
         width: 14px;
@@ -5928,14 +5839,10 @@
     .button-row .preview-load-btn {
         color: #c7d4e3;
     }
-    .button-row .conflict-review-btn,
-    .detail-actions .conflict-review-btn,
-    .detail-actions .dependency-review-btn,
-    .detail-actions .file-review-btn {
+    .button-row .conflict-review-btn {
         color: #eeb66b;
     }
-    .button-row .endorsed-btn,
-    .detail-actions .endorsed-btn {
+    .button-row .endorsed-btn {
         color: #a3c6b3;
     }
 
@@ -6324,62 +6231,6 @@
         color: #aab3bd;
     }
 
-    .detail-footer {
-        align-items: center;
-        background: #171a21;
-        border-top: 1px solid #343a45;
-        box-sizing: border-box;
-        display: grid;
-        flex: 0 0 auto;
-        gap: 10px 16px;
-        grid-template-columns: minmax(0, 1fr) auto;
-        padding: 14px 20px;
-        position: relative;
-        z-index: 3;
-    }
-
-    .detail-footer-copy {
-        display: flex;
-        flex-direction: column;
-        gap: 3px;
-        min-width: 0;
-    }
-
-    .detail-footer-copy small {
-        color: #aeb7c5;
-        font-size: 12px;
-        font-weight: 550;
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .detail-actions {
-        align-items: center;
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-        grid-column: 1 / -1;
-        justify-content: flex-start;
-        min-width: 0;
-    }
-
-    .detail-actions button {
-        flex: 0 0 auto;
-        min-height: 34px;
-        min-width: 0;
-        padding: 7px 10px;
-    }
-
-    .detail-actions .install {
-        min-width: 148px;
-    }
-
-    .detail-actions .inventory-refresh-btn {
-        min-width: 0;
-    }
-
     .detail-grid {
         display: grid;
         flex: 1 1 auto;
@@ -6453,10 +6304,6 @@
         line-height: 1.5;
     }
 
-    .deployment-readiness {
-        position: relative;
-    }
-
     .detail-panel > .loading-line {
         flex: 0 0 auto;
         margin: 10px 22px;
@@ -6473,13 +6320,6 @@
     .thumbnail-count,
     .category-source-badge {
         border-radius: 7px;
-    }
-
-    .detail-panel .detail-actions .track-btn,
-    .detail-panel .detail-actions .endorse-btn {
-        background: transparent;
-        border-color: transparent;
-        color: #aeb7c5;
     }
 
     @media (max-width: 1120px) {
@@ -6536,13 +6376,6 @@
         .detail-grid {
             padding: 16px 20px;
         }
-        .detail-footer {
-            gap: 8px 14px;
-            padding: 11px 18px;
-        }
-        .detail-panel .detail-actions button {
-            min-height: 32px;
-        }
     }
 
     @media (max-width: 860px) {
@@ -6581,12 +6414,6 @@
         .card-pills {
             justify-content: flex-start;
             max-width: 100%;
-        }
-        .detail-footer {
-            grid-template-columns: minmax(0, 1fr) auto;
-        }
-        .detail-panel .detail-actions button {
-            flex: 0 1 auto;
         }
     }
 </style>
