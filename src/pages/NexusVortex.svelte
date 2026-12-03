@@ -10,9 +10,10 @@
     import LucideCompass from "~icons/lucide/compass";
     import LucideRefreshCw from "~icons/lucide/refresh-cw";
     import LucideX from "~icons/lucide/x";
-    import { fallbackPreviewUrl } from "../lib/mods/modPreview";
+    import { fallbackPreviewUrl, showFallbackPreview } from "../lib/mods/modPreview";
     import { modalFocus } from "../lib/modalFocus";
     import NexusConflictEntry from "../lib/mods/NexusConflictEntry.svelte";
+    import NexusDetailGallery from "../lib/mods/NexusDetailGallery.svelte";
     import {
         beginNexusSignIn,
         endorseNexusSotfMod,
@@ -260,7 +261,6 @@
     let selectedDetailPreviewIndex = 0;
     let detailDescriptionExpanded = false;
     let currentDetailPreviewUrls: string[] = [];
-    let currentDetailPreviewIndex = 0;
     let selectedDetailDescription = "";
     let selectedDetailDescriptionHtml = "";
     let selectedDetailDescriptionCanToggle = false;
@@ -394,7 +394,6 @@
     const NEXUS_LOCAL_CATALOG_MAX_AGE_MS = 24 * 60 * 60 * 1000;
     const NEXUS_MANUAL_REFRESH_COOLDOWN_MS = 60_000;
     const NEXUS_PLACEHOLDER_IMAGE = fallbackPreviewUrl;
-    const NEXUS_DETAIL_PLACEHOLDER_IMAGE = fallbackPreviewUrl;
     const NEXUS_DESCRIPTION_FALLBACK =
         "No directions or description are available through the Nexus API for this mod. Open the Nexus page to review author instructions before installing.";
     const CATALOG_MODES: CatalogMode[] = ["online", "installed"];
@@ -480,11 +479,6 @@
         if (selectedMod) {
             rememberNexusPreviewUrls(selectedMod.mod_id, currentDetailPreviewUrls);
         }
-    }
-    $: {
-        selectedDetailPreviewIndex;
-        currentDetailPreviewUrls;
-        currentDetailPreviewIndex = selectedDetailPreviewIndexValue(currentDetailPreviewUrls);
     }
     $: {
         selectedMod;
@@ -2124,20 +2118,6 @@
         return uniquePreviewUrls(sources.flatMap(source => nexusRichTextImageUrls(source)));
     }
 
-    function selectedDetailPreviewIndexValue(urls: string[]): number {
-        if (urls.length === 0) {
-            return 0;
-        }
-
-        return selectedDetailPreviewIndex >= 0 && selectedDetailPreviewIndex < urls.length
-            ? selectedDetailPreviewIndex
-            : 0;
-    }
-
-    function selectedDetailPreviewImage(urls: string[]): string {
-        return urls[selectedDetailPreviewIndexValue(urls)] ?? NEXUS_DETAIL_PLACEHOLDER_IMAGE;
-    }
-
     function selectedDetailDescriptionSource(): string | undefined {
         return selectedModDetails?.description ?? selectedModDetails?.summary ?? selectedMod?.summary;
     }
@@ -2219,43 +2199,6 @@
         }
 
         await shell.open(url);
-    }
-
-    function cycleSelectedDetailPreview(urls: string[], step: number, event: MouseEvent) {
-        event.stopPropagation();
-        if (urls.length < 2) {
-            return;
-        }
-
-        const current = selectedDetailPreviewIndexValue(urls);
-        selectedDetailPreviewIndex = (current + step + urls.length) % urls.length;
-    }
-
-    function selectSelectedDetailPreview(index: number) {
-        if (index < 0 || index >= currentDetailPreviewUrls.length) {
-            return;
-        }
-
-        selectedDetailPreviewIndex = index;
-    }
-
-    async function openSelectedDetailPreviewImage(event: MouseEvent) {
-        event.stopPropagation();
-        const url = currentDetailPreviewUrls[currentDetailPreviewIndex];
-        if (!url) {
-            return;
-        }
-
-        await shell.open(url);
-    }
-
-    function handleNexusImageError(event: Event, fallback = NEXUS_PLACEHOLDER_IMAGE) {
-        const image = event.currentTarget instanceof HTMLImageElement ? event.currentTarget : null;
-        if (!image || image.src === fallback) {
-            return;
-        }
-
-        image.src = fallback;
     }
 
     // A loose BepInEx plugin's package path is the DLL itself, so open the folder it sits in.
@@ -4852,7 +4795,7 @@
                                     <img
                                         class="nexus-img"
                                         src={catalogPreviewImage(mod, previewUrls)}
-                                        on:error={handleNexusImageError}
+                                        on:error={showFallbackPreview}
                                         alt=""
                                     />
                                 </button>
@@ -5381,78 +5324,11 @@
 
             <div class="detail-grid">
                 <div class="detail-main">
-                    <div class="detail-media-frame">
-                        <img
-                            class="detail-img"
-                            src={selectedDetailPreviewImage(currentDetailPreviewUrls)}
-                            on:error={event => handleNexusImageError(event, NEXUS_DETAIL_PLACEHOLDER_IMAGE)}
-                            alt=""
-                        />
-                        {#if currentDetailPreviewUrls.length > 0}
-                            <div
-                                class="detail-media-nav"
-                                class:detail-media-nav-single={currentDetailPreviewUrls.length === 1}
-                                aria-label={`${selectedMod.name} preview images`}
-                            >
-                                {#if currentDetailPreviewUrls.length > 1}
-                                    <button
-                                        type="button"
-                                        aria-label="Previous detail preview image"
-                                        title="Previous preview image"
-                                        on:click={event =>
-                                            cycleSelectedDetailPreview(currentDetailPreviewUrls, -1, event)}
-                                    >
-                                        <LucideChevronLeft class="detail-media-icon" aria-hidden="true" />
-                                    </button>
-                                {/if}
-                                <span>
-                                    <LucideImages
-                                        class="detail-media-icon"
-                                        aria-hidden="true"
-                                    />{currentDetailPreviewIndex + 1}/{currentDetailPreviewUrls.length}
-                                </span>
-                                {#if currentDetailPreviewUrls.length > 1}
-                                    <button
-                                        type="button"
-                                        aria-label="Next detail preview image"
-                                        title="Next preview image"
-                                        on:click={event =>
-                                            cycleSelectedDetailPreview(currentDetailPreviewUrls, 1, event)}
-                                    >
-                                        <LucideChevronRight class="detail-media-icon" aria-hidden="true" />
-                                    </button>
-                                {/if}
-                                <button
-                                    type="button"
-                                    aria-label="Open current detail preview image"
-                                    title="Open current preview image"
-                                    on:click={openSelectedDetailPreviewImage}
-                                >
-                                    <LucideExternalLink class="detail-media-icon" aria-hidden="true" />
-                                </button>
-                            </div>
-                        {/if}
-                    </div>
-                    {#if currentDetailPreviewUrls.length > 1}
-                        <div class="detail-media-strip" aria-label={`${selectedMod.name} preview thumbnails`}>
-                            {#each currentDetailPreviewUrls as previewUrl, previewIndex (previewUrl)}
-                                <button
-                                    type="button"
-                                    class:detail-media-thumb-active={previewIndex === currentDetailPreviewIndex}
-                                    aria-label={`Show preview image ${previewIndex + 1} of ${currentDetailPreviewUrls.length}`}
-                                    aria-pressed={previewIndex === currentDetailPreviewIndex}
-                                    on:click={() => selectSelectedDetailPreview(previewIndex)}
-                                >
-                                    <img
-                                        src={previewUrl}
-                                        on:error={event => handleNexusImageError(event, NEXUS_PLACEHOLDER_IMAGE)}
-                                        alt=""
-                                    />
-                                    <span>{previewIndex + 1}</span>
-                                </button>
-                            {/each}
-                        </div>
-                    {/if}
+                    <NexusDetailGallery
+                        modName={selectedMod.name}
+                        urls={currentDetailPreviewUrls}
+                        bind:index={selectedDetailPreviewIndex}
+                    />
 
                     <div class="detail-text" tabindex="-1" bind:this={detailDescriptionSectionElement}>
                         <div class="detail-text-head">
@@ -8013,143 +7889,6 @@
         order: 7;
     }
 
-    .detail-media-frame {
-        background: #171a21;
-        border: 1px solid #303641;
-        border-radius: 9px;
-        box-sizing: border-box;
-        flex: 0 0 auto;
-        min-height: 180px;
-        overflow: hidden;
-        position: relative;
-        width: 100%;
-    }
-
-    .detail-img {
-        background: #171a21;
-        display: block;
-        height: clamp(180px, 24vh, 260px);
-        object-fit: contain;
-        width: 100%;
-    }
-
-    .detail-media-nav {
-        align-items: center;
-        background: rgba(0, 0, 0, 0.58);
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        bottom: 0.65em;
-        box-sizing: border-box;
-        display: flex;
-        gap: 0.35em;
-        left: 0.65em;
-        max-width: min(17.5em, calc(100% - 1.3em));
-        padding: 0.28em;
-        position: absolute;
-    }
-
-    .detail-media-nav button {
-        align-items: center;
-        background: rgba(255, 255, 255, 0.08);
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        box-shadow: none;
-        color: #eef0f4;
-        display: flex;
-        flex: 0 0 2.15em;
-        font-size: 12px;
-        font-weight: 600;
-        height: 2.15em;
-        justify-content: center;
-        margin: 0;
-        min-height: 0;
-        min-width: 0;
-        padding: 0;
-        -webkit-mask-image: none;
-        mask-image: none;
-    }
-
-    .detail-media-nav-single {
-        max-width: min(8.25em, calc(100% - 1.3em));
-    }
-
-    .detail-media-nav span {
-        align-items: center;
-        color: #c9d0db;
-        display: flex;
-        flex: 1 1 auto;
-        font-size: 11px;
-        font-weight: 600;
-        gap: 0.25em;
-        justify-content: center;
-        min-width: 4em;
-        text-align: center;
-        white-space: nowrap;
-    }
-
-    .detail-media-nav :global(.detail-media-icon) {
-        display: block;
-        flex: 0 0 auto;
-        height: 1em;
-        width: 1em;
-    }
-
-    .detail-media-strip {
-        display: flex;
-        flex: 0 0 auto;
-        gap: 0.45em;
-        min-height: 0;
-        overflow-x: auto;
-        overflow-y: hidden;
-        padding: 0 0 0.15em;
-        scrollbar-width: thin;
-    }
-
-    .detail-media-strip button {
-        background: #20242c;
-        border: 1px solid rgba(255, 255, 255, 0.13);
-        box-shadow: none;
-        box-sizing: border-box;
-        display: block;
-        flex: 0 0 clamp(82px, 8vw, 118px);
-        height: clamp(44px, 6vh, 66px);
-        margin: 0;
-        min-height: 0;
-        min-width: 0;
-        overflow: hidden;
-        padding: 0;
-        position: relative;
-        -webkit-mask-image: none;
-        mask-image: none;
-    }
-
-    .detail-media-strip button:hover,
-    .detail-media-strip .detail-media-thumb-active {
-        border-color: rgba(98, 240, 155, 0.72);
-    }
-
-    .detail-media-strip img {
-        display: block;
-        height: 100%;
-        object-fit: cover;
-        opacity: 0.78;
-        width: 100%;
-    }
-
-    .detail-media-strip .detail-media-thumb-active img {
-        opacity: 1;
-    }
-
-    .detail-media-strip span {
-        background: rgba(0, 0, 0, 0.62);
-        bottom: 0.25em;
-        color: #eef0f4;
-        font-size: 11px;
-        font-weight: 600;
-        line-height: 1;
-        padding: 0.18em 0.35em;
-        position: absolute;
-        right: 0.25em;
-    }
-
     .detail-text,
     .changelog-box,
     .changelog-compact-note,
@@ -9789,7 +9528,6 @@
         padding: 0 0 4px;
     }
 
-    .detail-media-nav,
     .thumbnail-nav,
     .thumbnail-count,
     .category-source-badge,
@@ -9816,10 +9554,6 @@
         background: #2c261d;
         border-color: #806441;
         color: #eeb66b;
-    }
-
-    .detail-panel .detail-media-thumb-active {
-        border-color: #eeb66b;
     }
 
     .detail-panel .detail-actions .track-btn,
@@ -9872,10 +9606,6 @@
             padding-right: 0;
         }
 
-        .detail-media-frame,
-        .detail-media-strip {
-            order: 1;
-        }
         .detail-text {
             order: 2;
         }
@@ -9899,13 +9629,6 @@
         .detail-text .detail-description-collapsed {
             max-height: 280px;
             overflow: hidden;
-        }
-
-        .detail-media-frame {
-            min-height: 190px;
-        }
-        .detail-img {
-            height: 220px;
         }
     }
 
