@@ -12,7 +12,7 @@
     import type { ActionQueueKey } from "../lib/mods/nexusActionQueue";
     import NexusAccountMenu from "../lib/mods/NexusAccountMenu.svelte";
     import NexusActionQueue from "../lib/mods/NexusActionQueue.svelte";
-    import NexusConflictEntry from "../lib/mods/NexusConflictEntry.svelte";
+    import NexusConflictReview from "../lib/mods/NexusConflictReview.svelte";
     import NexusDependencyBox from "../lib/mods/NexusDependencyBox.svelte";
     import NexusDetailChangelog from "../lib/mods/NexusDetailChangelog.svelte";
     import NexusDetailConflict from "../lib/mods/NexusDetailConflict.svelte";
@@ -116,7 +116,6 @@
         viewLabel
     } from "../lib/mods/nexusCatalog";
     import {
-        conflictGroupSummary,
         findLocalConflicts,
         inventoryEntryKey,
         type LocalConflict,
@@ -4401,40 +4400,15 @@
             </div>
 
             {#if selectedInstallFilter === "conflicts" && localConflicts.length > 0}
-                <div class="conflict-review" aria-live="polite">
-                    <div class="conflict-review-head">
-                        <div>
-                            <span class="detail-section-title">Conflict Review</span>
-                            <p>
-                                {localConflicts.length} duplicate deployment {localConflicts.length === 1
-                                    ? "group"
-                                    : "groups"} detected across {conflictCount} installed entries.
-                            </p>
-                        </div>
-                        <button class="cat-btn" on:click={showInstalledInventory}>Show All Installed</button>
-                    </div>
-
-                    <div class="conflict-group-list">
-                        {#each localConflicts as conflict (conflict.key)}
-                            <section class="conflict-group">
-                                <div class="conflict-group-title">
-                                    <span>{conflict.label}</span>
-                                    <small>{conflictGroupSummary(conflict)}</small>
-                                </div>
-
-                                {#each conflict.entries as entry (inventoryEntryKey(entry))}
-                                    <NexusConflictEntry
-                                        {entry}
-                                        saving={activeConflictEntryKey === inventoryEntryKey(entry)}
-                                        on:toggle={() => setConflictEntryState(entry, !entry.enabled)}
-                                        on:details={() => openConflictEntryDetails(entry)}
-                                        on:openFolder={() => openInventoryLocation(entry)}
-                                    />
-                                {/each}
-                            </section>
-                        {/each}
-                    </div>
-                </div>
+                <NexusConflictReview
+                    conflicts={localConflicts}
+                    entryCount={conflictCount}
+                    savingKey={activeConflictEntryKey}
+                    on:showInstalled={showInstalledInventory}
+                    on:toggle={event => setConflictEntryState(event.detail, !event.detail.enabled)}
+                    on:details={event => openConflictEntryDetails(event.detail)}
+                    on:openFolder={event => openInventoryLocation(event.detail)}
+                />
             {/if}
 
             <div class="nexus-scroller" aria-live="polite" bind:this={catalogScroller}>
@@ -5486,74 +5460,6 @@
     .nexus-filter-row .key-input:focus-visible {
         border-color: #eeb66b;
         outline: 1px solid #eeb66b;
-    }
-
-    .conflict-review {
-        background: #211e1a;
-        border: 1px solid #685438;
-        border-radius: 8px;
-        box-sizing: border-box;
-        display: flex;
-        flex: 0 1 auto;
-        flex-direction: column;
-        gap: 10px;
-        max-height: 200px;
-        min-height: 0;
-        padding: 12px;
-    }
-
-    .conflict-review-head,
-    .conflict-group-title {
-        align-items: center;
-        display: flex;
-        gap: 12px;
-        justify-content: space-between;
-        min-width: 0;
-    }
-
-    .conflict-review-head p {
-        color: #9da6b6;
-        font-size: 12px;
-        line-height: 1.5;
-        margin: 4px 0 0;
-    }
-
-    .conflict-review-head .cat-btn {
-        flex: 0 0 auto;
-    }
-
-    .conflict-group-list {
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-        min-height: 0;
-        overflow-y: auto;
-    }
-
-    .conflict-group {
-        border-top: 1px solid #39362f;
-        display: grid;
-        gap: 8px;
-        padding: 8px 0 0;
-    }
-
-    .conflict-group-title span {
-        color: #d8dde6;
-        font-size: 12px;
-        font-weight: 550;
-    }
-
-    .conflict-group-title small {
-        color: #9da6b6;
-        font-size: 11px;
-    }
-
-    .conflict-group-title span,
-    .conflict-group-title small {
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
     }
 
     .nexus-scroller {
