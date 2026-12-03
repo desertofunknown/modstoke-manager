@@ -6,13 +6,13 @@
     import LucideExternalLink from "~icons/lucide/external-link";
     import LucideImages from "~icons/lucide/images";
     import LucideChevronDown from "~icons/lucide/chevron-down";
-    import LucideUserRound from "~icons/lucide/user-round";
     import LucideCompass from "~icons/lucide/compass";
     import LucideRefreshCw from "~icons/lucide/refresh-cw";
     import LucideX from "~icons/lucide/x";
     import { fallbackPreviewUrl, showFallbackPreview } from "../lib/mods/modPreview";
     import { modalFocus } from "../lib/modalFocus";
     import type { ActionQueueKey } from "../lib/mods/nexusActionQueue";
+    import NexusAccountMenu from "../lib/mods/NexusAccountMenu.svelte";
     import NexusActionQueue from "../lib/mods/NexusActionQueue.svelte";
     import NexusConflictEntry from "../lib/mods/NexusConflictEntry.svelte";
     import NexusDependencyBox from "../lib/mods/NexusDependencyBox.svelte";
@@ -26,7 +26,7 @@
     import NexusFileNotes from "../lib/mods/NexusFileNotes.svelte";
     import NexusFilePicker from "../lib/mods/NexusFilePicker.svelte";
     import NexusInstallPlan from "../lib/mods/NexusInstallPlan.svelte";
-    import NexusRateMeters from "../lib/mods/NexusRateMeters.svelte";
+    import { nexusMembershipLabel } from "../lib/mods/nexusMembership";
     import NexusRequestError from "../lib/mods/NexusRequestError.svelte";
     import NexusRichText from "../lib/mods/NexusRichText.svelte";
     import {
@@ -146,8 +146,7 @@
         errorMessage,
         formatCatalogLoadedAt,
         formatCount,
-        formatTimestamp,
-        titleCase
+        formatTimestamp
     } from "../lib/format";
     import type { SourceSummary } from "../lib/mods/sourceSummary";
     import * as dialog from "@tauri-apps/plugin-dialog";
@@ -1858,6 +1857,13 @@
             status = `Could not open Vortex staging: ${error}`;
         }
     }
+
+    const accountViews = {
+        installed: showInstalledInventory,
+        attention: showCurrentAttention,
+        updates: showUpdatesOrDisabled,
+        conflicts: showLocalConflicts
+    };
 
     function showInstalledInventory() {
         catalogMode = "installed";
@@ -3902,65 +3908,6 @@
         return true;
     }
 
-    function nexusMembershipLabel(): string {
-        if (session.user?.is_premium) {
-            return session.user.membership_tier ? `Premium ${titleCase(session.user.membership_tier)}` : "Premium";
-        }
-
-        if (session.user?.is_supporter) {
-            return session.user.membership_tier ? `Supporter ${titleCase(session.user.membership_tier)}` : "Supporter";
-        }
-
-        if (session.user?.membership_tier) {
-            return titleCase(session.user.membership_tier);
-        }
-
-        return session.user?.name ? "Member" : "Nexus user";
-    }
-
-    function nexusMembershipNote(): string {
-        if (session.user?.is_premium) {
-            return "Premium status returned by Nexus.";
-        }
-
-        if (session.user?.is_supporter) {
-            return "Supporter status detected.";
-        }
-
-        if (session.user?.membership_tier) {
-            return "Nexus membership tier returned by the API.";
-        }
-
-        return "Standard Nexus account.";
-    }
-
-    function nexusMembershipBenefitNote(): string {
-        if (session.user?.is_premium) {
-            return "Premium detected · Nexus/Vortex handles downloads";
-        }
-
-        if (session.user?.is_supporter) {
-            return "Supporter detected · downloads stay on Nexus/Vortex";
-        }
-
-        if (session.user?.membership_tier) {
-            return "Tier returned · account actions stay user-controlled";
-        }
-
-        return "Local token · cached requests";
-    }
-
-    function nexusMembershipBenefitTitle(): string {
-        const parts = [
-            nexusMembershipNote(),
-            "Download entitlement, speed, and queue behavior remain handled by Nexus and Vortex.",
-            "The manager does not scrape, rehost, or bypass Nexus-hosted files.",
-            "Tokens stay local and requests are cached."
-        ];
-
-        return parts.join(" ");
-    }
-
     function vortexActionLabel(mod: NexusMod): string {
         const match = installedMatch(mod);
         if (!match) {
@@ -4152,7 +4099,7 @@
             <span class="panel-title nexus-heading"><LucideCompass aria-hidden="true" /> Nexus Mods</span>
             {#if session.is_connected}
                 <span class="panel-subtitle">
-                    Connected as {session.user?.name ?? "Nexus user"} · {nexusMembershipLabel()}
+                    Connected as {session.user?.name ?? "Nexus user"} · {nexusMembershipLabel(session.user)}
                 </span>
                 <span class="panel-subtitle">Signed in with Nexus Mods · Catalog requests use this account.</span>
             {:else}
@@ -4164,107 +4111,27 @@
         </div>
 
         {#if session.is_connected}
-            <details class="account-menu">
-                <summary>
-                    <LucideUserRound aria-hidden="true" /> Account & deployment <LucideChevronDown aria-hidden="true" />
-                </summary>
-                <div class="account-menu-content">
-                    <div class="account-actions">
-                        <button on:click={openNexusGame}>Open Nexus</button>
-                        {#if vortexStagingPath}
-                            <button on:click={openVortexStaging}>Open Vortex Staging</button>
-                        {/if}
-                        <button
-                            class="inventory-refresh-btn"
-                            disabled={isRefreshingInventory}
-                            title="Rescan local and Vortex-managed mod inventory"
-                            on:click={refreshLocalInventoryFromUi}
-                        >
-                            {isRefreshingInventory ? "Scanning..." : "Refresh Inventory"}
-                        </button>
-                        <button class="uninstall" disabled={isDisconnecting} on:click={disconnect}>
-                            {isDisconnecting ? "Disconnecting..." : "Disconnect"}
-                        </button>
-                    </div>
-                    {#if session.rate_limit}
-                        <NexusRateMeters rateLimit={session.rate_limit} />
-                    {/if}
-
-                    <div class="vortex-summary">
-                        <div
-                            class="summary-card account-summary-card"
-                            class:premium-summary={!!session.user?.is_premium}
-                            class:supporter-summary={!session.user?.is_premium && !!session.user?.is_supporter}
-                            title={nexusMembershipBenefitTitle()}
-                        >
-                            <span class="summary-label">Nexus Account</span>
-                            <span class="summary-value">{nexusMembershipLabel()}</span>
-                            <span class="summary-note">{nexusMembershipBenefitNote()}</span>
-                        </div>
-                        <div class="summary-card" class:active-summary={!!vortexStagingPath}>
-                            <span class="summary-label">Vortex Deployment</span>
-                            <span class="summary-value">{vortexStagingPath ? "Detected" : "Not detected"}</span>
-                        </div>
-                        <button
-                            type="button"
-                            class="summary-card summary-action"
-                            class:summary-card-selected={catalogMode === "installed" && selectedInstallFilter === "all"}
-                            on:click={showInstalledInventory}
-                        >
-                            <span class="summary-label">Installed</span>
-                            <span class="summary-value">{installedCount}</span>
-                        </button>
-                        <button
-                            type="button"
-                            class="summary-card summary-action"
-                            class:summary-card-selected={selectedInstallFilter === "attention"}
-                            class:attention-summary={(catalogMode === "online"
-                                ? onlineAttentionCount
-                                : installedAttentionCount) > 0}
-                            on:click={showCurrentAttention}
-                        >
-                            <span class="summary-label">Attention</span>
-                            <span class="summary-value">
-                                {catalogMode === "online" ? onlineAttentionCount : installedAttentionCount}
-                            </span>
-                            <span class="summary-note">
-                                {catalogMode === "online"
-                                    ? "Tracked missing, updates, conflicts"
-                                    : "Updates, disabled, conflicts"}
-                            </span>
-                        </button>
-                        <div class="summary-card">
-                            <span class="summary-label">Vortex / Native / Manual</span>
-                            <span class="summary-value">{vortexCount} / {nativeCount} / {manualCount}</span>
-                        </div>
-                        <button
-                            type="button"
-                            class="summary-card summary-action"
-                            class:summary-card-selected={selectedInstallFilter === "updates" ||
-                                selectedInstallFilter === "disabled"}
-                            class:update-summary={updateCount > 0 || disabledCount > 0}
-                            on:click={showUpdatesOrDisabled}
-                        >
-                            <span class="summary-label">Updates / Disabled</span>
-                            <span class="summary-value">{updateCount} / {disabledCount}</span>
-                            <span class="summary-note">Local deployment state</span>
-                        </button>
-                        <button
-                            type="button"
-                            class="summary-card summary-action"
-                            class:summary-card-selected={selectedInstallFilter === "conflicts"}
-                            class:conflict-summary={conflictCount > 0}
-                            on:click={showLocalConflicts}
-                        >
-                            <span class="summary-label">Local Conflicts</span>
-                            <span class="summary-value">{conflictCount}</span>
-                            <span class="summary-note">
-                                {conflictCount > 0 ? "Review duplicate deployments" : "No duplicate installs"}
-                            </span>
-                        </button>
-                    </div>
-                </div>
-            </details>
+            <NexusAccountMenu
+                {session}
+                {vortexStagingPath}
+                refreshingInventory={isRefreshingInventory}
+                disconnecting={isDisconnecting}
+                online={catalogMode === "online"}
+                installFilter={selectedInstallFilter}
+                {installedCount}
+                attentionCount={catalogMode === "online" ? onlineAttentionCount : installedAttentionCount}
+                {vortexCount}
+                {nativeCount}
+                {manualCount}
+                {updateCount}
+                {disabledCount}
+                {conflictCount}
+                on:openNexus={openNexusGame}
+                on:openStaging={openVortexStaging}
+                on:refreshInventory={refreshLocalInventoryFromUi}
+                on:disconnect={disconnect}
+                on:show={event => accountViews[event.detail]()}
+            />
         {:else}
             <div class="connect-column">
                 <div class="connect-row">
@@ -5408,7 +5275,6 @@
 
     .nexus-page :global(button:focus-visible),
     .detail-panel :global(button:focus-visible),
-    .account-menu > summary:focus-visible,
     .detail-page-menu > summary:focus-visible,
     .deployment-readiness > summary:focus-visible {
         outline: 2px solid #eeb66b;
@@ -5484,11 +5350,6 @@
         line-height: 1.5;
     }
 
-    .account-menu {
-        flex: 0 0 auto;
-    }
-
-    .account-menu > summary,
     .detail-page-menu > summary,
     .deployment-readiness > summary {
         align-items: center;
@@ -5507,20 +5368,17 @@
         padding: 0 10px;
     }
 
-    .account-menu > summary::-webkit-details-marker,
     .detail-page-menu > summary::-webkit-details-marker,
     .deployment-readiness > summary::-webkit-details-marker {
         display: none;
     }
 
-    .account-menu[open] > summary,
     .detail-page-menu[open] > summary,
     .deployment-readiness[open] > summary {
         border-color: #806441;
         color: #eeb66b;
     }
 
-    .account-menu summary :global(svg),
     .connect-row :global(svg),
     .refresh-btn :global(svg),
     .detail-page-menu summary :global(svg),
@@ -5531,25 +5389,6 @@
         width: 14px;
     }
 
-    .account-menu-content {
-        background: #1b1f27;
-        border: 1px solid #3a414d;
-        border-radius: 10px;
-        box-shadow: 0 16px 40px #0006;
-        box-sizing: border-box;
-        display: flex;
-        flex-direction: column;
-        gap: 16px;
-        max-height: min(400px, calc(100vh - 330px));
-        overflow-y: auto;
-        padding: 18px;
-        position: absolute;
-        right: 0;
-        top: calc(100% - 2px);
-        width: min(720px, 100%);
-    }
-
-    .account-actions,
     .connect-row,
     .button-row,
     .catalog-toolbar,
@@ -5559,16 +5398,6 @@
         display: flex;
         gap: 6px;
         min-width: 0;
-    }
-
-    .account-actions {
-        flex-wrap: wrap;
-        justify-content: flex-start;
-    }
-
-    .account-actions .uninstall {
-        color: #efa6a2;
-        margin-left: auto;
     }
 
     .nexus-enable input[type="checkbox"] {
@@ -5626,61 +5455,6 @@
         min-width: 0;
         text-align: left;
         width: 100%;
-    }
-
-    .vortex-summary {
-        border-top: 1px solid #303641;
-        display: grid;
-        gap: 8px;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        padding-top: 12px;
-    }
-
-    .summary-card,
-    .nexus-page button.summary-card {
-        background: transparent;
-        border: 1px solid transparent;
-        border-radius: 7px;
-        box-sizing: border-box;
-        display: flex;
-        flex-direction: column;
-        gap: 3px;
-        min-width: 0;
-        padding: 8px;
-        text-align: left;
-    }
-
-    .nexus-page button.summary-card:hover,
-    .nexus-page button.summary-card-selected {
-        background: #282c34;
-        border-color: #6e583d;
-    }
-
-    .summary-label,
-    .summary-note {
-        color: #9da6b6;
-        font-size: 11px;
-        font-weight: 400;
-        line-height: 1.4;
-        overflow-wrap: anywhere;
-    }
-
-    .summary-value {
-        color: #eef0f4;
-        font-size: 15px;
-        font-weight: 600;
-        line-height: 1.4;
-    }
-
-    .premium-summary .summary-value,
-    .supporter-summary .summary-value,
-    .attention-summary .summary-value,
-    .update-summary .summary-value,
-    .conflict-summary .summary-value {
-        color: #eeb66b;
-    }
-    .active-summary .summary-value {
-        color: #9ccbb2;
     }
 
     .notice {
@@ -6873,9 +6647,6 @@
             font-size: 11px;
             padding: 6px;
         }
-        .vortex-summary {
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-        }
     }
 
     @media (max-width: 1080px) {
@@ -6970,9 +6741,6 @@
         .card-pills {
             justify-content: flex-start;
             max-width: 100%;
-        }
-        .vortex-summary {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
         }
         .detail-header {
             align-items: flex-start;
