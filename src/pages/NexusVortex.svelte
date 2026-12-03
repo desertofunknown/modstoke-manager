@@ -12,6 +12,8 @@
     import LucideX from "~icons/lucide/x";
     import { fallbackPreviewUrl, showFallbackPreview } from "../lib/mods/modPreview";
     import { modalFocus } from "../lib/modalFocus";
+    import type { ActionQueueKey } from "../lib/mods/nexusActionQueue";
+    import NexusActionQueue from "../lib/mods/NexusActionQueue.svelte";
     import NexusConflictEntry from "../lib/mods/NexusConflictEntry.svelte";
     import NexusDependencyBox from "../lib/mods/NexusDependencyBox.svelte";
     import NexusDeploymentChecks from "../lib/mods/NexusDeploymentChecks.svelte";
@@ -24,6 +26,7 @@
     import NexusFileNotes from "../lib/mods/NexusFileNotes.svelte";
     import NexusFilePicker from "../lib/mods/NexusFilePicker.svelte";
     import NexusInstallPlan from "../lib/mods/NexusInstallPlan.svelte";
+    import NexusRateMeters from "../lib/mods/NexusRateMeters.svelte";
     import NexusRequestError from "../lib/mods/NexusRequestError.svelte";
     import NexusRichText from "../lib/mods/NexusRichText.svelte";
     import {
@@ -132,7 +135,6 @@
         type InstallPlan,
         installPlanToneLabel
     } from "../lib/mods/nexusInstallTarget";
-    import { isRateLimitLow, isRateLimitWarning, rateLimitLabel, rateLimitStyle } from "../lib/mods/nexusRateLimit";
     import { compareVersionValues, versionsDiffer } from "../lib/mods/nexusVersions";
     import type { ResolvedDependency, ResolvedNestedDependency } from "../lib/mods/nexusDependencies";
     import { gameExePath, getDirectoryPath, isPathValid } from "../lib/store";
@@ -1891,6 +1893,23 @@
                 status = "";
             }
         }, 4500);
+    }
+
+    function showActionQueue(key: ActionQueueKey) {
+        switch (key) {
+            case "endorsements":
+                showEndorsementQueue();
+                break;
+            case "tracked":
+                showTrackedQueue();
+                break;
+            case "conflicts":
+                showLocalConflicts();
+                break;
+            default:
+                catalogMode = "installed";
+                selectedInstallFilter = key;
+        }
     }
 
     function showEndorsementQueue() {
@@ -4168,53 +4187,7 @@
                         </button>
                     </div>
                     {#if session.rate_limit}
-                        <div class="rate-row">
-                            <div
-                                class="rate-meter"
-                                class:rate-meter-warning={isRateLimitWarning(
-                                    session.rate_limit.hourly_remaining,
-                                    session.rate_limit.hourly_limit
-                                )}
-                                class:rate-meter-low={isRateLimitLow(
-                                    session.rate_limit.hourly_remaining,
-                                    session.rate_limit.hourly_limit
-                                )}
-                                style={rateLimitStyle(
-                                    session.rate_limit.hourly_remaining,
-                                    session.rate_limit.hourly_limit
-                                )}
-                            >
-                                <span>
-                                    <b>Hourly</b>
-                                    {rateLimitLabel(
-                                        session.rate_limit.hourly_remaining,
-                                        session.rate_limit.hourly_limit
-                                    )}
-                                </span>
-                                <div class="rate-track"><span></span></div>
-                            </div>
-                            <div
-                                class="rate-meter"
-                                class:rate-meter-warning={isRateLimitWarning(
-                                    session.rate_limit.daily_remaining,
-                                    session.rate_limit.daily_limit
-                                )}
-                                class:rate-meter-low={isRateLimitLow(
-                                    session.rate_limit.daily_remaining,
-                                    session.rate_limit.daily_limit
-                                )}
-                                style={rateLimitStyle(
-                                    session.rate_limit.daily_remaining,
-                                    session.rate_limit.daily_limit
-                                )}
-                            >
-                                <span>
-                                    <b>Daily</b>
-                                    {rateLimitLabel(session.rate_limit.daily_remaining, session.rate_limit.daily_limit)}
-                                </span>
-                                <div class="rate-track"><span></span></div>
-                            </div>
-                        </div>
+                        <NexusRateMeters rateLimit={session.rate_limit} />
                     {/if}
 
                     <div class="vortex-summary">
@@ -4438,80 +4411,46 @@
             {/if}
 
             {#if showFullActionQueue}
-                <div class="action-queue" aria-label="Nexus action queue">
-                    <button
-                        type="button"
-                        class="queue-chip"
-                        class:queue-chip-hot={endorsementQueueCount > 0}
-                        class:queue-chip-selected={catalogMode === "installed" &&
-                            selectedInstallFilter === "endorsements"}
-                        on:click={showEndorsementQueue}
-                    >
-                        <b>{endorsementQueueCount}</b>
-                        <span>
-                            <span>Endorse</span>
-                            <small>{endorsementsLoaded ? "Installed Nexus mods" : "Loading state"}</small>
-                        </span>
-                    </button>
-                    <button
-                        type="button"
-                        class="queue-chip"
-                        class:queue-chip-hot={trackedMissingCount > 0}
-                        class:queue-chip-selected={catalogMode === "online" && selectedInstallFilter === "tracked"}
-                        on:click={showTrackedQueue}
-                    >
-                        <b>{trackedMissingCount}</b>
-                        <span>
-                            <span>Tracked Missing</span>
-                            <small>{trackedModsLoaded ? "Watch list gaps" : "Loading tracked"}</small>
-                        </span>
-                    </button>
-                    <button
-                        type="button"
-                        class="queue-chip"
-                        class:queue-chip-hot={updateCount > 0}
-                        class:queue-chip-selected={selectedInstallFilter === "updates"}
-                        on:click={() => {
-                            catalogMode = "installed";
-                            selectedInstallFilter = "updates";
-                        }}
-                    >
-                        <b>{updateCount}</b>
-                        <span>
-                            <span>Updates</span>
-                            <small>Version review</small>
-                        </span>
-                    </button>
-                    <button
-                        type="button"
-                        class="queue-chip"
-                        class:queue-chip-hot={disabledCount > 0}
-                        class:queue-chip-selected={catalogMode === "installed" && selectedInstallFilter === "disabled"}
-                        on:click={() => {
-                            catalogMode = "installed";
-                            selectedInstallFilter = "disabled";
-                        }}
-                    >
-                        <b>{disabledCount}</b>
-                        <span>
-                            <span>Disabled</span>
-                            <small>Local state</small>
-                        </span>
-                    </button>
-                    <button
-                        type="button"
-                        class="queue-chip"
-                        class:queue-chip-hot={conflictCount > 0}
-                        class:queue-chip-selected={selectedInstallFilter === "conflicts"}
-                        on:click={showLocalConflicts}
-                    >
-                        <b>{conflictCount}</b>
-                        <span>
-                            <span>Conflicts</span>
-                            <small>Duplicate installs</small>
-                        </span>
-                    </button>
-                </div>
+                <NexusActionQueue
+                    chips={[
+                        {
+                            key: "endorsements",
+                            count: endorsementQueueCount,
+                            label: "Endorse",
+                            note: endorsementsLoaded ? "Installed Nexus mods" : "Loading state",
+                            selected: catalogMode === "installed" && selectedInstallFilter === "endorsements"
+                        },
+                        {
+                            key: "tracked",
+                            count: trackedMissingCount,
+                            label: "Tracked Missing",
+                            note: trackedModsLoaded ? "Watch list gaps" : "Loading tracked",
+                            selected: catalogMode === "online" && selectedInstallFilter === "tracked"
+                        },
+                        {
+                            key: "updates",
+                            count: updateCount,
+                            label: "Updates",
+                            note: "Version review",
+                            selected: selectedInstallFilter === "updates"
+                        },
+                        {
+                            key: "disabled",
+                            count: disabledCount,
+                            label: "Disabled",
+                            note: "Local state",
+                            selected: catalogMode === "installed" && selectedInstallFilter === "disabled"
+                        },
+                        {
+                            key: "conflicts",
+                            count: conflictCount,
+                            label: "Conflicts",
+                            note: "Duplicate installs",
+                            selected: selectedInstallFilter === "conflicts"
+                        }
+                    ]}
+                    on:select={event => showActionQueue(event.detail)}
+                />
             {:else}
                 <div class="action-queue-empty" aria-label="Nexus action queue">
                     <b>Queue clear</b>
@@ -5689,53 +5628,6 @@
         width: 100%;
     }
 
-    .rate-row {
-        color: #9da6b6;
-        display: grid;
-        font-size: 11px;
-        gap: 20px;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        line-height: 1.5;
-    }
-
-    .rate-meter {
-        display: grid;
-        gap: 6px;
-        min-width: 0;
-    }
-
-    .rate-meter > span {
-        display: flex;
-        gap: 10px;
-        justify-content: space-between;
-    }
-
-    .rate-meter b {
-        color: #c9d0db;
-        font-weight: 550;
-    }
-
-    .rate-track {
-        background: #303641;
-        border-radius: 4px;
-        height: 3px;
-        overflow: hidden;
-    }
-
-    .rate-track span {
-        background: #8db9a0;
-        display: block;
-        height: 100%;
-        width: var(--rate-percent, 0%);
-    }
-
-    .rate-meter-warning .rate-track span {
-        background: #eeb66b;
-    }
-    .rate-meter-low .rate-track span {
-        background: #df8987;
-    }
-
     .vortex-summary {
         border-top: 1px solid #303641;
         display: grid;
@@ -5893,68 +5785,6 @@
         justify-content: space-between;
         line-height: 1.45;
         padding: 0 2px;
-    }
-
-    .action-queue {
-        display: grid;
-        flex: 0 0 auto;
-        gap: 6px;
-        grid-template-columns: repeat(5, minmax(0, 1fr));
-        min-width: 0;
-    }
-
-    .nexus-page .queue-chip {
-        align-items: center;
-        background: #171a21;
-        border-color: #2c323d;
-        display: flex;
-        gap: 8px;
-        min-height: 40px;
-        padding: 7px 10px;
-        text-align: left;
-    }
-
-    .queue-chip b {
-        color: #aeb7c5;
-        font-size: 15px;
-        font-weight: 600;
-        min-width: 14px;
-    }
-
-    .queue-chip > span {
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-        min-width: 0;
-    }
-
-    .queue-chip > span > span,
-    .queue-chip small {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .queue-chip > span > span {
-        color: #b8c0cd;
-        font-size: 11px;
-        font-weight: 500;
-        line-height: 1.4;
-    }
-
-    .queue-chip small {
-        color: #7f8999;
-        font-size: 10px;
-        font-weight: 400;
-        line-height: 1.3;
-    }
-
-    .queue-chip-hot b,
-    .queue-chip-selected b {
-        color: #eeb66b;
-    }
-    .nexus-page .queue-chip-selected {
-        border-color: #806441;
     }
 
     .action-queue-empty {
@@ -7040,13 +6870,6 @@
             font-size: 11px;
             padding: 6px;
         }
-        .queue-chip small {
-            display: none;
-        }
-        .nexus-page .queue-chip {
-            min-height: 34px;
-            padding: 6px 8px;
-        }
         .vortex-summary {
             grid-template-columns: repeat(3, minmax(0, 1fr));
         }
@@ -7089,13 +6912,6 @@
         }
         .catalog-panel {
             gap: 8px;
-        }
-        .queue-chip small {
-            display: none;
-        }
-        .nexus-page .queue-chip {
-            min-height: 32px;
-            padding: 5px 8px;
         }
         .detail-header {
             padding: 15px 20px 10px;
