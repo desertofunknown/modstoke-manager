@@ -13,6 +13,7 @@
     import NexusInstalledCard from "../lib/mods/NexusInstalledCard.svelte";
     import { buildDeploymentChecklist, describeDependencyReadiness } from "../lib/mods/nexusDependencyReadiness";
     import { buildInstallPlan } from "../lib/mods/nexusInstallPlan";
+    import { describeCatalogCache, describeEmptyList, describeListSummary } from "../lib/mods/nexusListSummary";
     import {
         discardLocalCatalog,
         readLocalCatalog,
@@ -62,7 +63,6 @@
         getNexusModDownloadUrl,
         getNexusModPageUrl,
         getNexusSession,
-        NEXUS_CACHE_TTL_MINUTES,
         onNexusSignedOut,
         onNexusSignInFinished,
         onNexusSignInReceived,
@@ -135,10 +135,8 @@
         buildInstallFilterOptions,
         buildModTypeFilterOptions,
         buildNexusCategoryFilterOptions,
-        installFilterLabel,
         matchesInstalledFilters,
         matchesNexusFilters,
-        modTypeFilterLabel,
         nexusSortLabel,
         sortInstalledEntries,
         sortNexusMods
@@ -175,7 +173,7 @@
     import { versionsDiffer } from "../lib/mods/nexusVersions";
     import type { ResolvedDependency, ResolvedNestedDependency } from "../lib/mods/nexusDependencies";
     import { gameExePath, getDirectoryPath, isPathValid } from "../lib/store";
-    import { clampNumber, cssPixels, errorMessage, formatCatalogLoadedAt, formatCount } from "../lib/format";
+    import { clampNumber, cssPixels, errorMessage, formatCount } from "../lib/format";
     import type { SourceSummary } from "../lib/mods/sourceSummary";
     import * as dialog from "@tauri-apps/plugin-dialog";
     import * as shell from "@tauri-apps/plugin-shell";
@@ -255,9 +253,6 @@
     let modTypeFilterOptions: FilterCountOption<ModTypeFilter>[] = [];
     let visibleNexusMods: NexusMod[] = [];
     let visibleInstalledEntries: InstalledInventoryEntry[] = [];
-    let nexusEmptyTitle = "";
-    let nexusEmptyDetail = "";
-    let nexusEmptyChips: string[] = [];
     let updateCount = 0;
     let onlineAttentionCount = 0;
     let installedAttentionCount = 0;
@@ -462,7 +457,16 @@
                     : "Catalog unavailable"
                 : catalogMode === "online" && isCatalogLoading
                   ? "Loading catalog"
-                  : nexusSummaryNote(),
+                  : describeListSummary({
+                        mode: catalogMode,
+                        filters: catalogFilters,
+                        attentionCount: catalogMode === "online" ? onlineAttentionCount : installedAttentionCount,
+                        sharedSearch: embeddedStorePreview,
+                        vortexCount,
+                        nativeCount,
+                        manualCount,
+                        trackedCount: trackedModsLoaded ? trackedCount : 0
+                    }),
         activeFilters:
             (catalogMode === "online" && selectedNexusCategory !== "all") ||
             selectedInstallFilter !== "all" ||
@@ -477,26 +481,24 @@
     );
     $: installFilterOptions = buildInstallFilterOptions(library, catalogFilters, catalogMode);
     $: modTypeFilterOptions = buildModTypeFilterOptions(library, catalogFilters, catalogMode);
-    $: {
-        catalogMode;
-        selectedView;
-        nexusSearchTerm;
-        selectedNexusCategory;
-        selectedInstallFilter;
-        selectedModTypeFilter;
-        selectedNexusSort;
-        selectedInstalledSort;
-        mods.length;
-        inventory.length;
-        visibleNexusMods.length;
-        visibleInstalledEntries.length;
-        hasActiveNexusFilters;
-        catalogError;
-        const emptyState = buildNexusEmptyState();
-        nexusEmptyTitle = emptyState.title;
-        nexusEmptyDetail = emptyState.detail;
-        nexusEmptyChips = emptyState.chips;
-    }
+    $: nexusEmptyState = describeEmptyList({
+        mode: catalogMode,
+        view: selectedView,
+        filters: catalogFilters,
+        sortLabel:
+            catalogMode === "online" ? nexusSortLabel(selectedNexusSort) : installedSortLabel(selectedInstalledSort),
+        loadedCount: catalogMode === "online" ? mods.length : inventory.length,
+        visibleCount: catalogMode === "online" ? visibleNexusMods.length : visibleInstalledEntries.length,
+        hasActiveFilters: hasActiveNexusFilters,
+        catalogFailed: !!catalogError
+    });
+    $: nexusCatalogCacheText = describeCatalogCache({
+        savedCount: nexusLocalCatalogCount,
+        refreshedCount: nexusLatestApiRowCount,
+        usedLocalFallback: nexusCatalogUsedLocalFallback,
+        loadedAt: nexusCatalogLoadedAt,
+        savedAt: nexusLocalCatalogLoadedAt
+    });
     $: if (sharedSearchVersion > 0 && sharedSearchVersion !== lastAppliedSharedSearchVersion) {
         lastAppliedSharedSearchVersion = sharedSearchVersion;
         applySharedSearch(sharedSearchTerm);
@@ -2498,145 +2500,6 @@
             loader_type: "Unknown"
         };
     }
-
-    function buildNexusEmptyState(): { title: string; detail: string; chips: string[] } {
-        const isOnline = catalogMode === "online";
-        const loadedCount = isOnline ? mods.length : inventory.length;
-        const visibleCount = isOnline ? visibleNexusMods.length : visibleInstalledEntries.length;
-        const modeLabel = isOnline ? "Online Nexus" : "Installed inventory";
-        const chips = buildNexusEmptyChips();
-
-        if (visibleCount > 0) {
-            return { title: "", detail: "", chips };
-        }
-
-        if (isOnline && catalogError && loadedCount === 0) {
-            return {
-                title: "Nexus catalog unavailable",
-                detail: `The ${viewLabel(selectedView)} feed could not be loaded. Retry above or choose another feed.`,
-                chips
-            };
-        }
-
-        if (hasActiveNexusFilters && loadedCount > 0) {
-            return {
-                title: isOnline ? "No Nexus mods match these filters" : "No installed mods match these filters",
-                detail: `${formatCount(loadedCount)} ${isOnline ? "catalog" : "installed"} ${loadedCount === 1 ? "row is" : "rows are"} loaded, but the active filters hide every result. Clear filters or adjust the chips below.`,
-                chips
-            };
-        }
-
-        if (!isOnline) {
-            return {
-                title: "No installed mods detected",
-                detail: "Refresh inventory after installing with Vortex, the native store, or a manual local package.",
-                chips
-            };
-        }
-
-        return {
-            title: "No Nexus catalog rows loaded",
-            detail:
-                selectedView === "all"
-                    ? "The official Nexus catalog sync and local cache do not have visible Sons Of The Forest rows yet. Refresh the catalog after connecting Nexus, or choose a narrower feed."
-                    : `The ${viewLabel(selectedView)} feed for ${modeLabel} did not return visible rows yet. Refresh the catalog or choose another feed.`,
-            chips
-        };
-    }
-
-    function nexusSummaryNote(): string {
-        const attentionCount = catalogMode === "online" ? onlineAttentionCount : installedAttentionCount;
-        if (attentionCount > 0) {
-            return `${attentionCount} need attention`;
-        }
-
-        if (selectedInstallFilter !== "all" || selectedModTypeFilter !== "all") {
-            return "Source filters active";
-        }
-
-        if (catalogMode === "online" && selectedNexusCategory !== "all") {
-            return "Category filter active";
-        }
-
-        if (nexusSearchTerm.trim().length > 0) {
-            return embeddedStorePreview ? "Shared search" : "Search active";
-        }
-
-        if (catalogMode === "installed") {
-            return `${vortexCount} Vortex / ${nativeCount} native / ${manualCount} manual`;
-        }
-
-        if (trackedModsLoaded && trackedCount > 0) {
-            return `${trackedCount} tracked`;
-        }
-
-        return catalogMode === "online" ? "Known Nexus catalog" : "Cached Nexus feed";
-    }
-
-    function nexusCatalogCacheSummary(): string {
-        const parts = [
-            `Official metadata cached for ${NEXUS_CACHE_TTL_MINUTES} minutes. Account snapshots expire after 24 hours; use Refresh to sync.`
-        ];
-
-        if (nexusLocalCatalogCount > 0) {
-            parts.push(`${formatCount(nexusLocalCatalogCount)} saved for this account.`);
-        }
-
-        if (nexusLatestApiRowCount > 0) {
-            parts.push(`${formatCount(nexusLatestApiRowCount)} refreshed from Nexus.`);
-        }
-
-        if (nexusCatalogUsedLocalFallback) {
-            parts.push("Using local catalog fallback.");
-        }
-
-        if (nexusCatalogLoadedAt) {
-            parts.push(formatCatalogLoadedAt(nexusCatalogLoadedAt));
-        } else if (nexusLocalCatalogLoadedAt) {
-            parts.push(
-                `Remembered ${new Date(nexusLocalCatalogLoadedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.`
-            );
-        }
-
-        return parts.join(" ");
-    }
-
-    function buildNexusEmptyChips(): string[] {
-        const chips: string[] = [catalogMode === "online" ? "Mode: Online Nexus" : "Mode: Installed inventory"];
-
-        if (catalogMode === "online") {
-            chips.push(`Feed: ${viewLabel(selectedView)}`);
-        }
-
-        const search = nexusSearchTerm.trim();
-        if (search) {
-            chips.push(`Search: ${truncateChipValue(search)}`);
-        }
-
-        if (catalogMode === "online" && selectedNexusCategory !== "all") {
-            chips.push(`Category: ${selectedNexusCategory}`);
-        }
-
-        if (selectedInstallFilter !== "all") {
-            chips.push(`Install: ${installFilterLabel(selectedInstallFilter)}`);
-        }
-
-        if (selectedModTypeFilter !== "all") {
-            chips.push(`Type: ${modTypeFilterLabel(selectedModTypeFilter)}`);
-        }
-
-        chips.push(
-            catalogMode === "online"
-                ? `Sort: ${nexusSortLabel(selectedNexusSort)}`
-                : `Sort: ${installedSortLabel(selectedInstalledSort)}`
-        );
-
-        return chips;
-    }
-
-    function truncateChipValue(value: string): string {
-        return value.length > 36 ? `${value.slice(0, 33)}...` : value;
-    }
 </script>
 
 <div
@@ -2855,7 +2718,7 @@
             />
 
             <div class="notice api-note">
-                <span>{nexusCatalogCacheSummary()}</span>
+                <span>{nexusCatalogCacheText}</span>
                 {#if catalogMode === "online"}
                     <span>
                         {visibleNexusMods.length} shown from {mods.length} known. {onlineAttentionCount > 0
@@ -2961,12 +2824,12 @@
                 {#if (catalogMode === "online" && !isCatalogLoading && visibleNexusMods.length === 0) || (catalogMode === "installed" && visibleInstalledEntries.length === 0)}
                     <div class="notice empty-nexus empty-nexus-panel">
                         <div class="empty-nexus-copy">
-                            <span>{nexusEmptyTitle}</span>
-                            <small>{nexusEmptyDetail}</small>
+                            <span>{nexusEmptyState.title}</span>
+                            <small>{nexusEmptyState.detail}</small>
                         </div>
-                        {#if nexusEmptyChips.length > 0}
+                        {#if nexusEmptyState.chips.length > 0}
                             <div class="empty-nexus-chips" aria-label="Active Nexus catalog context">
-                                {#each nexusEmptyChips as chip (chip)}
+                                {#each nexusEmptyState.chips as chip (chip)}
                                     <span>{chip}</span>
                                 {/each}
                             </div>
