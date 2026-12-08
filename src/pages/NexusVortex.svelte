@@ -1997,17 +1997,14 @@
         ]);
     }
 
-    function catalogPreviewIndex(mod: NexusMod, urls: string[]): number {
+    // The card list passes the indexes in so a card is drawn again when its picture changes.
+    function catalogPreviewIndex(mod: NexusMod, urls: string[], indexes = catalogPreviewIndexes): number {
         if (urls.length === 0) {
             return 0;
         }
 
-        const current = catalogPreviewIndexes[mod.mod_id] ?? 0;
+        const current = indexes[mod.mod_id] ?? 0;
         return current >= 0 && current < urls.length ? current : 0;
-    }
-
-    function catalogPreviewImage(mod: NexusMod, urls: string[]): string {
-        return urls[catalogPreviewIndex(mod, urls)] ?? NEXUS_PLACEHOLDER_IMAGE;
     }
 
     function selectedDetailPreviewUrls(): string[] {
@@ -4296,7 +4293,7 @@
                         {@const conflict = conflictForEntry(match)}
                         {@const previewCacheVersion = catalogPreviewCacheVersion}
                         {@const previewUrls = catalogPreviewUrls(mod, previewCacheVersion)}
-                        {@const previewIndex = catalogPreviewIndex(mod, previewUrls)}
+                        {@const previewIndex = catalogPreviewIndex(mod, previewUrls, catalogPreviewIndexes)}
                         {@const previewNotice = catalogPreviewNotice(mod)}
                         <NexusModCard
                             {mod}
@@ -4305,7 +4302,7 @@
                             {conflict}
                             {previewUrls}
                             {previewIndex}
-                            previewImage={catalogPreviewImage(mod, previewUrls)}
+                            previewImage={previewUrls[previewIndex] ?? NEXUS_PLACEHOLDER_IMAGE}
                             {previewNotice}
                             loadingPreview={activeCatalogPreviewLoadId === mod.mod_id}
                             tracked={isNexusModTracked(mod.mod_id)}
