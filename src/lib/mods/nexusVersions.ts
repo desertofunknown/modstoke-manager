@@ -73,3 +73,62 @@ function normalizedVersionToken(value?: string): string | null {
 
     return normalized || null;
 }
+
+export function updateVerdictForVersions(localVersion?: string, nexusVersion?: string): UpdateVerdict {
+    const comparison = compareVersionValues(localVersion, nexusVersion);
+
+    switch (comparison) {
+        case "remote-newer":
+            return {
+                label: "Update available",
+                tone: "update",
+                isUpdate: true,
+                needsReview: false,
+                reason: `Nexus version ${nexusVersion} is newer than local ${localVersion}.`
+            };
+        case "local-newer":
+            return {
+                label: "Local newer",
+                tone: "current",
+                isUpdate: false,
+                needsReview: true,
+                reason: `Local version ${localVersion} appears newer than Nexus ${nexusVersion}.`
+            };
+        case "different":
+            return {
+                label: "Review version",
+                tone: "review",
+                isUpdate: false,
+                needsReview: true,
+                reason: `Local version ${localVersion ?? "-"} differs from Nexus ${nexusVersion ?? "-"} but could not be ordered safely.`
+            };
+        case "same":
+            return {
+                label: "Current",
+                tone: "current",
+                isUpdate: false,
+                needsReview: false,
+                reason: `Local version ${localVersion} matches Nexus ${nexusVersion}.`
+            };
+        default:
+            if (nexusVersion && !localVersion) {
+                return {
+                    label: "Review version",
+                    tone: "review",
+                    isUpdate: false,
+                    needsReview: true,
+                    reason: `Nexus reports ${nexusVersion}, but the local install does not expose a comparable version.`
+                };
+            }
+
+            return {
+                label: "Installed",
+                tone: "neutral",
+                isUpdate: false,
+                needsReview: false,
+                reason: localVersion
+                    ? "Nexus did not return a comparable version for this match."
+                    : "Neither local inventory nor Nexus exposed a comparable version."
+            };
+    }
+}

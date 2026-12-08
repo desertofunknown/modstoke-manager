@@ -102,14 +102,9 @@
         buildNexusCategoryOptions,
         cacheableNexusCatalogMod,
         catalogPreviewUrlsFromLoadedDetails,
-        installedEntryMatchesTypeFilterValue,
         installedSortLabel,
         type InstalledSortMode,
-        loaderTypeLabel,
         type ModTypeFilter,
-        modUpdatedValue,
-        nexusModMatchesCategoryFilter,
-        nexusModMatchesTypeFilterValue,
         previewUrlListsEqual,
         viewLabel,
         type CatalogMode,
@@ -123,6 +118,35 @@
         type LocalConflict,
         numericNexusId
     } from "../lib/mods/nexusConflicts";
+    import {
+        buildInstallFilterOptions,
+        buildModTypeFilterOptions,
+        buildNexusCategoryFilterOptions,
+        INSTALL_FILTERS,
+        installFilterLabel,
+        matchesInstalledFilters,
+        matchesNexusFilters,
+        MOD_TYPE_FILTERS,
+        modTypeFilterLabel,
+        nexusSortLabel,
+        sortInstalledEntries,
+        sortNexusMods
+    } from "../lib/mods/nexusFilters";
+    import {
+        conflictForEntry,
+        hasInventoryUpdate,
+        installedMatch,
+        inventoryEntryNeedsEndorsement,
+        inventoryHasNexusModId,
+        inventoryNeedsAttention,
+        inventoryUpdateVerdict,
+        isNexusModEndorsed,
+        isNexusModTracked,
+        nexusModForInstalledEntry,
+        nexusNeedsAttention,
+        nexusUpdateVerdict,
+        vortexActionLabel
+    } from "../lib/mods/nexusLibrary";
     import {
         describeSelectedFileReadiness,
         fileChoiceCategoryLabel,
@@ -140,18 +164,10 @@
         type InstallPlan,
         installPlanToneLabel
     } from "../lib/mods/nexusInstallTarget";
-    import { compareVersionValues, versionsDiffer, type UpdateVerdict } from "../lib/mods/nexusVersions";
+    import { updateVerdictForVersions, versionsDiffer } from "../lib/mods/nexusVersions";
     import type { ResolvedDependency, ResolvedNestedDependency } from "../lib/mods/nexusDependencies";
     import { gameExePath, getDirectoryPath, isPathValid } from "../lib/store";
-    import {
-        clampNumber,
-        compareNumbers,
-        compareText,
-        cssPixels,
-        errorMessage,
-        formatCatalogLoadedAt,
-        formatCount
-    } from "../lib/format";
+    import { clampNumber, cssPixels, errorMessage, formatCatalogLoadedAt, formatCount } from "../lib/format";
     import type { SourceSummary } from "../lib/mods/sourceSummary";
     import * as dialog from "@tauri-apps/plugin-dialog";
     import * as shell from "@tauri-apps/plugin-shell";
@@ -343,29 +359,6 @@
     const NEXUS_DESCRIPTION_FALLBACK =
         "No directions or description are available through the Nexus API for this mod. Open the Nexus page to review author instructions before installing.";
     const CATALOG_MODES: CatalogMode[] = ["online", "installed"];
-    const INSTALL_FILTERS: InstallFilter[] = [
-        "all",
-        "attention",
-        "installed",
-        "missing",
-        "updates",
-        "disabled",
-        "vortex",
-        "native",
-        "manual",
-        "tracked",
-        "endorsements",
-        "conflicts"
-    ];
-    const MOD_TYPE_FILTERS: ModTypeFilter[] = [
-        "all",
-        "bepinex-plugin",
-        "redloader-mod",
-        "redloader-library",
-        "vortex",
-        "native",
-        "manual"
-    ];
     const NEXUS_SORT_MODES: NexusSortMode[] = ["attention", "updated", "downloads", "endorsements", "name", "version"];
     const INSTALLED_SORT_MODES: InstalledSortMode[] = ["attention", "name", "source", "location", "state", "version"];
     let nextManualRefreshAt = 0;
@@ -439,34 +432,27 @@
     $: localConflicts = findLocalConflicts(inventory);
     $: localConflictEntryKeys = new Set(localConflicts.flatMap(conflict => conflict.entries.map(inventoryEntryKey)));
     $: conflictCount = localConflictEntryKeys.size;
-    $: {
-        mods;
-        knownNexusDetails;
-        updateCount = inventory.filter(hasInventoryUpdate).length;
-    }
-    $: {
-        inventory;
-        trackedMods;
-        localConflictEntryKeys;
-        onlineAttentionCount = mods.filter(nexusNeedsAttention).length;
-    }
-    $: {
-        mods;
-        knownNexusDetails;
-        localConflictEntryKeys;
-        installedAttentionCount = inventory.filter(inventoryNeedsAttention).length;
-    }
-    $: {
-        inventory;
-        endorsements;
-        endorsementsLoaded;
-        endorsementQueueCount = inventory.filter(inventoryEntryNeedsEndorsement).length;
-    }
-    $: {
-        inventory;
-        trackedMods;
-        trackedMissingCount = trackedMods.filter(tracked => !inventoryHasNexusModId(tracked.mod_id)).length;
-    }
+    $: library = {
+        mods,
+        details: knownNexusDetails,
+        inventory,
+        conflicts: localConflicts,
+        conflictKeys: localConflictEntryKeys,
+        tracked: trackedMods,
+        endorsements,
+        endorsementsLoaded
+    };
+    $: catalogFilters = {
+        search: nexusSearchTerm,
+        category: selectedNexusCategory,
+        install: selectedInstallFilter,
+        modType: selectedModTypeFilter
+    };
+    $: updateCount = inventory.filter(entry => hasInventoryUpdate(library, entry)).length;
+    $: onlineAttentionCount = mods.filter(mod => nexusNeedsAttention(library, mod)).length;
+    $: installedAttentionCount = inventory.filter(entry => inventoryNeedsAttention(library, entry)).length;
+    $: endorsementQueueCount = inventory.filter(entry => inventoryEntryNeedsEndorsement(library, entry)).length;
+    $: trackedMissingCount = trackedMods.filter(tracked => !inventoryHasNexusModId(library, tracked.mod_id)).length;
     $: showFullActionQueue =
         !endorsementsLoaded ||
         !trackedModsLoaded ||
@@ -476,27 +462,16 @@
         disabledCount > 0 ||
         conflictCount > 0 ||
         isActionQueueFilter(selectedInstallFilter);
-    $: {
-        nexusSearchTerm;
-        selectedNexusCategory;
-        selectedInstallFilter;
-        selectedModTypeFilter;
-        selectedNexusSort;
-        inventory;
-        trackedMods;
-        localConflictEntryKeys;
-        visibleNexusMods = sortNexusMods(mods.filter(matchesNexusFilters));
-    }
-    $: {
-        nexusSearchTerm;
-        selectedInstallFilter;
-        selectedModTypeFilter;
-        selectedInstalledSort;
-        trackedMods;
-        knownNexusDetails;
-        localConflictEntryKeys;
-        visibleInstalledEntries = sortInstalledEntries(inventory.filter(matchesInstalledFilters));
-    }
+    $: visibleNexusMods = sortNexusMods(
+        library,
+        mods.filter(mod => matchesNexusFilters(library, mod, catalogFilters)),
+        selectedNexusSort
+    );
+    $: visibleInstalledEntries = sortInstalledEntries(
+        library,
+        inventory.filter(entry => matchesInstalledFilters(library, entry, catalogFilters)),
+        selectedInstalledSort
+    );
     $: hasActiveNexusFilters =
         nexusSearchTerm.trim().length > 0 ||
         (catalogMode === "online" && selectedNexusCategory !== "all") ||
@@ -520,24 +495,14 @@
             selectedModTypeFilter !== "all",
         attention: catalogMode === "online" ? onlineAttentionCount : installedAttentionCount
     });
-    $: {
-        catalogMode;
-        mods;
-        inventory;
-        nexusSearchTerm;
-        selectedNexusCategory;
-        selectedInstallFilter;
-        selectedModTypeFilter;
-        nexusCategoryOptions;
-        trackedMods;
-        localConflictEntryKeys;
-        knownNexusDetails;
-        endorsements;
-        endorsementsLoaded;
-        nexusCategoryFilterOptions = buildNexusCategoryFilterOptions();
-        installFilterOptions = buildInstallFilterOptions();
-        modTypeFilterOptions = buildModTypeFilterOptions();
-    }
+    $: nexusCategoryFilterOptions = buildNexusCategoryFilterOptions(
+        library,
+        catalogFilters,
+        catalogMode,
+        nexusCategoryOptions
+    );
+    $: installFilterOptions = buildInstallFilterOptions(library, catalogFilters, catalogMode);
+    $: modTypeFilterOptions = buildModTypeFilterOptions(library, catalogFilters, catalogMode);
     $: {
         catalogMode;
         selectedView;
@@ -684,10 +649,8 @@
                 : ""
     );
     $: selectedInstallMatch = selectedMod ? findMatchingInstall(inventory, selectedMod.name, selectedMod.mod_id) : null;
-    $: {
-        localConflicts;
-        selectedInstallConflict = conflictForEntry(selectedInstallMatch);
-    }
+    $: selectedInstallConflict = conflictForEntry(library, selectedInstallMatch);
+    $: selectedUpdateVerdict = selectedMod ? nexusUpdateVerdict(library, selectedModDetails ?? selectedMod) : null;
     $: selectedInstallPlan = buildInstallPlan(
         selectedModDetails ?? selectedMod,
         selectedNexusFile,
@@ -1574,7 +1537,7 @@
     }
 
     async function toggleNexusTracking(mod: NexusMod) {
-        await setNexusTracking(mod.mod_id, !isNexusModTracked(mod.mod_id), mod.name);
+        await setNexusTracking(mod.mod_id, !isNexusModTracked(library, mod.mod_id), mod.name);
     }
 
     async function toggleInstalledTracking(entry: InstalledInventoryEntry) {
@@ -1583,7 +1546,7 @@
             return;
         }
 
-        await setNexusTracking(modId, !isNexusModTracked(modId), entry.name);
+        await setNexusTracking(modId, !isNexusModTracked(library, modId), entry.name);
     }
 
     async function toggleSelectedModTracking() {
@@ -1642,7 +1605,7 @@
     }
 
     async function endorseNexusMod(mod: NexusMod) {
-        const match = installedMatch(mod);
+        const match = installedMatch(library, mod);
         if (!match) {
             await dialog.message(
                 "Nexus generally only accepts endorsements for mods your account downloaded. Install or deploy the mod before endorsing it.",
@@ -1736,7 +1699,7 @@
     }
 
     function markNexusModEndorsed(modId: number) {
-        const wasEndorsed = isNexusModEndorsed(modId);
+        const wasEndorsed = isNexusModEndorsed(library, modId);
         endorsements = [
             ...endorsements.filter(endorsement => endorsement.mod_id !== modId),
             {
@@ -1780,27 +1743,6 @@
         }
 
         trackedMods = trackedMods.filter(tracked => tracked.mod_id !== modId);
-    }
-
-    function isNexusModEndorsed(modIdValue?: number | string | null): boolean {
-        const modId = numericNexusId(modIdValue);
-        if (!modId) {
-            return false;
-        }
-
-        return endorsements.some(endorsement => {
-            const endorsementStatus = endorsement.status?.toLowerCase() ?? "";
-            return endorsement.mod_id === modId && !/abstain|unendors/.test(endorsementStatus);
-        });
-    }
-
-    function isNexusModTracked(modIdValue?: number | string | null): boolean {
-        const modId = numericNexusId(modIdValue);
-        if (!modId) {
-            return false;
-        }
-
-        return trackedMods.some(tracked => tracked.mod_id === modId);
     }
 
     async function openNexusGame() {
@@ -2128,14 +2070,14 @@
     }
 
     async function openInstalledEntryDetails(entry: InstalledInventoryEntry) {
-        const mod = nexusModForInstalledEntry(entry);
+        const mod = nexusModForInstalledEntry(library, entry);
         if (mod) {
             await openModDetails(mod);
         }
     }
 
     async function openConflictEntryDetails(entry: InstalledInventoryEntry) {
-        const mod = nexusModForInstalledEntry(entry);
+        const mod = nexusModForInstalledEntry(library, entry);
         if (mod) {
             await openModDetails(mod, { pushCurrent: !!selectedMod });
         }
@@ -2671,10 +2613,6 @@
                 activeConflictEntryKey = null;
             }
         }
-    }
-
-    function installedMatch(mod: NexusMod): InstalledInventoryEntry | null {
-        return findMatchingInstall(inventory, mod.name, mod.mod_id);
     }
 
     function resolveDependencyStatus(dependency: NexusModDependency): ResolvedDependency {
@@ -3253,330 +3191,6 @@
         };
     }
 
-    function isConflictedEntry(entry: InstalledInventoryEntry | null | undefined): boolean {
-        return !!entry && localConflictEntryKeys.has(inventoryEntryKey(entry));
-    }
-
-    function conflictForEntry(entry: InstalledInventoryEntry | null | undefined): LocalConflict | null {
-        if (!entry) {
-            return null;
-        }
-
-        const key = inventoryEntryKey(entry);
-        return (
-            localConflicts.find(conflict =>
-                conflict.entries.some(conflictEntry => inventoryEntryKey(conflictEntry) === key)
-            ) ?? null
-        );
-    }
-
-    function hasNexusUpdate(mod: NexusMod): boolean {
-        return nexusUpdateLabel(mod) === "Update available";
-    }
-
-    function hasInventoryUpdate(entry: InstalledInventoryEntry): boolean {
-        return inventoryUpdateLabel(entry) === "Update available";
-    }
-
-    function nexusNeedsAttention(mod: NexusMod): boolean {
-        const match = installedMatch(mod);
-        return (
-            hasNexusUpdate(mod) ||
-            isConflictedEntry(match) ||
-            (!!match && !match.enabled) ||
-            (!match && isNexusModTracked(mod.mod_id))
-        );
-    }
-
-    function inventoryNeedsAttention(entry: InstalledInventoryEntry): boolean {
-        return hasInventoryUpdate(entry) || isConflictedEntry(entry) || !entry.enabled;
-    }
-
-    function inventoryEntryNeedsEndorsement(entry: InstalledInventoryEntry): boolean {
-        if (!endorsementsLoaded) {
-            return false;
-        }
-
-        const modId = numericNexusId(entry.nexusModId);
-        return !!modId && !isNexusModEndorsed(modId);
-    }
-
-    function nexusModNeedsEndorsement(mod: NexusMod): boolean {
-        const match = installedMatch(mod);
-        return !!match && inventoryEntryNeedsEndorsement(match);
-    }
-
-    function inventoryHasNexusModId(modId: number | string | null | undefined): boolean {
-        const normalizedModId = numericNexusId(modId);
-        return !!normalizedModId && inventory.some(entry => numericNexusId(entry.nexusModId) === normalizedModId);
-    }
-
-    function sortNexusMods(items: NexusMod[]): NexusMod[] {
-        return [...items].sort((left, right) => {
-            switch (selectedNexusSort) {
-                case "updated":
-                    return (
-                        compareNumbers(modUpdatedValue(right), modUpdatedValue(left)) ||
-                        compareText(left.name, right.name)
-                    );
-                case "downloads":
-                    return (
-                        compareNumbers(right.mod_downloads, left.mod_downloads) || compareText(left.name, right.name)
-                    );
-                case "endorsements":
-                    return (
-                        compareNumbers(right.endorsement_count, left.endorsement_count) ||
-                        compareText(left.name, right.name)
-                    );
-                case "name":
-                    return compareText(left.name, right.name);
-                case "version":
-                    return compareText(left.version ?? "", right.version ?? "") || compareText(left.name, right.name);
-                default:
-                    return (
-                        compareNumbers(nexusAttentionRank(left), nexusAttentionRank(right)) ||
-                        compareNumbers(modUpdatedValue(right), modUpdatedValue(left)) ||
-                        compareText(left.name, right.name)
-                    );
-            }
-        });
-    }
-
-    function sortInstalledEntries(items: InstalledInventoryEntry[]): InstalledInventoryEntry[] {
-        return [...items].sort((left, right) => {
-            switch (selectedInstalledSort) {
-                case "name":
-                    return compareText(left.name, right.name);
-                case "source":
-                    return compareText(left.installSource, right.installSource) || compareText(left.name, right.name);
-                case "location":
-                    return (
-                        compareText(left.expectedLocation, right.expectedLocation) || compareText(left.name, right.name)
-                    );
-                case "state":
-                    return (
-                        compareNumbers(Number(right.enabled), Number(left.enabled)) ||
-                        compareText(left.name, right.name)
-                    );
-                case "version":
-                    return compareText(left.version ?? "", right.version ?? "") || compareText(left.name, right.name);
-                default:
-                    return (
-                        compareNumbers(installedAttentionRank(left), installedAttentionRank(right)) ||
-                        compareText(left.name, right.name)
-                    );
-            }
-        });
-    }
-
-    function nexusAttentionRank(mod: NexusMod): number {
-        const match = installedMatch(mod);
-        if (isConflictedEntry(match)) {
-            return 0;
-        }
-
-        if (hasNexusUpdate(mod)) {
-            return 1;
-        }
-
-        if (match && !match.enabled) {
-            return 2;
-        }
-
-        if (!match && isNexusModTracked(mod.mod_id)) {
-            return 3;
-        }
-
-        return match ? 4 : 5;
-    }
-
-    function installedAttentionRank(entry: InstalledInventoryEntry): number {
-        if (isConflictedEntry(entry)) {
-            return 0;
-        }
-
-        if (hasInventoryUpdate(entry)) {
-            return 1;
-        }
-
-        if (!entry.enabled) {
-            return 2;
-        }
-
-        return 3;
-    }
-
-    function buildNexusCategoryFilterOptions(): FilterCountOption[] {
-        const baseMods = mods.filter(mod => {
-            const match = installedMatch(mod);
-            return (
-                matchesNexusSearch(mod) &&
-                nexusModMatchesInstallFilter(mod, match, selectedInstallFilter) &&
-                nexusModMatchesTypeFilterValue(mod, match, selectedModTypeFilter)
-            );
-        });
-
-        return [
-            {
-                count: baseMods.length,
-                label: filterCountLabel(
-                    catalogMode === "installed" ? "All categories (online)" : "All categories",
-                    baseMods.length
-                ),
-                value: "all"
-            },
-            ...nexusCategoryOptions.map(category => {
-                const count = baseMods.filter(mod => nexusModMatchesCategoryFilter(mod, category)).length;
-                return {
-                    count,
-                    label: filterCountLabel(category, count),
-                    value: category
-                };
-            })
-        ];
-    }
-
-    function buildInstallFilterOptions(): FilterCountOption<InstallFilter>[] {
-        if (catalogMode === "installed") {
-            const baseEntries = inventory.filter(
-                entry =>
-                    matchesInstalledSearch(entry) && installedEntryMatchesTypeFilterValue(entry, selectedModTypeFilter)
-            );
-            return INSTALL_FILTERS.map(filter => {
-                const count = baseEntries.filter(entry => installedEntryMatchesInstallFilter(entry, filter)).length;
-                return {
-                    count,
-                    label: filterCountLabel(installFilterLabel(filter), count),
-                    value: filter
-                };
-            });
-        }
-
-        const baseMods = mods.filter(mod => {
-            const match = installedMatch(mod);
-            return (
-                matchesNexusSearch(mod) &&
-                nexusModMatchesCategoryFilter(mod, selectedNexusCategory) &&
-                nexusModMatchesTypeFilterValue(mod, match, selectedModTypeFilter)
-            );
-        });
-
-        return INSTALL_FILTERS.map(filter => {
-            const count = baseMods.filter(mod => nexusModMatchesInstallFilter(mod, installedMatch(mod), filter)).length;
-            return {
-                count,
-                label: filterCountLabel(installFilterLabel(filter), count),
-                value: filter
-            };
-        });
-    }
-
-    function buildModTypeFilterOptions(): FilterCountOption<ModTypeFilter>[] {
-        if (catalogMode === "installed") {
-            const baseEntries = inventory.filter(
-                entry =>
-                    matchesInstalledSearch(entry) && installedEntryMatchesInstallFilter(entry, selectedInstallFilter)
-            );
-            return MOD_TYPE_FILTERS.map(filter => {
-                const count = baseEntries.filter(entry => installedEntryMatchesTypeFilterValue(entry, filter)).length;
-                return {
-                    count,
-                    label: filterCountLabel(modTypeFilterLabel(filter), count),
-                    value: filter
-                };
-            });
-        }
-
-        const baseMods = mods.filter(mod => {
-            const match = installedMatch(mod);
-            return (
-                matchesNexusSearch(mod) &&
-                nexusModMatchesCategoryFilter(mod, selectedNexusCategory) &&
-                nexusModMatchesInstallFilter(mod, match, selectedInstallFilter)
-            );
-        });
-
-        return MOD_TYPE_FILTERS.map(filter => {
-            const count = baseMods.filter(mod =>
-                nexusModMatchesTypeFilterValue(mod, installedMatch(mod), filter)
-            ).length;
-            return {
-                count,
-                label: filterCountLabel(modTypeFilterLabel(filter), count),
-                value: filter
-            };
-        });
-    }
-
-    function filterCountLabel(label: string, count: number): string {
-        return `${label} (${count})`;
-    }
-
-    function installFilterLabel(filter: InstallFilter): string {
-        switch (filter) {
-            case "attention":
-                return "Needs attention";
-            case "installed":
-                return "Installed";
-            case "missing":
-                return "Not installed";
-            case "updates":
-                return "Updates";
-            case "disabled":
-                return "Disabled";
-            case "vortex":
-                return "Vortex";
-            case "native":
-                return "Modstoke";
-            case "manual":
-                return "Manual";
-            case "tracked":
-                return "Tracked";
-            case "endorsements":
-                return "Needs endorsement";
-            case "conflicts":
-                return "Conflicts";
-            default:
-                return "All installs";
-        }
-    }
-
-    function modTypeFilterLabel(filter: ModTypeFilter): string {
-        switch (filter) {
-            case "bepinex-plugin":
-                return "BepInEx plugins";
-            case "redloader-mod":
-                return "RedLoader mods";
-            case "redloader-library":
-                return "RedLoader libraries";
-            case "vortex":
-                return "Vortex / Nexus";
-            case "native":
-                return "Modstoke";
-            case "manual":
-                return "Manual / local";
-            default:
-                return "All mod types";
-        }
-    }
-
-    function nexusSortLabel(sort: NexusSortMode): string {
-        switch (sort) {
-            case "updated":
-                return "Updated";
-            case "downloads":
-                return "Downloads";
-            case "endorsements":
-                return "Endorsements";
-            case "name":
-                return "Name";
-            case "version":
-                return "Version";
-            default:
-                return "Attention";
-        }
-    }
-
     function buildNexusEmptyState(): { title: string; detail: string; chips: string[] } {
         const isOnline = catalogMode === "online";
         const loadedCount = isOnline ? mods.length : inventory.length;
@@ -3714,325 +3328,6 @@
 
     function truncateChipValue(value: string): string {
         return value.length > 36 ? `${value.slice(0, 33)}...` : value;
-    }
-
-    function matchesNexusSearch(mod: NexusMod): boolean {
-        const search = nexusSearchTerm.trim().toLowerCase();
-
-        return (
-            !search ||
-            [mod.name, mod.summary ?? "", mod.author ?? "", mod.uploaded_by ?? ""].some(value =>
-                value.toLowerCase().includes(search)
-            )
-        );
-    }
-
-    function matchesInstalledSearch(entry: InstalledInventoryEntry): boolean {
-        const search = nexusSearchTerm.trim().toLowerCase();
-
-        return (
-            !search ||
-            [
-                entry.name,
-                entry.author ?? "",
-                entry.version ?? "",
-                entry.vortexPackage ?? "",
-                entry.expectedLocation,
-                entry.loaderType,
-                loaderTypeLabel(entry),
-                describeInstallSource(entry)
-            ].some(value => value.toLowerCase().includes(search))
-        );
-    }
-
-    function matchesNexusFilters(mod: NexusMod): boolean {
-        const match = installedMatch(mod);
-        return (
-            matchesNexusSearch(mod) &&
-            nexusModMatchesCategoryFilter(mod, selectedNexusCategory) &&
-            nexusModMatchesTypeFilterValue(mod, match, selectedModTypeFilter) &&
-            nexusModMatchesInstallFilter(mod, match, selectedInstallFilter)
-        );
-    }
-
-    function nexusModMatchesInstallFilter(
-        mod: NexusMod,
-        match: InstalledInventoryEntry | null,
-        filter: InstallFilter
-    ): boolean {
-        if (filter === "installed" && !match) {
-            return false;
-        }
-
-        if (filter === "missing" && match) {
-            return false;
-        }
-
-        if (filter === "updates" && !hasNexusUpdate(mod)) {
-            return false;
-        }
-
-        if (filter === "disabled" && (!match || match.enabled)) {
-            return false;
-        }
-
-        if (filter === "vortex" && match?.installSource !== "vortex") {
-            return false;
-        }
-
-        if (filter === "native" && match?.installSource !== "native") {
-            return false;
-        }
-
-        if (filter === "manual" && match?.installSource !== "manual") {
-            return false;
-        }
-
-        if (filter === "tracked" && !isNexusModTracked(mod.mod_id)) {
-            return false;
-        }
-
-        if (filter === "endorsements" && !nexusModNeedsEndorsement(mod)) {
-            return false;
-        }
-
-        if (filter === "conflicts" && !isConflictedEntry(match)) {
-            return false;
-        }
-
-        if (filter === "attention" && !nexusNeedsAttention(mod)) {
-            return false;
-        }
-
-        return true;
-    }
-
-    function matchesInstalledFilters(entry: InstalledInventoryEntry): boolean {
-        return (
-            matchesInstalledSearch(entry) &&
-            installedEntryMatchesTypeFilterValue(entry, selectedModTypeFilter) &&
-            installedEntryMatchesInstallFilter(entry, selectedInstallFilter)
-        );
-    }
-
-    function installedEntryMatchesInstallFilter(entry: InstalledInventoryEntry, filter: InstallFilter): boolean {
-        if (filter === "vortex" && entry.installSource !== "vortex") {
-            return false;
-        }
-
-        if (filter === "native" && entry.installSource !== "native") {
-            return false;
-        }
-
-        if (filter === "manual" && entry.installSource !== "manual") {
-            return false;
-        }
-
-        if (filter === "updates" && !hasInventoryUpdate(entry)) {
-            return false;
-        }
-
-        if (filter === "disabled" && entry.enabled) {
-            return false;
-        }
-
-        if (filter === "missing") {
-            return false;
-        }
-
-        if (filter === "tracked" && !isNexusModTracked(entry.nexusModId)) {
-            return false;
-        }
-
-        if (filter === "endorsements" && !inventoryEntryNeedsEndorsement(entry)) {
-            return false;
-        }
-
-        if (filter === "conflicts" && !isConflictedEntry(entry)) {
-            return false;
-        }
-
-        if (filter === "attention" && !inventoryNeedsAttention(entry)) {
-            return false;
-        }
-
-        return true;
-    }
-
-    function vortexActionLabel(mod: NexusMod): string {
-        const match = installedMatch(mod);
-        if (!match) {
-            return "Install with Vortex";
-        }
-
-        if (match.installSource === "vortex") {
-            return nexusUpdateVerdict(mod, match).isUpdate ? "Update in Vortex" : "Reinstall in Vortex";
-        }
-
-        return "Get Vortex File";
-    }
-
-    function nexusUpdateVerdict(
-        mod: NexusMod,
-        match: InstalledInventoryEntry | null = installedMatch(mod)
-    ): UpdateVerdict {
-        if (!match) {
-            return isNexusModTracked(mod.mod_id)
-                ? {
-                      label: "Tracked",
-                      tone: "tracked",
-                      isUpdate: false,
-                      needsReview: false,
-                      reason: "Tracked on Nexus but not installed in this game folder."
-                  }
-                : {
-                      label: "Not installed",
-                      tone: "neutral",
-                      isUpdate: false,
-                      needsReview: false,
-                      reason: "No matching local install was detected."
-                  };
-        }
-
-        return updateVerdictForVersions(match.version, mod.version);
-    }
-
-    function nexusUpdateLabel(mod: NexusMod): string {
-        return nexusUpdateVerdict(mod).label;
-    }
-
-    function selectedModUpdateLabel(): string {
-        return selectedMod ? selectedModUpdateVerdict().label : "-";
-    }
-
-    function selectedModUpdateReason(): string {
-        return selectedModUpdateVerdict().reason;
-    }
-
-    function selectedModUpdateVerdict(): UpdateVerdict {
-        return selectedMod
-            ? nexusUpdateVerdict(selectedModDetails ?? selectedMod)
-            : {
-                  label: "-",
-                  tone: "neutral",
-                  isUpdate: false,
-                  needsReview: false,
-                  reason: "No Nexus mod is selected."
-              };
-    }
-
-    function inventoryUpdateVerdict(entry: InstalledInventoryEntry): UpdateVerdict {
-        const onlineMod = findOnlineModForEntry(entry);
-        if (!onlineMod) {
-            return entry.installSource === "vortex"
-                ? {
-                      label: "Refresh Nexus",
-                      tone: "review",
-                      isUpdate: false,
-                      needsReview: true,
-                      reason: "This Vortex-managed install has no loaded Nexus catalog match yet."
-                  }
-                : {
-                      label: "Local only",
-                      tone: "neutral",
-                      isUpdate: false,
-                      needsReview: false,
-                      reason: "No Nexus catalog match was found for this local package."
-                  };
-        }
-
-        return updateVerdictForVersions(entry.version, onlineMod.version);
-    }
-
-    function inventoryUpdateLabel(entry: InstalledInventoryEntry): string {
-        return inventoryUpdateVerdict(entry).label;
-    }
-
-    function findOnlineModForEntry(entry: InstalledInventoryEntry): NexusMod | null {
-        const entryNexusId = numericNexusId(entry.nexusModId);
-        if (entryNexusId) {
-            return knownNexusDetails[entryNexusId] ?? mods.find(mod => mod.mod_id === entryNexusId) ?? null;
-        }
-
-        return mods.find(mod => findMatchingInstall([entry], mod.name, mod.mod_id) !== null) ?? null;
-    }
-
-    function nexusModForInstalledEntry(entry: InstalledInventoryEntry): NexusMod | null {
-        const modId = numericNexusId(entry.nexusModId);
-        if (!modId) {
-            return null;
-        }
-
-        return (
-            findOnlineModForEntry(entry) ?? {
-                mod_id: modId,
-                name: entry.name,
-                version: entry.version,
-                author: entry.author,
-                category_name: "Installed",
-                loader_type: loaderTypeLabel(entry),
-                summary: `${describeInstallSource(entry)} package detected in ${entry.expectedLocation}.`
-            }
-        );
-    }
-
-    function updateVerdictForVersions(localVersion?: string, nexusVersion?: string): UpdateVerdict {
-        const comparison = compareVersionValues(localVersion, nexusVersion);
-
-        switch (comparison) {
-            case "remote-newer":
-                return {
-                    label: "Update available",
-                    tone: "update",
-                    isUpdate: true,
-                    needsReview: false,
-                    reason: `Nexus version ${nexusVersion} is newer than local ${localVersion}.`
-                };
-            case "local-newer":
-                return {
-                    label: "Local newer",
-                    tone: "current",
-                    isUpdate: false,
-                    needsReview: true,
-                    reason: `Local version ${localVersion} appears newer than Nexus ${nexusVersion}.`
-                };
-            case "different":
-                return {
-                    label: "Review version",
-                    tone: "review",
-                    isUpdate: false,
-                    needsReview: true,
-                    reason: `Local version ${localVersion ?? "-"} differs from Nexus ${nexusVersion ?? "-"} but could not be ordered safely.`
-                };
-            case "same":
-                return {
-                    label: "Current",
-                    tone: "current",
-                    isUpdate: false,
-                    needsReview: false,
-                    reason: `Local version ${localVersion} matches Nexus ${nexusVersion}.`
-                };
-            default:
-                if (nexusVersion && !localVersion) {
-                    return {
-                        label: "Review version",
-                        tone: "review",
-                        isUpdate: false,
-                        needsReview: true,
-                        reason: `Nexus reports ${nexusVersion}, but the local install does not expose a comparable version.`
-                    };
-                }
-
-                return {
-                    label: "Installed",
-                    tone: "neutral",
-                    isUpdate: false,
-                    needsReview: false,
-                    reason: localVersion
-                        ? "Nexus did not return a comparable version for this match."
-                        : "Neither local inventory nor Nexus exposed a comparable version."
-                };
-        }
     }
 </script>
 
@@ -4288,9 +3583,9 @@
             <div class="nexus-scroller" aria-live="polite" bind:this={catalogScroller}>
                 {#if catalogMode === "online"}
                     {#each visibleNexusMods as mod (mod.mod_id)}
-                        {@const match = installedMatch(mod)}
-                        {@const updateVerdict = nexusUpdateVerdict(mod, match)}
-                        {@const conflict = conflictForEntry(match)}
+                        {@const match = installedMatch(library, mod)}
+                        {@const updateVerdict = nexusUpdateVerdict(library, mod, match)}
+                        {@const conflict = conflictForEntry(library, match)}
                         {@const previewCacheVersion = catalogPreviewCacheVersion}
                         {@const previewUrls = catalogPreviewUrls(mod, previewCacheVersion)}
                         {@const previewIndex = catalogPreviewIndex(mod, previewUrls, catalogPreviewIndexes)}
@@ -4305,12 +3600,12 @@
                             previewImage={previewUrls[previewIndex] ?? NEXUS_PLACEHOLDER_IMAGE}
                             {previewNotice}
                             loadingPreview={activeCatalogPreviewLoadId === mod.mod_id}
-                            tracked={isNexusModTracked(mod.mod_id)}
+                            tracked={isNexusModTracked(library, mod.mod_id)}
                             savingTrack={activeNexusTrackId === mod.mod_id}
-                            endorsed={isNexusModEndorsed(mod.mod_id)}
+                            endorsed={isNexusModEndorsed(library, mod.mod_id)}
                             endorsing={activeNexusEndorseId === mod.mod_id}
                             installing={activeNexusActionId === mod.mod_id}
-                            installLabel={vortexActionLabel(mod)}
+                            installLabel={vortexActionLabel(library, mod)}
                             on:details={() => openModDetails(mod)}
                             on:loadPreview={() => loadCatalogPreview(mod)}
                             on:cyclePreview={event => cycleCatalogPreview(mod, previewUrls, event.detail)}
@@ -4330,16 +3625,16 @@
                 {:else}
                     {#each visibleInstalledEntries as entry (inventoryEntryKey(entry))}
                         {@const entryNexusModId = numericNexusId(entry.nexusModId)}
-                        {@const inventoryVerdict = inventoryUpdateVerdict(entry)}
-                        {@const conflict = conflictForEntry(entry)}
+                        {@const inventoryVerdict = inventoryUpdateVerdict(library, entry)}
+                        {@const conflict = conflictForEntry(library, entry)}
                         <NexusInstalledCard
                             {entry}
                             nexusModId={entryNexusModId}
                             verdict={inventoryVerdict}
                             {conflict}
-                            tracked={isNexusModTracked(entryNexusModId)}
+                            tracked={isNexusModTracked(library, entryNexusModId)}
                             savingTrack={activeNexusTrackId === entryNexusModId}
-                            endorsed={isNexusModEndorsed(entryNexusModId)}
+                            endorsed={isNexusModEndorsed(library, entryNexusModId)}
                             endorsing={activeNexusEndorseId === entryNexusModId}
                             on:toggle={event => toggleMatchedMod(entry, event.detail)}
                             on:openFolder={() => openInventoryLocation(entry)}
@@ -4509,10 +3804,10 @@
                 <div class="detail-side">
                     <NexusDetailFacts
                         details={selectedModDetails}
-                        updateLabel={selectedModUpdateLabel()}
-                        updateReason={selectedModUpdateReason()}
-                        tracked={isNexusModTracked(selectedMod.mod_id)}
-                        installed={describeInstallSource(installedMatch(selectedMod))}
+                        updateLabel={selectedUpdateVerdict?.label ?? "-"}
+                        updateReason={selectedUpdateVerdict?.reason ?? ""}
+                        tracked={isNexusModTracked(library, selectedMod.mod_id)}
+                        installed={describeInstallSource(installedMatch(library, selectedMod))}
                         dependencies={dependencySummaryText}
                     />
 
@@ -4611,10 +3906,10 @@
                 dependencyReviewTitle={dependencyFooterReviewTooltip}
                 canInstall={!!selectedNexusFile}
                 installLabel={selectedInstallActionButtonLabel}
-                tracked={isNexusModTracked(selectedMod.mod_id)}
+                tracked={isNexusModTracked(library, selectedMod.mod_id)}
                 savingTrack={activeNexusTrackId === selectedMod.mod_id}
-                installed={!!installedMatch(selectedMod)}
-                endorsed={isNexusModEndorsed(selectedMod.mod_id)}
+                installed={!!installedMatch(library, selectedMod)}
+                endorsed={isNexusModEndorsed(library, selectedMod.mod_id)}
                 endorsing={activeNexusEndorseId === selectedMod.mod_id}
                 hasConflict={!!selectedInstallConflict}
                 refreshingInventory={isRefreshingInventory}
