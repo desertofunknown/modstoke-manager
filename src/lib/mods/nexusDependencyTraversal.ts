@@ -172,3 +172,22 @@ export async function advanceNestedDependencyTraversal(
     traversal.status = traversal.pending.length === 0 ? "complete" : "partial";
     return traversal;
 }
+
+export function describeNestedDependencyTraversal(traversal: NestedDependencyTraversal | null): string {
+    if (!traversal) {
+        return "";
+    }
+
+    const checked = `${traversal.checkedFiles} dependency file${traversal.checkedFiles === 1 ? "" : "s"} checked`;
+    const found = `${traversal.sources.length} nested dependency row${traversal.sources.length === 1 ? "" : "s"} found`;
+    if (traversal.status === "complete") {
+        return `${checked}; ${found}. All selected dependency files have been checked. Review any unresolved alternatives and author requirements below.`;
+    }
+
+    const remaining = `${traversal.pending.length} discovered file${traversal.pending.length === 1 ? " remains" : "s remain"} unchecked`;
+    if (traversal.status === "failed") {
+        return `${checked}; ${remaining}. Check stopped: ${traversal.error}. Retry to continue from this file.`;
+    }
+
+    return `${checked}; ${found}; ${remaining}. Continue to check the next batch. Deeper files may reveal more requirements.`;
+}

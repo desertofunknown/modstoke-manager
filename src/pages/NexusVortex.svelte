@@ -11,6 +11,7 @@
     import NexusCatalogFilters from "../lib/mods/NexusCatalogFilters.svelte";
     import NexusCatalogToolbar from "../lib/mods/NexusCatalogToolbar.svelte";
     import NexusInstalledCard from "../lib/mods/NexusInstalledCard.svelte";
+    import { buildInstallPlan } from "../lib/mods/nexusInstallPlan";
     import NexusModCard from "../lib/mods/NexusModCard.svelte";
     import NexusConflictReview from "../lib/mods/NexusConflictReview.svelte";
     import NexusDependencyBox from "../lib/mods/NexusDependencyBox.svelte";
@@ -21,11 +22,13 @@
     import NexusDetailGallery from "../lib/mods/NexusDetailGallery.svelte";
     import NexusDetailHeader from "../lib/mods/NexusDetailHeader.svelte";
     import NexusDetailNav from "../lib/mods/NexusDetailNav.svelte";
-    import type {
-        DeploymentChecklistItem,
-        DetailSectionTarget,
-        NexusSurfaceLink,
-        NexusSurfaceTab
+    import {
+        describeDetailDependencyNav,
+        shouldOfferDetailDescriptionToggle,
+        type DeploymentChecklistItem,
+        type DetailSectionTarget,
+        type NexusSurfaceLink,
+        type NexusSurfaceTab
     } from "../lib/mods/nexusDetailSections";
     import NexusFileNotes from "../lib/mods/NexusFileNotes.svelte";
     import NexusFilePicker from "../lib/mods/NexusFilePicker.svelte";
@@ -71,13 +74,13 @@
     import {
         advanceNestedDependencyTraversal,
         createNestedDependencyTraversal,
+        describeNestedDependencyTraversal,
         NESTED_DEPENDENCY_BATCH_SIZE,
         type NestedDependencySource,
         type NestedDependencyTraversal
     } from "../lib/mods/nexusDependencyTraversal";
     import {
         nexusRichTextImageUrls,
-        normalizeNexusMarkup,
         plainText,
         renderNexusRichText,
         renderOptionalNexusRichText,
@@ -156,15 +159,12 @@
         preferredNexusFileVersion
     } from "../lib/mods/nexusFiles";
     import {
-        inferNexusInstallTarget,
         type InstallPlacement,
-        installPlacementLabel,
-        installPlacementTarget,
         installPlanDependencyLookupState,
         type InstallPlan,
         installPlanToneLabel
     } from "../lib/mods/nexusInstallTarget";
-    import { updateVerdictForVersions, versionsDiffer } from "../lib/mods/nexusVersions";
+    import { versionsDiffer } from "../lib/mods/nexusVersions";
     import type { ResolvedDependency, ResolvedNestedDependency } from "../lib/mods/nexusDependencies";
     import { gameExePath, getDirectoryPath, isPathValid } from "../lib/store";
     import { clampNumber, cssPixels, errorMessage, formatCatalogLoadedAt, formatCount } from "../lib/format";
@@ -2022,17 +2022,6 @@
         return renderNexusRichText(selectedDetailDescriptionSource(), selectedDetailDescriptionText());
     }
 
-    function shouldOfferDetailDescriptionToggle(description: string, source?: string): boolean {
-        const normalized = normalizeNexusMarkup(source);
-        const structuralWeight =
-            (normalized.match(/\[\*\]/g)?.length ?? 0) +
-            (normalized.match(
-                /\[(?:img|quote|code|spoiler|heading|h[1-6]|hr|youtube|video|table|tr|olist|indent|columns|cols|tabs|note|info|warning|important|tip)\b/gi
-            )?.length ?? 0) *
-                2;
-        return description.length > 900 || description.split("\n").length > 12 || structuralWeight >= 8;
-    }
-
     function cycleCatalogPreview(mod: NexusMod, urls: string[], step: number) {
         if (urls.length < 2) {
             return;
@@ -2211,38 +2200,6 @@
         element?.scrollIntoView({ block: "start", behavior: "smooth" });
     }
 
-    function describeDetailDependencyNav(
-        issueCount: number,
-        reviewCount: number,
-        apiCount: number,
-        nestedCount: number,
-        authorCount: number,
-        authorWarningCount: number,
-        pendingCheckLabel: string
-    ): string {
-        if (issueCount > 0) {
-            return `${issueCount} issue${issueCount === 1 ? "" : "s"}`;
-        }
-
-        if (authorWarningCount > 0) {
-            const remainingReviewCount = Math.max(0, reviewCount - authorWarningCount);
-            return remainingReviewCount > 0
-                ? `${authorWarningCount} warning · ${remainingReviewCount} review`
-                : `${authorWarningCount} warning`;
-        }
-
-        if (reviewCount > 0) {
-            return `${reviewCount} review`;
-        }
-
-        if (pendingCheckLabel) {
-            return pendingCheckLabel;
-        }
-
-        const total = apiCount + nestedCount + authorCount;
-        return total > 0 ? `${total} listed` : "None listed";
-    }
-
     function rememberNexusDetails(details: NexusMod) {
         if (!details.mod_id) {
             return;
@@ -2400,25 +2357,6 @@
             !(selected.version_requirement && !selected.version) &&
             typeof selected.file_id === "number"
         );
-    }
-
-    function describeNestedDependencyTraversal(traversal: NestedDependencyTraversal | null): string {
-        if (!traversal) {
-            return "";
-        }
-
-        const checked = `${traversal.checkedFiles} dependency file${traversal.checkedFiles === 1 ? "" : "s"} checked`;
-        const found = `${traversal.sources.length} nested dependency row${traversal.sources.length === 1 ? "" : "s"} found`;
-        if (traversal.status === "complete") {
-            return `${checked}; ${found}. All selected dependency files have been checked. Review any unresolved alternatives and author requirements below.`;
-        }
-
-        const remaining = `${traversal.pending.length} discovered file${traversal.pending.length === 1 ? " remains" : "s remain"} unchecked`;
-        if (traversal.status === "failed") {
-            return `${checked}; ${remaining}. Check stopped: ${traversal.error}. Retry to continue from this file.`;
-        }
-
-        return `${checked}; ${found}; ${remaining}. Continue to check the next batch. Deeper files may reveal more requirements.`;
     }
 
     async function resolveNestedDependencies() {
@@ -2927,189 +2865,6 @@
         }
 
         return "Jump to dependency details.";
-    }
-
-    function buildInstallPlan(
-        mod: NexusMod | null,
-        file: NexusModFile | null,
-        match: InstalledInventoryEntry | null,
-        conflict: LocalConflict | null,
-        dependencies: ResolvedDependency[],
-        nestedDependencies: ResolvedNestedDependency[],
-        authorRequirements: AuthorRequirementLink[],
-        dependencyMessage: string,
-        nestedCheckPending: boolean,
-        nestedCheckSummary: string,
-        isCheckingNestedDependencies: boolean,
-        stagingPath: string | null,
-        placement: InstallPlacement
-    ): InstallPlan {
-        if (!mod || !file) {
-            return {
-                action: "Choose a file",
-                target: "-",
-                placement: "Auto",
-                tone: "blocked",
-                notes: ["Select a Nexus file before handing it to Vortex."]
-            };
-        }
-
-        const autoTarget = match?.expectedLocation ?? inferNexusInstallTarget(mod, file);
-        const explicitTarget = installPlacementTarget(placement);
-        const target = explicitTarget ?? autoTarget;
-        const reviewNotes: string[] = [];
-        const infoNotes: string[] = [];
-        const missingCount = dependencies.filter(dependency => dependency.status === "missing").length;
-        const mismatchCount = dependencies.filter(dependency => dependency.status === "version-mismatch").length;
-        const reviewCount = dependencies.filter(dependency => dependency.status === "review").length;
-        const nestedMissingCount = nestedDependencies.filter(source => source.dependency.status === "missing").length;
-        const nestedMismatchCount = nestedDependencies.filter(
-            source => source.dependency.status === "version-mismatch"
-        ).length;
-        const nestedReviewCount = nestedDependencies.filter(source => source.dependency.status === "review").length;
-        const dependencyLookupState = installPlanDependencyLookupState(dependencyMessage);
-
-        if (!stagingPath) {
-            reviewNotes.push("Vortex deployment metadata was not detected in this game folder yet.");
-        }
-
-        if (isReviewNexusFile(file)) {
-            reviewNotes.push(
-                `The selected file is marked ${fileChoiceCategoryLabel(file)} and should be reviewed before Vortex handoff.`
-            );
-        }
-
-        if (dependencyLookupState === "checking") {
-            reviewNotes.push("Dependency lookup is still running for the selected file.");
-        } else if (dependencyLookupState === "failed") {
-            reviewNotes.push("Dependency lookup failed; review requirements manually before Vortex handoff.");
-        } else if (dependencies.length === 0 && dependencyLookupState === "empty") {
-            infoNotes.push(
-                "Nexus returned no API dependency rows for this file; still review the author's directions."
-            );
-        }
-
-        if (missingCount > 0) {
-            reviewNotes.push(`${missingCount} dependency ${missingCount === 1 ? "is" : "are"} missing locally.`);
-        }
-
-        if (mismatchCount > 0) {
-            reviewNotes.push(`${mismatchCount} dependency ${mismatchCount === 1 ? "has" : "have"} a version mismatch.`);
-        }
-
-        if (reviewCount > 0) {
-            reviewNotes.push(
-                `${reviewCount} installed dependency ${reviewCount === 1 ? "needs" : "need"} a version review.`
-            );
-        }
-
-        if (dependencies.length > 0 && missingCount === 0 && mismatchCount === 0 && reviewCount === 0) {
-            infoNotes.push(
-                `${dependencies.length} API dependency ${dependencies.length === 1 ? "row looks" : "rows look"} clear locally.`
-            );
-        }
-
-        if (isCheckingNestedDependencies) {
-            reviewNotes.push("Nested dependency check is still running.");
-        } else if (nestedCheckPending) {
-            reviewNotes.push(
-                nestedCheckSummary ||
-                    "Nested dependency files have not been checked. Check them before handing this file to Vortex."
-            );
-        } else if (nestedCheckSummary) {
-            infoNotes.push(nestedCheckSummary);
-        }
-
-        if (nestedMissingCount > 0) {
-            reviewNotes.push(
-                `${nestedMissingCount} nested dependency ${nestedMissingCount === 1 ? "is" : "are"} missing locally.`
-            );
-        }
-
-        if (nestedMismatchCount > 0) {
-            reviewNotes.push(
-                `${nestedMismatchCount} nested dependency ${nestedMismatchCount === 1 ? "has" : "have"} a version mismatch.`
-            );
-        }
-
-        if (nestedReviewCount > 0) {
-            reviewNotes.push(
-                `${nestedReviewCount} nested installed dependency ${nestedReviewCount === 1 ? "needs" : "need"} a version review.`
-            );
-        }
-
-        if (
-            nestedDependencies.length > 0 &&
-            nestedMissingCount === 0 &&
-            nestedMismatchCount === 0 &&
-            nestedReviewCount === 0
-        ) {
-            infoNotes.push(
-                `${nestedDependencies.length} nested dependency ${nestedDependencies.length === 1 ? "row looks" : "rows look"} clear locally.`
-            );
-        }
-
-        const authorWarningCount = authorRequirements.filter(requirement => requirement.status === "warning").length;
-        const authorReviewCount = authorRequirements.filter(requirement => requirement.status === "review").length;
-        const authorDetectedCount = authorRequirements.filter(requirement => requirement.status === "detected").length;
-        if (authorWarningCount > 0) {
-            reviewNotes.push(
-                `${authorWarningCount} author compatibility ${authorWarningCount === 1 ? "warning needs" : "warnings need"} review.`
-            );
-        }
-
-        if (authorReviewCount > 0) {
-            reviewNotes.push(
-                `${authorReviewCount} author requirement ${authorReviewCount === 1 ? "needs" : "need"} manual review.`
-            );
-        }
-
-        if (authorDetectedCount > 0) {
-            infoNotes.push(
-                `${authorDetectedCount} author runtime/library ${authorDetectedCount === 1 ? "hint was" : "hints were"} detected locally.`
-            );
-        }
-
-        if (conflict) {
-            reviewNotes.push(`Local conflict detected across ${conflict.entries.length} matching installs.`);
-        }
-
-        if (placement === "manual-review") {
-            reviewNotes.push(
-                "Manual placement review selected; confirm the author's directions before Vortex handoff."
-            );
-        }
-
-        if (explicitTarget && match && match.expectedLocation !== explicitTarget) {
-            reviewNotes.push(
-                `Placement override differs from the detected local install target ${match.expectedLocation}.`
-            );
-        }
-
-        if (match && !match.enabled) {
-            reviewNotes.push("The local match is currently disabled.");
-        }
-
-        const notes = [...reviewNotes, ...infoNotes];
-        return {
-            action: installPlanAction(mod, match),
-            target,
-            placement: installPlacementLabel(placement),
-            tone: reviewNotes.length > 0 ? "review" : "ready",
-            notes: notes.length > 0 ? notes : ["No local blockers detected from API dependency data."]
-        };
-    }
-
-    function installPlanAction(mod: NexusMod, match: InstalledInventoryEntry | null): string {
-        if (!match) {
-            return "Install with Vortex";
-        }
-
-        if (updateVerdictForVersions(match.version, mod.version).isUpdate) {
-            return "Update with Vortex";
-        }
-
-        return match.installSource === "vortex" ? "Repair/redeploy in Vortex" : "Import/update via Vortex";
     }
 
     async function openDependencyPage(dependency: ResolvedDependency) {
