@@ -11,6 +11,7 @@
     import NexusCatalogFilters from "../lib/mods/NexusCatalogFilters.svelte";
     import NexusCatalogToolbar from "../lib/mods/NexusCatalogToolbar.svelte";
     import NexusInstalledCard from "../lib/mods/NexusInstalledCard.svelte";
+    import { buildDeploymentChecklist, describeDependencyReadiness } from "../lib/mods/nexusDependencyReadiness";
     import { buildInstallPlan } from "../lib/mods/nexusInstallPlan";
     import NexusModCard from "../lib/mods/NexusModCard.svelte";
     import NexusConflictReview from "../lib/mods/NexusConflictReview.svelte";
@@ -25,7 +26,6 @@
     import {
         describeDetailDependencyNav,
         shouldOfferDetailDescriptionToggle,
-        type DeploymentChecklistItem,
         type DetailSectionTarget,
         type NexusSurfaceLink,
         type NexusSurfaceTab
@@ -298,22 +298,12 @@
     let selectedAuthorRequirements: AuthorRequirementLink[] = [];
     let selectedAuthorInstructions: AuthorInstructionHint[] = [];
     let nexusSurfaceLinks: NexusSurfaceLink[] = [];
-    let authorRequirementReviewCount = 0;
-    let authorRequirementDetectedCount = 0;
-    let authorRequirementWarningCount = 0;
     let nestedDependencySources: NestedDependencySource[] = [];
     let nestedDependencyTraversal: NestedDependencyTraversal | null = null;
     let resolvedNestedDependencies: ResolvedNestedDependency[] = [];
     let isResolvingNestedDependencies = false;
     let nestedDependencySummary = "";
     let nestedDependencyRequestId = 0;
-    let dependencySummaryText = "";
-    let apiDependencyReadinessText = "";
-    let authorRequirementReadinessText = "";
-    let nestedDependencyReadinessText = "";
-    let showDependencyFooterReview = false;
-    let dependencyFooterReviewText = "";
-    let dependencyFooterReviewTooltip = "";
     let selectedChangelogs: NexusModChangelog[] = [];
     let detailBackStack: NexusMod[] = [];
     let selectedInstallMatch: InstalledInventoryEntry | null = null;
@@ -325,7 +315,6 @@
         tone: "blocked",
         notes: ["Select a Nexus file before handing it to Vortex."]
     };
-    let deploymentChecklistItems: DeploymentChecklistItem[] = [];
     let selectedInstallPlacement: InstallPlacement = "auto";
     let selectedInstallActionButtonLabel = "Choose File";
     let activeNexusActionId: number | null = null;
@@ -558,88 +547,28 @@
             dependency: resolveDependencyStatus(source.dependency)
         }));
     }
-    $: dependencyIssueCount = resolvedDependencies.filter(
-        dependency => dependency.status === "missing" || dependency.status === "version-mismatch"
-    ).length;
-    $: dependencyReviewCount = resolvedDependencies.filter(dependency => dependency.status === "review").length;
-    $: dependencyInstalledCount = resolvedDependencies.filter(dependency => dependency.status === "installed").length;
-    $: dependencyMissingCount = resolvedDependencies.filter(dependency => dependency.status === "missing").length;
-    $: dependencyMismatchCount = resolvedDependencies.filter(
-        dependency => dependency.status === "version-mismatch"
-    ).length;
-    $: nestedDependencyIssueCount = resolvedNestedDependencies.filter(
-        source => source.dependency.status === "missing" || source.dependency.status === "version-mismatch"
-    ).length;
-    $: nestedDependencyReviewCount = resolvedNestedDependencies.filter(
-        source => source.dependency.status === "review"
-    ).length;
-    $: nestedDependencyInstalledCount = resolvedNestedDependencies.filter(
-        source => source.dependency.status === "installed"
-    ).length;
-    $: nestedDependencyMissingCount = resolvedNestedDependencies.filter(
-        source => source.dependency.status === "missing"
-    ).length;
-    $: nestedDependencyMismatchCount = resolvedNestedDependencies.filter(
-        source => source.dependency.status === "version-mismatch"
-    ).length;
-    $: authorRequirementReviewCount = selectedAuthorRequirements.filter(
-        requirement => requirement.status === "review"
-    ).length;
-    $: authorRequirementDetectedCount = selectedAuthorRequirements.filter(
-        requirement => requirement.status === "detected"
-    ).length;
-    $: authorRequirementWarningCount = selectedAuthorRequirements.filter(
-        requirement => requirement.status === "warning"
-    ).length;
-    $: totalDependencyIssueCount = dependencyIssueCount + nestedDependencyIssueCount;
-    $: totalDependencyReviewCount =
-        dependencyReviewCount +
-        nestedDependencyReviewCount +
-        authorRequirementReviewCount +
-        authorRequirementWarningCount;
-    $: {
-        selectedDependencyMessage;
-        resolvedDependencies;
-        resolvedNestedDependencies;
-        selectedAuthorRequirements;
-        totalDependencyIssueCount;
-        totalDependencyReviewCount;
-        dependencyInstalledCount;
-        dependencyMissingCount;
-        dependencyMismatchCount;
-        dependencyReviewCount;
-        nestedDependencyInstalledCount;
-        nestedDependencyMissingCount;
-        nestedDependencyMismatchCount;
-        nestedDependencyReviewCount;
-        authorRequirementDetectedCount;
-        authorRequirementReviewCount;
-        authorRequirementWarningCount;
-        nestedDependencyCheckPending;
-        nestedDependencyProgressLabel;
-        selectedDependencyLookupState;
-        dependencySummaryText = dependencySummaryLabel();
-        apiDependencyReadinessText = apiDependencyReadinessLabel();
-        authorRequirementReadinessText = authorRequirementReadinessLabel();
-        nestedDependencyReadinessText = nestedDependencyReadinessLabel();
-        showDependencyFooterReview = shouldShowDependencyFooterReviewAction();
-        dependencyFooterReviewText = dependencyFooterReviewLabel();
-        dependencyFooterReviewTooltip = dependencyFooterReviewTitle();
-    }
+    $: dependencyReadiness = describeDependencyReadiness({
+        dependencies: resolvedDependencies,
+        nestedDependencies: resolvedNestedDependencies,
+        authorRequirements: selectedAuthorRequirements,
+        lookupState: selectedDependencyLookupState,
+        nestedCheckPending: nestedDependencyCheckPending,
+        nestedProgressLabel: nestedDependencyProgressLabel
+    });
     $: detailDependenciesFirst =
-        totalDependencyIssueCount > 0 ||
-        totalDependencyReviewCount > 0 ||
+        dependencyReadiness.issueCount > 0 ||
+        dependencyReadiness.reviewCount > 0 ||
         resolvedDependencies.length > 0 ||
         resolvedNestedDependencies.length > 0 ||
         selectedAuthorRequirements.length > 0 ||
         isResolvingNestedDependencies;
     $: detailDependencyNavText = describeDetailDependencyNav(
-        totalDependencyIssueCount,
-        totalDependencyReviewCount,
+        dependencyReadiness.issueCount,
+        dependencyReadiness.reviewCount,
         resolvedDependencies.length,
         resolvedNestedDependencies.length,
         selectedAuthorRequirements.length,
-        authorRequirementWarningCount,
+        dependencyReadiness.authorWarningCount,
         selectedDependencyLookupState === "failed"
             ? "Lookup failed"
             : selectedDependencyLookupState === "checking"
@@ -681,32 +610,17 @@
         recommendedNexusFileId,
         selectedModFiles.length
     );
-    $: {
-        selectedNexusFile;
-        recommendedNexusFileId;
-        selectedInstallFileLabel;
-        selectedFileReadinessText;
-        selectedInstallPlan;
-        selectedInstallPlacement;
-        selectedDependencyMessage;
-        totalDependencyIssueCount;
-        totalDependencyReviewCount;
-        resolvedDependencies;
-        selectedAuthorRequirements;
-        resolvedNestedDependencies;
-        nestedDependencySources;
-        nestedDependencySummary;
-        nestedDependencyCheckPending;
-        nestedDependencyProgressLabel;
-        apiDependencyReadinessText;
-        authorRequirementReadinessText;
-        nestedDependencyReadinessText;
-        isResolvingNestedDependencies;
-        vortexStagingPath;
-        selectedInstallConflict;
-        selectedInstallMatch;
-        deploymentChecklistItems = buildDeploymentChecklistItems();
-    }
+    $: deploymentChecklistItems = buildDeploymentChecklist({
+        file: selectedNexusFile,
+        fileLabel: selectedInstallFileLabel,
+        fileReadiness: selectedFileReadinessText,
+        dependencies: dependencyReadiness,
+        plan: selectedInstallPlan,
+        placement: selectedInstallPlacement,
+        stagingPath: vortexStagingPath,
+        conflict: selectedInstallConflict,
+        match: selectedInstallMatch
+    });
     $: {
         selectedNexusFile;
         selectedFileDescriptionHtml = renderOptionalNexusRichText(selectedNexusFile?.description);
@@ -2602,271 +2516,6 @@
         return { ...dependency, match, status: "installed" };
     }
 
-    function dependencySummaryLabel(): string {
-        if (selectedDependencyLookupState === "checking") {
-            return "Checking API rows";
-        }
-        if (selectedDependencyLookupState === "failed") {
-            return "Lookup failed";
-        }
-
-        if (resolvedDependencies.length === 0 && resolvedNestedDependencies.length === 0) {
-            if (selectedAuthorRequirements.length > 0) {
-                return authorRequirementSummaryLabel();
-            }
-
-            return "None listed";
-        }
-
-        if (totalDependencyIssueCount > 0) {
-            return `${totalDependencyIssueCount} need attention`;
-        }
-
-        if (totalDependencyReviewCount > 0) {
-            return `${totalDependencyReviewCount} review`;
-        }
-
-        if (nestedDependencyCheckPending) {
-            return nestedDependencyProgressLabel;
-        }
-
-        return "Ready";
-    }
-
-    function apiDependencyReadinessLabel(): string {
-        if (resolvedDependencies.length === 0) {
-            switch (installPlanDependencyLookupState(selectedDependencyMessage)) {
-                case "checking":
-                    return "Checking API rows";
-                case "failed":
-                    return "Lookup failed";
-                case "empty":
-                    return "No API rows returned";
-                default:
-                    return "No API rows listed";
-            }
-        }
-
-        const parts = dependencyReadinessParts(
-            dependencyInstalledCount,
-            dependencyMissingCount,
-            dependencyMismatchCount,
-            dependencyReviewCount
-        );
-        return parts.length > 0 ? parts.join(" · ") : "Ready";
-    }
-
-    function authorRequirementReadinessLabel(): string {
-        if (selectedAuthorRequirements.length === 0) {
-            return "No author hints";
-        }
-
-        return authorRequirementSummaryLabel();
-    }
-
-    function authorRequirementSummaryLabel(): string {
-        const parts: string[] = [];
-        if (authorRequirementWarningCount > 0) {
-            parts.push(`${authorRequirementWarningCount} warning`);
-        }
-
-        if (authorRequirementReviewCount > 0) {
-            parts.push(`${authorRequirementReviewCount} review`);
-        }
-
-        if (authorRequirementDetectedCount > 0) {
-            parts.push(`${authorRequirementDetectedCount} detected`);
-        }
-
-        return parts.length > 0 ? parts.join(" · ") : "No author hints";
-    }
-
-    function nestedDependencyReadinessLabel(): string {
-        if (nestedDependencyCheckPending) {
-            return nestedDependencyProgressLabel;
-        }
-
-        if (resolvedNestedDependencies.length > 0) {
-            const parts = dependencyReadinessParts(
-                nestedDependencyInstalledCount,
-                nestedDependencyMissingCount,
-                nestedDependencyMismatchCount,
-                nestedDependencyReviewCount
-            );
-            return parts.length > 0 ? parts.join(" · ") : "Ready";
-        }
-
-        return nestedDependencyProgressLabel;
-    }
-
-    function buildDeploymentChecklistItems(): DeploymentChecklistItem[] {
-        const dependencyLookupState = installPlanDependencyLookupState(selectedDependencyMessage);
-        const hasDependencyReview =
-            totalDependencyIssueCount > 0 ||
-            totalDependencyReviewCount > 0 ||
-            dependencyLookupState === "checking" ||
-            dependencyLookupState === "failed" ||
-            nestedDependencyCheckPending;
-        const hasPlacementReview =
-            selectedInstallPlacement === "manual-review" ||
-            selectedInstallPlan.notes.some(note => /placement override|manual placement/i.test(note));
-        const hasDeploymentReview =
-            !vortexStagingPath ||
-            !!selectedInstallConflict ||
-            !!(selectedInstallMatch && !selectedInstallMatch.enabled);
-
-        return [
-            {
-                key: "file",
-                label: "File",
-                value: selectedNexusFile ? (isReviewNexusFile(selectedNexusFile) ? "Review" : "Ready") : "Choose",
-                detail: selectedNexusFile
-                    ? `${selectedInstallFileLabel}. ${selectedFileReadinessText}`
-                    : "Choose a Nexus file before handing it to Vortex.",
-                tone: selectedNexusFile ? (isReviewNexusFile(selectedNexusFile) ? "review" : "ready") : "blocked",
-                target: "files"
-            },
-            {
-                key: "dependencies",
-                label: "Deps",
-                value: deploymentDependencyChecklistValue(),
-                detail: `${apiDependencyReadinessText} · ${authorRequirementReadinessText} · ${nestedDependencyReadinessText}`,
-                tone: hasDependencyReview ? "review" : "ready",
-                target: "dependencies"
-            },
-            {
-                key: "target",
-                label: "Target",
-                value: selectedInstallPlan.placement,
-                detail: `Target ${selectedInstallPlan.target}. Action ${selectedInstallPlan.action}.`,
-                tone: selectedInstallPlan.tone === "blocked" ? "blocked" : hasPlacementReview ? "review" : "ready",
-                target: "plan"
-            },
-            {
-                key: "deploy",
-                label: "Deploy",
-                value: selectedInstallConflict ? "Conflict" : vortexStagingPath ? "Vortex" : "Review",
-                detail: selectedInstallConflict
-                    ? `Local conflict across ${selectedInstallConflict.entries.length} matching installs.`
-                    : vortexStagingPath
-                      ? `Vortex staging detected at ${vortexStagingPath}.`
-                      : "Vortex deployment metadata was not detected in this game folder yet.",
-                tone: hasDeploymentReview ? "review" : "ready",
-                target: selectedInstallConflict ? "deployment" : "plan"
-            }
-        ];
-    }
-
-    function deploymentDependencyChecklistValue(): string {
-        if (totalDependencyIssueCount > 0) {
-            return `${totalDependencyIssueCount} issue${totalDependencyIssueCount === 1 ? "" : "s"}`;
-        }
-
-        const reviewParts: string[] = [];
-        if (authorRequirementWarningCount > 0) {
-            reviewParts.push(`${authorRequirementWarningCount} warn`);
-        }
-
-        const nonWarningReviewCount = Math.max(0, totalDependencyReviewCount - authorRequirementWarningCount);
-        if (nonWarningReviewCount > 0) {
-            reviewParts.push(`${nonWarningReviewCount} rev`);
-        }
-
-        if (reviewParts.length > 0) {
-            return reviewParts.join(" · ");
-        }
-
-        if (nestedDependencyCheckPending) {
-            return nestedDependencyProgressLabel;
-        }
-
-        const lookupState = installPlanDependencyLookupState(selectedDependencyMessage);
-        if (lookupState === "checking" || lookupState === "failed") {
-            return lookupState === "checking" ? "Checking" : "Failed";
-        }
-
-        if (
-            resolvedDependencies.length > 0 ||
-            resolvedNestedDependencies.length > 0 ||
-            authorRequirementDetectedCount > 0
-        ) {
-            return "Ready";
-        }
-
-        return "None";
-    }
-
-    function dependencyReadinessParts(
-        installedCount: number,
-        missingCount: number,
-        mismatchCount: number,
-        reviewCount: number
-    ): string[] {
-        const parts: string[] = [];
-        if (installedCount > 0) {
-            parts.push(`${installedCount} installed`);
-        }
-
-        if (missingCount > 0) {
-            parts.push(`${missingCount} missing`);
-        }
-
-        if (mismatchCount > 0) {
-            parts.push(`${mismatchCount} version`);
-        }
-
-        if (reviewCount > 0) {
-            parts.push(`${reviewCount} review`);
-        }
-
-        return parts;
-    }
-
-    function shouldShowDependencyFooterReviewAction(): boolean {
-        return (
-            totalDependencyIssueCount > 0 ||
-            totalDependencyReviewCount > 0 ||
-            selectedAuthorRequirements.length > 0 ||
-            nestedDependencyCheckPending
-        );
-    }
-
-    function dependencyFooterReviewLabel(): string {
-        if (totalDependencyIssueCount > 0) {
-            return "Review Dependencies";
-        }
-
-        if (authorRequirementWarningCount > 0) {
-            return "Review Warnings";
-        }
-
-        if (totalDependencyReviewCount > 0 || selectedAuthorRequirements.length > 0) {
-            return "Review Requirements";
-        }
-
-        if (nestedDependencyCheckPending) {
-            return "Check Dependencies";
-        }
-
-        return "Review Dependencies";
-    }
-
-    function dependencyFooterReviewTitle(): string {
-        if (totalDependencyIssueCount > 0) {
-            return "Jump to missing or version-mismatched dependency rows before Vortex handoff.";
-        }
-
-        if (totalDependencyReviewCount > 0 || selectedAuthorRequirements.length > 0) {
-            return "Jump to API, nested, or author requirement review details before Vortex handoff.";
-        }
-
-        if (nestedDependencyCheckPending) {
-            return "Jump to dependency checks; nested dependency lookup is available for this file.";
-        }
-
-        return "Jump to dependency details.";
-    }
-
     async function openDependencyPage(dependency: ResolvedDependency) {
         if (!dependency.mod_id) {
             return;
@@ -3563,7 +3212,7 @@
                         updateReason={selectedUpdateVerdict?.reason ?? ""}
                         tracked={isNexusModTracked(library, selectedMod.mod_id)}
                         installed={describeInstallSource(installedMatch(library, selectedMod))}
-                        dependencies={dependencySummaryText}
+                        dependencies={dependencyReadiness.summary}
                     />
 
                     <NexusInstallPlan
@@ -3571,9 +3220,9 @@
                         file={selectedNexusFile}
                         fileLabel={selectedInstallFileLabel}
                         apiDependencyCount={resolvedDependencies.length}
-                        apiDependencyReadiness={apiDependencyReadinessText}
-                        authorHintReadiness={authorRequirementReadinessText}
-                        nestedReadiness={nestedDependencyReadinessText}
+                        apiDependencyReadiness={dependencyReadiness.api}
+                        authorHintReadiness={dependencyReadiness.author}
+                        nestedReadiness={dependencyReadiness.nested}
                         instructions={selectedAuthorInstructions}
                         bind:placement={selectedInstallPlacement}
                         bind:element={detailInstallPlanSectionElement}
@@ -3625,9 +3274,9 @@
                             nestedCheckAvailable={nestedDependencyCheckAvailable()}
                             nestedCheckPending={nestedDependencyCheckPending}
                             resolvingNested={isResolvingNestedDependencies}
-                            apiReadiness={apiDependencyReadinessText}
-                            authorReadiness={authorRequirementReadinessText}
-                            nestedReadiness={nestedDependencyReadinessText}
+                            apiReadiness={dependencyReadiness.api}
+                            authorReadiness={dependencyReadiness.author}
+                            nestedReadiness={dependencyReadiness.nested}
                             nestedSummary={nestedDependencySummary}
                             lookupMessage={selectedDependencyMessage}
                             bind:element={detailDependenciesSectionElement}
@@ -3656,9 +3305,9 @@
                 checklist={deploymentChecklistItems}
                 showFileReview={selectedFileFooterReviewVisible}
                 fileReviewTitle={selectedFileFooterReviewTitle}
-                showDependencyReview={showDependencyFooterReview}
-                dependencyReviewText={dependencyFooterReviewText}
-                dependencyReviewTitle={dependencyFooterReviewTooltip}
+                showDependencyReview={dependencyReadiness.showFooterReview}
+                dependencyReviewText={dependencyReadiness.footerReviewLabel}
+                dependencyReviewTitle={dependencyReadiness.footerReviewTitle}
                 canInstall={!!selectedNexusFile}
                 installLabel={selectedInstallActionButtonLabel}
                 tracked={isNexusModTracked(library, selectedMod.mod_id)}
