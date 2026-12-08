@@ -1,6 +1,7 @@
 import type { InstalledInventoryEntry } from "./modInventory";
 import type { NexusCategory, NexusCategorySource, NexusMod, NexusModChangelog, NexusModFile, NexusView } from "./nexus";
 import { nexusRichTextImageUrls, uniquePreviewUrls } from "./nexusRichText";
+import type { UpdateTone } from "./nexusVersions";
 
 export type ModTypeFilter =
     "all" | "bepinex-plugin" | "redloader-mod" | "redloader-library" | "vortex" | "native" | "manual";
@@ -209,6 +210,14 @@ export type FilterCountOption<T extends string = string> = {
     count: number;
     label: string;
     value: T;
+};
+
+// One "label value" pair in a mod card's line of facts.
+export type CardFact = {
+    label: string;
+    value: string;
+    tone?: UpdateTone;
+    title?: string;
 };
 
 // Whether the Nexus page lists the online catalog or what is installed.

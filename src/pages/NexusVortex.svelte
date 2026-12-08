@@ -1,18 +1,17 @@
 <script lang="ts">
     import { createEventDispatcher, onDestroy, onMount, tick } from "svelte";
     import SvgSpinnersBlocksWave from "~icons/svg-spinners/blocks-wave";
-    import LucideChevronLeft from "~icons/lucide/chevron-left";
-    import LucideChevronRight from "~icons/lucide/chevron-right";
     import LucideExternalLink from "~icons/lucide/external-link";
-    import LucideImages from "~icons/lucide/images";
     import LucideCompass from "~icons/lucide/compass";
-    import { fallbackPreviewUrl, showFallbackPreview } from "../lib/mods/modPreview";
+    import { fallbackPreviewUrl } from "../lib/mods/modPreview";
     import { modalFocus } from "../lib/modalFocus";
     import type { ActionQueueKey } from "../lib/mods/nexusActionQueue";
     import NexusAccountMenu from "../lib/mods/NexusAccountMenu.svelte";
     import NexusActionQueue from "../lib/mods/NexusActionQueue.svelte";
     import NexusCatalogFilters from "../lib/mods/NexusCatalogFilters.svelte";
     import NexusCatalogToolbar from "../lib/mods/NexusCatalogToolbar.svelte";
+    import NexusInstalledCard from "../lib/mods/NexusInstalledCard.svelte";
+    import NexusModCard from "../lib/mods/NexusModCard.svelte";
     import NexusConflictReview from "../lib/mods/NexusConflictReview.svelte";
     import NexusDependencyBox from "../lib/mods/NexusDependencyBox.svelte";
     import NexusDetailChangelog from "../lib/mods/NexusDetailChangelog.svelte";
@@ -109,8 +108,6 @@
         loaderTypeLabel,
         type ModTypeFilter,
         modUpdatedValue,
-        nexusCategorySourceBadge,
-        nexusCategorySourceTitle,
         nexusModMatchesCategoryFilter,
         nexusModMatchesTypeFilterValue,
         previewUrlListsEqual,
@@ -143,7 +140,7 @@
         type InstallPlan,
         installPlanToneLabel
     } from "../lib/mods/nexusInstallTarget";
-    import { compareVersionValues, versionsDiffer } from "../lib/mods/nexusVersions";
+    import { compareVersionValues, versionsDiffer, type UpdateVerdict } from "../lib/mods/nexusVersions";
     import type { ResolvedDependency, ResolvedNestedDependency } from "../lib/mods/nexusDependencies";
     import { gameExePath, getDirectoryPath, isPathValid } from "../lib/store";
     import {
@@ -153,8 +150,7 @@
         cssPixels,
         errorMessage,
         formatCatalogLoadedAt,
-        formatCount,
-        formatTimestamp
+        formatCount
     } from "../lib/format";
     import type { SourceSummary } from "../lib/mods/sourceSummary";
     import * as dialog from "@tauri-apps/plugin-dialog";
@@ -171,15 +167,7 @@
 
     const dispatch = createEventDispatcher<{ searchChange: string; summaryChange: SourceSummary }>();
 
-    type UpdateTone = "update" | "current" | "tracked" | "review" | "neutral";
     type DetailLoadSection = "description" | "files" | "changelog";
-    type UpdateVerdict = {
-        label: string;
-        tone: UpdateTone;
-        isUpdate: boolean;
-        needsReview: boolean;
-        reason: string;
-    };
     type NexusUiPreferences = {
         catalogMode: CatalogMode;
         nexusSearchTerm: string;
@@ -1957,10 +1945,7 @@
         catalogPreviewLoadNotices = next;
     }
 
-    async function loadCatalogPreview(mod: NexusMod, event: Event) {
-        event.preventDefault();
-        event.stopPropagation();
-
+    async function loadCatalogPreview(mod: NexusMod) {
         if (!isCurrentNexusSession(nexusSessionGeneration) || activeCatalogPreviewLoadId === mod.mod_id) {
             return;
         }
@@ -1998,15 +1983,6 @@
                 activeCatalogPreviewLoadId = null;
             }
         }
-    }
-
-    async function handleCatalogThumbnailClick(mod: NexusMod, previewUrls: string[], event: MouseEvent) {
-        if (previewUrls.length === 0) {
-            await loadCatalogPreview(mod, event);
-            return;
-        }
-
-        await openModDetails(mod);
     }
 
     function catalogPreviewUrls(mod: NexusMod, cacheVersion = catalogPreviewCacheVersion): string[] {
@@ -2118,8 +2094,7 @@
         return description.length > 900 || description.split("\n").length > 12 || structuralWeight >= 8;
     }
 
-    function cycleCatalogPreview(mod: NexusMod, urls: string[], step: number, event: MouseEvent) {
-        event.stopPropagation();
+    function cycleCatalogPreview(mod: NexusMod, urls: string[], step: number) {
         if (urls.length < 2) {
             return;
         }
@@ -2131,8 +2106,7 @@
         };
     }
 
-    async function openCatalogPreviewImage(mod: NexusMod, urls: string[], event: MouseEvent) {
-        event.stopPropagation();
+    async function openCatalogPreviewImage(mod: NexusMod, urls: string[]) {
         const url = urls[catalogPreviewIndex(mod, urls)];
         if (!url) {
             return;
@@ -2671,8 +2645,7 @@
         }, 7000);
     }
 
-    async function toggleMatchedMod(match: InstalledInventoryEntry, event: Event) {
-        const checked = (event.currentTarget as HTMLInputElement).checked;
+    async function toggleMatchedMod(match: InstalledInventoryEntry, checked: boolean) {
         try {
             await setInventoryEntryEnabled(match, checked);
             await refreshInventory();
@@ -4325,390 +4298,63 @@
                         {@const previewUrls = catalogPreviewUrls(mod, previewCacheVersion)}
                         {@const previewIndex = catalogPreviewIndex(mod, previewUrls)}
                         {@const previewNotice = catalogPreviewNotice(mod)}
-                        {@const categoryBadge = nexusCategorySourceBadge(mod.category_source)}
-                        <article class="nexus-card" class:nexus-installed={!!match} class:nexus-conflict={!!conflict}>
-                            <div class="thumbnail-frame">
-                                <button
-                                    class="thumbnail-button"
-                                    aria-label={previewUrls.length === 0
-                                        ? `Load preview image for ${mod.name}`
-                                        : `Open ${mod.name} details`}
-                                    title={previewUrls.length === 0
-                                        ? "Load real preview from Nexus details"
-                                        : `Open ${mod.name} details`}
-                                    on:click={event => handleCatalogThumbnailClick(mod, previewUrls, event)}
-                                >
-                                    <img
-                                        class="nexus-img"
-                                        src={catalogPreviewImage(mod, previewUrls)}
-                                        on:error={showFallbackPreview}
-                                        alt=""
-                                    />
-                                </button>
-                                {#if previewUrls.length > 1}
-                                    <div class="thumbnail-nav" aria-label={`${mod.name} preview images`}>
-                                        <button
-                                            type="button"
-                                            aria-label="Previous preview image"
-                                            title="Previous preview image"
-                                            on:click={event => cycleCatalogPreview(mod, previewUrls, -1, event)}
-                                        >
-                                            <LucideChevronLeft class="thumbnail-icon" aria-hidden="true" />
-                                        </button>
-                                        <span>
-                                            <LucideImages class="thumbnail-icon" aria-hidden="true" />{previewIndex +
-                                                1}/{previewUrls.length}
-                                        </span>
-                                        <button
-                                            type="button"
-                                            aria-label="Next preview image"
-                                            title="Next preview image"
-                                            on:click={event => cycleCatalogPreview(mod, previewUrls, 1, event)}
-                                        >
-                                            <LucideChevronRight class="thumbnail-icon" aria-hidden="true" />
-                                        </button>
-                                        <button
-                                            type="button"
-                                            aria-label={`Open current preview image for ${mod.name}`}
-                                            title="Open current preview image"
-                                            on:click={event => openCatalogPreviewImage(mod, previewUrls, event)}
-                                        >
-                                            <LucideExternalLink class="thumbnail-icon" aria-hidden="true" />
-                                        </button>
-                                    </div>
-                                {:else if previewUrls.length === 1}
-                                    <div
-                                        class="thumbnail-count thumbnail-count-action"
-                                        aria-label={`${mod.name} has one preview image`}
-                                        title="1 preview image"
-                                    >
-                                        <span class="thumbnail-count-label">
-                                            <LucideImages class="thumbnail-icon" aria-hidden="true" />
-                                            <span>1</span>
-                                        </span>
-                                        <button
-                                            type="button"
-                                            aria-label={`Open current preview image for ${mod.name}`}
-                                            title="Open current preview image"
-                                            on:click={event => openCatalogPreviewImage(mod, previewUrls, event)}
-                                        >
-                                            <LucideExternalLink class="thumbnail-icon" aria-hidden="true" />
-                                        </button>
-                                    </div>
-                                {:else}
-                                    <div
-                                        class="thumbnail-count thumbnail-preview-fetch"
-                                        class:thumbnail-count-fallback={previewUrls.length === 0}
-                                        aria-label={`${mod.name} uses the local fallback preview image. Load a real preview from cached Nexus details if available.`}
-                                        title="Load real preview from Nexus details"
-                                    >
-                                        <button
-                                            type="button"
-                                            disabled={activeCatalogPreviewLoadId === mod.mod_id}
-                                            on:pointerdown={event => loadCatalogPreview(mod, event)}
-                                            on:click={event => loadCatalogPreview(mod, event)}
-                                        >
-                                            {#if activeCatalogPreviewLoadId === mod.mod_id}
-                                                <SvgSpinnersBlocksWave class="thumbnail-icon" aria-hidden="true" />
-                                            {:else}
-                                                <LucideImages class="thumbnail-icon" aria-hidden="true" />
-                                            {/if}
-                                            <span>{previewNotice || "Load preview"}</span>
-                                        </button>
-                                    </div>
-                                {/if}
-                            </div>
-
-                            <div class="nexus-body">
-                                <div class="card-head">
-                                    <button class="title-stack title-button" on:click={() => openModDetails(mod)}>
-                                        <span class="mod-title">{mod.name}</span>
-                                        <span class="mod-byline" title={nexusCategorySourceTitle(mod)}>
-                                            {mod.category_name ?? "Nexus"}
-                                            {#if categoryBadge}
-                                                <span
-                                                    class="category-source-badge"
-                                                    class:category-source-inferred={mod.category_source === "inferred"}
-                                                >
-                                                    {categoryBadge}
-                                                </span>
-                                            {/if}
-                                            <span class="byline-divider">·</span>
-                                            {mod.loader_type ?? "Unknown type"}
-                                            <span class="byline-divider">·</span>
-                                            {mod.author ?? mod.uploaded_by ?? "Unknown author"}
-                                        </span>
-                                    </button>
-                                    <div class="card-pills">
-                                        {#if conflict}
-                                            <span class="source-pill conflict-pill">Conflict</span>
-                                        {/if}
-                                        <span
-                                            class="source-pill"
-                                            class:source-vortex={match?.installSource === "vortex"}
-                                            class:source-native={match?.installSource === "native"}
-                                            class:source-manual={match?.installSource === "manual"}
-                                        >
-                                            {describeInstallSource(match)}
-                                        </span>
-                                    </div>
-                                </div>
-
-                                <button
-                                    class="description-content description-button"
-                                    on:click={() => openModDetails(mod)}
-                                >
-                                    {mod.summary ?? "No summary is available from Nexus for this mod."}
-                                </button>
-
-                                <div class="facts">
-                                    <span>Version <b>{mod.version ?? "-"}</b></span>
-                                    <span>
-                                        State <b
-                                            title={updateVerdict.reason}
-                                            class:update-state-update={updateVerdict.tone === "update"}
-                                            class:update-state-current={updateVerdict.tone === "current"}
-                                            class:update-state-tracked={updateVerdict.tone === "tracked"}
-                                            class:update-state-review={updateVerdict.tone === "review"}
-                                        >
-                                            {updateVerdict.label}
-                                        </b>
-                                    </span>
-                                    <span>
-                                        Updated <b>{formatTimestamp(mod.updated_timestamp, mod.updated_time)}</b>
-                                    </span>
-                                    <span>Downloads <b>{formatCount(mod.mod_downloads)}</b></span>
-                                    <span>Endorsements <b>{formatCount(mod.endorsement_count)}</b></span>
-                                </div>
-
-                                <div class="nexus-card-footer">
-                                    {#if match}
-                                        <label
-                                            class="nexus-enable"
-                                            class:vortex-disabled={match.installSource === "vortex"}
-                                        >
-                                            <input
-                                                type="checkbox"
-                                                checked={match.enabled}
-                                                disabled={match.installSource === "vortex"}
-                                                on:change={event => toggleMatchedMod(match, event)}
-                                            />
-                                            <span>{match.enabled ? "Enabled" : "Disabled"}</span>
-                                        </label>
-                                        <span class="match-detail" class:conflict-detail={!!conflict}>
-                                            {conflict
-                                                ? `Conflict: ${conflict.entries.length} matching installs`
-                                                : `${loaderTypeLabel(match)} in ${match.expectedLocation}`}
-                                        </span>
-                                    {:else}
-                                        <span class="match-detail missing-match">
-                                            Not installed in this game folder.
-                                        </span>
-                                    {/if}
-
-                                    <div class="button-row">
-                                        <button
-                                            class="track-btn"
-                                            disabled={activeNexusTrackId === mod.mod_id}
-                                            on:click={() => toggleNexusTracking(mod)}
-                                        >
-                                            {activeNexusTrackId === mod.mod_id
-                                                ? "Saving..."
-                                                : isNexusModTracked(mod.mod_id)
-                                                  ? "Tracked"
-                                                  : "Track"}
-                                        </button>
-                                        {#if match}
-                                            {#if isNexusModEndorsed(mod.mod_id)}
-                                                <button class="endorsed-btn" disabled>Endorsed</button>
-                                            {:else}
-                                                <button
-                                                    class="endorse-btn"
-                                                    disabled={activeNexusEndorseId === mod.mod_id}
-                                                    on:click={() => endorseNexusMod(mod)}
-                                                >
-                                                    {activeNexusEndorseId === mod.mod_id ? "Endorsing..." : "Endorse"}
-                                                </button>
-                                            {/if}
-                                        {/if}
-                                        <button
-                                            class="vortex-install-btn"
-                                            disabled={activeNexusActionId === mod.mod_id}
-                                            on:click={() => installRecommendedWithVortex(mod)}
-                                        >
-                                            {activeNexusActionId === mod.mod_id
-                                                ? "Preparing..."
-                                                : vortexActionLabel(mod)}
-                                        </button>
-                                        {#if previewUrls.length === 0}
-                                            <button
-                                                class="preview-load-btn"
-                                                disabled={activeCatalogPreviewLoadId === mod.mod_id}
-                                                title="Load real preview from cached Nexus details"
-                                                on:pointerdown={event => loadCatalogPreview(mod, event)}
-                                                on:click={event => loadCatalogPreview(mod, event)}
-                                            >
-                                                {activeCatalogPreviewLoadId === mod.mod_id
-                                                    ? "Loading..."
-                                                    : previewNotice || "Preview"}
-                                            </button>
-                                        {/if}
-                                        {#if conflict}
-                                            <button
-                                                class="conflict-review-btn"
-                                                on:click={() => reviewLocalConflict(conflict)}
-                                            >
-                                                Review Conflict
-                                            </button>
-                                        {/if}
-                                        <button class="row-detail-btn" on:click={() => openModDetails(mod)}>
-                                            Details
-                                        </button>
-                                        <button on:click={() => openModPage(mod)}>Open Page</button>
-                                    </div>
-                                </div>
-                            </div>
-                        </article>
+                        <NexusModCard
+                            {mod}
+                            {match}
+                            verdict={updateVerdict}
+                            {conflict}
+                            {previewUrls}
+                            {previewIndex}
+                            previewImage={catalogPreviewImage(mod, previewUrls)}
+                            {previewNotice}
+                            loadingPreview={activeCatalogPreviewLoadId === mod.mod_id}
+                            tracked={isNexusModTracked(mod.mod_id)}
+                            savingTrack={activeNexusTrackId === mod.mod_id}
+                            endorsed={isNexusModEndorsed(mod.mod_id)}
+                            endorsing={activeNexusEndorseId === mod.mod_id}
+                            installing={activeNexusActionId === mod.mod_id}
+                            installLabel={vortexActionLabel(mod)}
+                            on:details={() => openModDetails(mod)}
+                            on:loadPreview={() => loadCatalogPreview(mod)}
+                            on:cyclePreview={event => cycleCatalogPreview(mod, previewUrls, event.detail)}
+                            on:openPreview={() => openCatalogPreviewImage(mod, previewUrls)}
+                            on:toggle={event => {
+                                if (match) toggleMatchedMod(match, event.detail);
+                            }}
+                            on:track={() => toggleNexusTracking(mod)}
+                            on:endorse={() => endorseNexusMod(mod)}
+                            on:install={() => installRecommendedWithVortex(mod)}
+                            on:reviewConflict={() => {
+                                if (conflict) reviewLocalConflict(conflict);
+                            }}
+                            on:openPage={() => openModPage(mod)}
+                        />
                     {/each}
                 {:else}
                     {#each visibleInstalledEntries as entry (inventoryEntryKey(entry))}
                         {@const entryNexusModId = numericNexusId(entry.nexusModId)}
                         {@const inventoryVerdict = inventoryUpdateVerdict(entry)}
                         {@const conflict = conflictForEntry(entry)}
-                        <article
-                            class="nexus-card inventory-card"
-                            class:nexus-installed={entry.enabled}
-                            class:nexus-conflict={!!conflict}
-                        >
-                            <div class="inventory-icon">
-                                <span>{entry.loaderType === "bepinex-plugin" ? "BEP" : "RED"}</span>
-                            </div>
-
-                            <div class="nexus-body">
-                                <div class="card-head">
-                                    <div class="title-stack">
-                                        <span class="mod-title">{entry.name}</span>
-                                        <span class="mod-byline">
-                                            {loaderTypeLabel(entry)} · {entry.author ?? "Unknown author"}
-                                        </span>
-                                    </div>
-                                    <div class="card-pills">
-                                        {#if conflict}
-                                            <span class="source-pill conflict-pill">Conflict</span>
-                                        {/if}
-                                        <span
-                                            class="source-pill"
-                                            class:source-vortex={entry.installSource === "vortex"}
-                                            class:source-native={entry.installSource === "native"}
-                                            class:source-manual={entry.installSource === "manual"}
-                                        >
-                                            {describeInstallSource(entry)}
-                                        </span>
-                                    </div>
-                                </div>
-
-                                <div class="facts inventory-facts">
-                                    <span>Version <b>{entry.version ?? "-"}</b></span>
-                                    <span>
-                                        Update <b
-                                            title={inventoryVerdict.reason}
-                                            class:update-state-update={inventoryVerdict.tone === "update"}
-                                            class:update-state-current={inventoryVerdict.tone === "current"}
-                                            class:update-state-review={inventoryVerdict.tone === "review"}
-                                        >
-                                            {inventoryVerdict.label}
-                                        </b>
-                                    </span>
-                                    <span>Location <b>{entry.expectedLocation}</b></span>
-                                    <span>State <b>{entry.enabled ? "Enabled" : "Disabled"}</b></span>
-                                    <span>Store <b>{entry.store}</b></span>
-                                </div>
-
-                                {#if entry.vortexPackage}
-                                    <span class="description-content">Vortex package: {entry.vortexPackage}</span>
-                                {:else if entry.packagePath}
-                                    <span class="description-content">{entry.packagePath}</span>
-                                {:else}
-                                    <span class="description-content">
-                                        {entry.assemblyPath ?? "No package path was detected."}
-                                    </span>
-                                {/if}
-
-                                <div class="nexus-card-footer">
-                                    <label
-                                        class="nexus-enable"
-                                        class:vortex-disabled={entry.installSource === "vortex"}
-                                    >
-                                        <input
-                                            type="checkbox"
-                                            checked={entry.enabled}
-                                            disabled={entry.installSource === "vortex"}
-                                            on:change={event => toggleMatchedMod(entry, event)}
-                                        />
-                                        <span>{entry.enabled ? "Enabled" : "Disabled"}</span>
-                                    </label>
-                                    <span class="match-detail" class:conflict-detail={!!conflict}>
-                                        {conflict
-                                            ? `Conflict: ${conflict.entries.length} matching installs`
-                                            : entry.installSource === "vortex"
-                                              ? "Managed by Vortex deployment metadata"
-                                              : "Managed by Modstoke Manager"}
-                                    </span>
-
-                                    <div class="button-row">
-                                        <button on:click={() => openInventoryLocation(entry)}>Open Folder</button>
-                                        {#if entryNexusModId}
-                                            <button
-                                                class="track-btn"
-                                                disabled={activeNexusTrackId === entryNexusModId}
-                                                on:click={() => toggleInstalledTracking(entry)}
-                                            >
-                                                {activeNexusTrackId === entryNexusModId
-                                                    ? "Saving..."
-                                                    : isNexusModTracked(entryNexusModId)
-                                                      ? "Tracked"
-                                                      : "Track"}
-                                            </button>
-                                            {#if isNexusModEndorsed(entryNexusModId)}
-                                                <button class="endorsed-btn" disabled>Endorsed</button>
-                                            {:else}
-                                                <button
-                                                    class="endorse-btn"
-                                                    disabled={activeNexusEndorseId === entryNexusModId}
-                                                    on:click={() => endorseInstalledEntry(entry)}
-                                                >
-                                                    {activeNexusEndorseId === entryNexusModId
-                                                        ? "Endorsing..."
-                                                        : "Endorse"}
-                                                </button>
-                                            {/if}
-                                            <button
-                                                class="row-detail-btn"
-                                                on:click={() => openInstalledEntryDetails(entry)}
-                                            >
-                                                Details
-                                            </button>
-                                            <button
-                                                on:click={() =>
-                                                    shell.open(
-                                                        `https://www.nexusmods.com/sonsoftheforest/mods/${entryNexusModId}`
-                                                    )}
-                                            >
-                                                Nexus Page
-                                            </button>
-                                        {/if}
-                                        {#if conflict}
-                                            <button
-                                                class="conflict-review-btn"
-                                                on:click={() => reviewLocalConflict(conflict)}
-                                            >
-                                                Review Conflict
-                                            </button>
-                                        {/if}
-                                    </div>
-                                </div>
-                            </div>
-                        </article>
+                        <NexusInstalledCard
+                            {entry}
+                            nexusModId={entryNexusModId}
+                            verdict={inventoryVerdict}
+                            {conflict}
+                            tracked={isNexusModTracked(entryNexusModId)}
+                            savingTrack={activeNexusTrackId === entryNexusModId}
+                            endorsed={isNexusModEndorsed(entryNexusModId)}
+                            endorsing={activeNexusEndorseId === entryNexusModId}
+                            on:toggle={event => toggleMatchedMod(entry, event.detail)}
+                            on:openFolder={() => openInventoryLocation(entry)}
+                            on:track={() => toggleInstalledTracking(entry)}
+                            on:endorse={() => endorseInstalledEntry(entry)}
+                            on:details={() => openInstalledEntryDetails(entry)}
+                            on:openPage={() =>
+                                shell.open(`https://www.nexusmods.com/sonsoftheforest/mods/${entryNexusModId}`)}
+                            on:reviewConflict={() => {
+                                if (conflict) reviewLocalConflict(conflict);
+                            }}
+                        />
                     {/each}
                 {/if}
 
@@ -5051,16 +4697,14 @@
         outline-offset: 3px;
     }
 
-    .nexus-page .install,
-    .nexus-page .button-row .vortex-install-btn {
+    .nexus-page .install {
         background: #eeb66b;
         border-color: #eeb66b;
         color: #211b13;
         font-weight: 650;
     }
 
-    .nexus-page .install:not(:disabled):hover,
-    .nexus-page .button-row .vortex-install-btn:not(:disabled):hover {
+    .nexus-page .install:not(:disabled):hover {
         background: #f6c583;
         border-color: #f6c583;
         color: #211b13;
@@ -5124,28 +4768,11 @@
         width: 14px;
     }
 
-    .connect-row,
-    .button-row {
+    .connect-row {
         align-items: center;
         display: flex;
         gap: 6px;
         min-width: 0;
-    }
-
-    .nexus-enable input[type="checkbox"] {
-        accent-color: #eeb66b;
-        appearance: auto;
-        flex: 0 0 auto;
-        float: none;
-        height: 14px;
-        margin: 0;
-        padding: 0;
-        transform: none;
-        width: 14px;
-    }
-
-    .nexus-enable input[type="checkbox"]::before {
-        display: none;
     }
 
     .connect-column {
@@ -5292,309 +4919,6 @@
         scrollbar-width: thin;
     }
 
-    .nexus-card {
-        background: #171a21;
-        border: 1px solid #303641;
-        border-radius: 10px;
-        box-sizing: border-box;
-        display: grid;
-        flex: 0 0 auto;
-        gap: 16px;
-        grid-template-columns: clamp(116px, 13vw, 164px) minmax(0, 1fr);
-        min-height: 148px;
-        overflow: hidden;
-        padding: 14px;
-        scroll-margin-top: 8px;
-        transition:
-            border-color 140ms ease,
-            background 140ms ease;
-    }
-
-    .nexus-card:hover {
-        background: #1a1e26;
-        border-color: #454d5b;
-    }
-
-    .nexus-installed {
-        border-left-color: #668f7a;
-    }
-    .nexus-conflict {
-        border-left-color: #d2a161;
-    }
-
-    .thumbnail-frame {
-        align-self: start;
-        background: #101217;
-        border-radius: 7px;
-        height: 118px;
-        min-width: 0;
-        overflow: hidden;
-        position: relative;
-    }
-
-    .nexus-page .thumbnail-button {
-        background: transparent;
-        border: 0;
-        border-radius: 0;
-        display: block;
-        height: 100%;
-        min-height: 0;
-        padding: 0;
-        width: 100%;
-    }
-
-    .nexus-img {
-        background: #20242c;
-        display: block;
-        height: 100%;
-        object-fit: cover;
-        width: 100%;
-    }
-
-    .nexus-body {
-        display: flex;
-        flex-direction: column;
-        gap: 7px;
-        min-width: 0;
-        text-align: left;
-    }
-
-    .card-head {
-        align-items: flex-start;
-        display: flex;
-        gap: 10px;
-        justify-content: space-between;
-        min-width: 0;
-    }
-
-    .card-pills {
-        display: flex;
-        flex: 0 1 auto;
-        flex-wrap: wrap;
-        gap: 4px;
-        justify-content: flex-end;
-        max-width: 180px;
-        min-width: 0;
-    }
-
-    .title-stack {
-        display: flex;
-        flex: 1 1 auto;
-        flex-direction: column;
-        gap: 4px;
-        min-width: 0;
-    }
-
-    .nexus-page .title-button,
-    .nexus-page .description-button {
-        background: transparent;
-        border: 0;
-        border-radius: 3px;
-        min-height: 0;
-        padding: 0;
-        text-align: left;
-    }
-
-    .nexus-page .title-button:hover,
-    .nexus-page .description-button:hover {
-        background: transparent;
-    }
-
-    .mod-title {
-        color: #eef0f4;
-        font-size: 15px;
-        font-weight: 650;
-        letter-spacing: -0.012em;
-        line-height: 1.4;
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .mod-byline {
-        align-items: center;
-        color: #9da6b6;
-        display: flex;
-        flex-wrap: wrap;
-        font-size: 11px;
-        font-weight: 400;
-        gap: 4px;
-        line-height: 1.4;
-        overflow: hidden;
-    }
-
-    .description-content,
-    .nexus-page .description-button {
-        -webkit-box-orient: vertical;
-        -webkit-line-clamp: 2;
-        color: #acb5c3;
-        display: -webkit-box;
-        font-size: 12px;
-        font-weight: 400;
-        line-clamp: 2;
-        line-height: 1.55;
-        margin: 0;
-        overflow: hidden;
-        overflow-wrap: anywhere;
-    }
-
-    .description-button {
-        width: 100%;
-    }
-
-    .facts {
-        color: #7f8999;
-        display: flex;
-        flex-wrap: wrap;
-        font-size: 11px;
-        gap: 3px 14px;
-        line-height: 1.5;
-        min-width: 0;
-    }
-
-    .facts span {
-        max-width: 100%;
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .facts b {
-        color: #c5cdd9;
-        font-weight: 500;
-        margin-left: 3px;
-    }
-
-    .nexus-card-footer {
-        align-items: center;
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        margin-top: 3px;
-        min-width: 0;
-    }
-
-    .match-detail {
-        color: #8f9aaa;
-        flex: 1 1 160px;
-        font-size: 11px;
-        line-height: 1.4;
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .nexus-enable {
-        align-items: center;
-        color: #a3c6b3;
-        display: inline-flex;
-        flex: 0 0 auto;
-        font-size: 11px;
-        gap: 6px;
-        line-height: 1.5;
-    }
-
-    .nexus-enable:not(:has(input:checked)) {
-        color: #aeb7c5;
-    }
-    .vortex-disabled {
-        color: #9da6b6;
-    }
-
-    .source-pill {
-        background: #252a33;
-        border: 1px solid #363d49;
-        border-radius: 5px;
-        color: #aeb7c5;
-        font-size: 10px;
-        font-weight: 500;
-        line-height: 1.4;
-        max-width: 150px;
-        overflow: hidden;
-        padding: 3px 6px;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .source-native,
-    .source-vortex {
-        color: #b8c8d8;
-    }
-    .source-manual,
-    .conflict-pill,
-    .conflict-detail {
-        color: #eeb66b;
-    }
-    .conflict-pill {
-        border-color: #806441;
-    }
-
-    .button-row {
-        flex: 1 1 100%;
-        flex-wrap: wrap;
-        gap: 6px;
-        margin-left: 0;
-    }
-
-    .button-row button {
-        white-space: nowrap;
-    }
-    .button-row .vortex-install-btn {
-        order: -2;
-    }
-    .button-row .row-detail-btn {
-        order: -1;
-    }
-    .button-row .track-btn,
-    .button-row .endorse-btn {
-        background: transparent;
-        border-color: transparent;
-        color: #9da6b6;
-    }
-
-    .button-row .preview-load-btn {
-        color: #c7d4e3;
-    }
-    .button-row .conflict-review-btn {
-        color: #eeb66b;
-    }
-    .button-row .endorsed-btn {
-        color: #a3c6b3;
-    }
-
-    .inventory-card {
-        grid-template-columns: 60px minmax(0, 1fr);
-        min-height: 134px;
-    }
-
-    .inventory-icon {
-        align-items: center;
-        background: #242a34;
-        border: 1px solid #383f4c;
-        border-radius: 8px;
-        color: #a5afbd;
-        display: flex;
-        font-size: 13px;
-        font-weight: 650;
-        height: 60px;
-        justify-content: center;
-        letter-spacing: 0.02em;
-    }
-
-    .facts .update-state-update,
-    .facts .update-state-review {
-        color: #eeb66b;
-    }
-    .facts .update-state-current {
-        color: #a3c6b3;
-    }
-    .facts .update-state-tracked {
-        color: #c7d4e3;
-    }
-
     .loading-line {
         align-items: center;
         color: #c6a77e;
@@ -5693,48 +5017,6 @@
         font-size: 10px;
     }
 
-    .nexus-embedded-store-preview .nexus-card {
-        gap: 12px;
-        grid-template-columns: 120px minmax(0, 1fr);
-        min-height: 126px;
-        padding: 12px;
-    }
-
-    .nexus-embedded-store-preview .thumbnail-frame {
-        height: 94px;
-    }
-    .nexus-embedded-store-preview .nexus-body {
-        gap: 6px;
-    }
-    .nexus-embedded-store-preview .mod-title {
-        font-size: 14px;
-    }
-    .nexus-embedded-store-preview .card-head {
-        flex-wrap: wrap;
-        gap: 5px;
-    }
-    .nexus-embedded-store-preview .card-pills {
-        justify-content: flex-start;
-        max-width: 100%;
-    }
-    .nexus-embedded-store-preview .facts,
-    .nexus-embedded-store-preview .match-detail,
-    .nexus-embedded-store-preview .nexus-enable,
-    .nexus-embedded-store-preview .button-row .track-btn,
-    .nexus-embedded-store-preview .button-row .endorse-btn,
-    .nexus-embedded-store-preview .button-row .endorsed-btn {
-        display: none;
-    }
-
-    .nexus-embedded-store-preview .button-row {
-        gap: 5px;
-    }
-    .nexus-embedded-store-preview .button-row button {
-        font-size: 11px;
-        min-height: 30px;
-        padding: 5px 8px;
-    }
-
     .detail-backdrop {
         align-items: stretch;
         background: rgba(7, 9, 13, 0.72);
@@ -5784,161 +5066,6 @@
         position: relative;
         text-align: left;
         width: calc(100vw - 32px);
-    }
-
-    .thumbnail-nav {
-        align-items: center;
-        background: rgba(0, 0, 0, 0.54);
-        border: 1px solid rgba(255, 255, 255, 0.12);
-        bottom: 0.45em;
-        box-sizing: border-box;
-        display: flex;
-        gap: 0.25em;
-        left: 0.45em;
-        max-width: calc(100% - 0.9em);
-        padding: 0.2em;
-        position: absolute;
-        right: 0.45em;
-    }
-
-    .thumbnail-nav button,
-    .thumbnail-count button {
-        align-items: center;
-        background: rgba(255, 255, 255, 0.08);
-        border: 1px solid rgba(255, 255, 255, 0.12);
-        box-shadow: none;
-        color: #eef0f4;
-        display: flex;
-        flex: 0 0 1.9em;
-        font-size: 11px;
-        font-weight: 600;
-        height: 1.9em;
-        justify-content: center;
-        margin: 0;
-        min-height: 0;
-        min-width: 0;
-        padding: 0;
-        -webkit-mask-image: none;
-        mask-image: none;
-    }
-
-    .thumbnail-count button {
-        background: rgba(128, 219, 180, 0.12);
-        border-color: rgba(128, 219, 180, 0.28);
-    }
-
-    .thumbnail-count button:hover,
-    .thumbnail-count button:focus-visible {
-        background: rgba(128, 219, 180, 0.2);
-        border-color: rgba(128, 219, 180, 0.5);
-    }
-
-    .thumbnail-nav span {
-        align-items: center;
-        color: #c9d0db;
-        display: flex;
-        flex: 1 1 auto;
-        font-size: 11px;
-        font-weight: 600;
-        gap: 0.25em;
-        justify-content: center;
-        min-width: 0;
-        text-align: center;
-        white-space: nowrap;
-    }
-
-    .category-source-badge {
-        border: 1px solid rgba(128, 219, 180, 0.45);
-        color: #9fdabf;
-        flex: 0 0 auto;
-        font-size: 12px;
-        line-height: 1;
-        padding: 0.14em 0.42em;
-        text-transform: none;
-    }
-
-    .category-source-inferred {
-        border-color: rgba(231, 190, 107, 0.52);
-        color: #e7be6b;
-    }
-
-    .byline-divider {
-        color: rgba(158, 176, 191, 0.62);
-        flex: 0 0 auto;
-    }
-
-    .thumbnail-nav :global(.thumbnail-icon),
-    .thumbnail-count :global(.thumbnail-icon) {
-        display: block;
-        flex: 0 0 auto;
-        height: 1em;
-        width: 1em;
-    }
-
-    .thumbnail-count {
-        align-items: center;
-        background: rgba(0, 0, 0, 0.56);
-        border: 1px solid rgba(255, 255, 255, 0.12);
-        box-sizing: border-box;
-        color: #c9d0db;
-        display: inline-flex;
-        font-size: 11px;
-        font-weight: 600;
-        gap: 0.28em;
-        left: 0.45em;
-        max-width: calc(100% - 0.9em);
-        min-height: 1.85em;
-        overflow: hidden;
-        padding: 0.2em 0.45em;
-        position: absolute;
-        pointer-events: auto;
-        text-overflow: ellipsis;
-        top: 0.45em;
-        white-space: nowrap;
-        z-index: 2;
-    }
-
-    .thumbnail-count-action {
-        gap: 0.32em;
-        padding: 0.2em;
-    }
-
-    .thumbnail-preview-fetch {
-        padding: 0.18em;
-    }
-
-    .thumbnail-preview-fetch button {
-        flex: 1 1 auto;
-        gap: 0.28em;
-        height: auto;
-        justify-content: flex-start;
-        min-height: 2.15em;
-        padding: 0.24em 0.48em;
-        width: 100%;
-    }
-
-    .thumbnail-preview-fetch button span {
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .thumbnail-preview-fetch button:disabled {
-        cursor: progress;
-        opacity: 0.82;
-    }
-
-    .thumbnail-count-label {
-        align-items: center;
-        display: inline-flex;
-        gap: 0.28em;
-        min-width: 0;
-        padding: 0 0.16em;
-    }
-
-    .thumbnail-count-fallback {
-        color: #aab3bd;
     }
 
     .detail-grid {
@@ -6026,15 +5153,6 @@
         padding: 4px 0;
     }
 
-    .thumbnail-nav,
-    .thumbnail-count,
-    .category-source-badge {
-        border-radius: 7px;
-    }
-
-    @media (max-width: 1120px) {
-    }
-
     @media (max-width: 1080px) {
         .detail-grid {
             display: flex;
@@ -6090,19 +5208,6 @@
         }
         .connect-row {
             justify-content: flex-start;
-        }
-        .nexus-card {
-            gap: 12px;
-            grid-template-columns: 112px minmax(0, 1fr);
-            padding: 12px;
-        }
-        .card-head {
-            flex-wrap: wrap;
-            gap: 6px;
-        }
-        .card-pills {
-            justify-content: flex-start;
-            max-width: 100%;
         }
     }
 </style>

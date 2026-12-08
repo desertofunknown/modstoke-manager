@@ -2,6 +2,17 @@ import semver from "semver";
 
 type VersionComparison = "same" | "remote-newer" | "local-newer" | "different" | "unknown";
 
+export type UpdateTone = "update" | "current" | "tracked" | "review" | "neutral";
+
+// What a card says about an installed version next to the one on Nexus.
+export type UpdateVerdict = {
+    label: string;
+    tone: UpdateTone;
+    isUpdate: boolean;
+    needsReview: boolean;
+    reason: string;
+};
+
 export function versionsDiffer(left?: string, right?: string): boolean {
     const comparison = compareVersionValues(left, right);
     return comparison !== "same" && comparison !== "unknown";
