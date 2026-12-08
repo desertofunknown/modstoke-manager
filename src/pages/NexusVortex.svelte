@@ -13,7 +13,18 @@
     import NexusInstalledCard from "../lib/mods/NexusInstalledCard.svelte";
     import { buildDeploymentChecklist, describeDependencyReadiness } from "../lib/mods/nexusDependencyReadiness";
     import { buildInstallPlan } from "../lib/mods/nexusInstallPlan";
+    import {
+        discardLocalCatalog,
+        readLocalCatalog,
+        saveLocalCatalog,
+        type NexusLocalCatalogCache
+    } from "../lib/mods/nexusLocalCatalog";
     import NexusModCard from "../lib/mods/NexusModCard.svelte";
+    import {
+        readNexusUiPreferences,
+        type NexusUiPreferences,
+        writeNexusUiPreferences
+    } from "../lib/mods/nexusPreferences";
     import NexusConflictReview from "../lib/mods/NexusConflictReview.svelte";
     import NexusDependencyBox from "../lib/mods/NexusDependencyBox.svelte";
     import NexusDetailChangelog from "../lib/mods/NexusDetailChangelog.svelte";
@@ -103,7 +114,6 @@
     } from "../lib/mods/modInventory";
     import {
         buildNexusCategoryOptions,
-        cacheableNexusCatalogMod,
         catalogPreviewUrlsFromLoadedDetails,
         installedSortLabel,
         type InstalledSortMode,
@@ -125,11 +135,9 @@
         buildInstallFilterOptions,
         buildModTypeFilterOptions,
         buildNexusCategoryFilterOptions,
-        INSTALL_FILTERS,
         installFilterLabel,
         matchesInstalledFilters,
         matchesNexusFilters,
-        MOD_TYPE_FILTERS,
         modTypeFilterLabel,
         nexusSortLabel,
         sortInstalledEntries,
@@ -184,21 +192,6 @@
     const dispatch = createEventDispatcher<{ searchChange: string; summaryChange: SourceSummary }>();
 
     type DetailLoadSection = "description" | "files" | "changelog";
-    type NexusUiPreferences = {
-        catalogMode: CatalogMode;
-        nexusSearchTerm: string;
-        selectedNexusCategory: string;
-        selectedInstallFilter: InstallFilter;
-        selectedModTypeFilter: ModTypeFilter;
-        selectedNexusSort: NexusSortMode;
-        selectedInstalledSort: InstalledSortMode;
-    };
-    type NexusLocalCatalogCache = {
-        schema: number;
-        updatedAt: number;
-        ownerId: number;
-        mods: NexusMod[];
-    };
 
     let session: NexusSession = { is_connected: false };
     let nexusSessionGeneration = 0;
@@ -338,18 +331,10 @@
     let detailChangelogSectionElement: HTMLDivElement | null = null;
     let detailFooterElement: HTMLDivElement | null = null;
 
-    const NEXUS_UI_PREFERENCES_KEY = "openacai-nexus-ui-preferences";
-    const NEXUS_LOCAL_CATALOG_KEY = "openacai-nexus-sotf-catalog-v1";
-    const NEXUS_LOCAL_CATALOG_SCHEMA = 2;
-    const NEXUS_LOCAL_CATALOG_MAX_MODS = 5000;
-    const NEXUS_LOCAL_CATALOG_MAX_AGE_MS = 24 * 60 * 60 * 1000;
     const NEXUS_MANUAL_REFRESH_COOLDOWN_MS = 60_000;
     const NEXUS_PLACEHOLDER_IMAGE = fallbackPreviewUrl;
     const NEXUS_DESCRIPTION_FALLBACK =
         "No directions or description are available through the Nexus API for this mod. Open the Nexus page to review author instructions before installing.";
-    const CATALOG_MODES: CatalogMode[] = ["online", "installed"];
-    const NEXUS_SORT_MODES: NexusSortMode[] = ["attention", "updated", "downloads", "endorsements", "name", "version"];
-    const INSTALLED_SORT_MODES: InstalledSortMode[] = ["attention", "name", "source", "location", "state", "version"];
     let nextManualRefreshAt = 0;
     $: isDetailLoading = detailLoadingSections.length > 0;
     $: manualRefreshButtonLabel = refreshCooldownSeconds > 0 ? `Refresh ${refreshCooldownSeconds}s` : "Refresh";
@@ -636,7 +621,7 @@
         selectedNexusSort;
         selectedInstalledSort;
         if (nexusUiPreferencesLoaded) {
-            persistNexusUiPreferences();
+            writeNexusUiPreferences(currentNexusUiPreferences());
         }
     }
     $: {
@@ -854,7 +839,7 @@
                 clearNexusAccountState();
             session = nextSession;
             if (!nexusAccountId()) clearNexusAccountState();
-            else readNexusLocalCatalog();
+            else if (!readLocalCatalog(nexusAccountId())) rememberNexusLocalCatalog(null);
         } catch (error) {
             if (isDestroyed || generation !== nexusSessionGeneration) return;
             const message = `${error}`;
@@ -882,41 +867,20 @@
     }
 
     function loadNexusUiPreferences() {
-        try {
-            const parsed = JSON.parse(
-                localStorage.getItem(NEXUS_UI_PREFERENCES_KEY) ?? "null"
-            ) as Partial<NexusUiPreferences> | null;
-            if (parsed && typeof parsed === "object") {
-                catalogMode = validOption(parsed.catalogMode, CATALOG_MODES, catalogMode);
-                nexusSearchTerm = typeof parsed.nexusSearchTerm === "string" ? parsed.nexusSearchTerm : "";
-                selectedNexusCategory =
-                    typeof parsed.selectedNexusCategory === "string" ? parsed.selectedNexusCategory : "all";
-                selectedInstallFilter = validOption(
-                    parsed.selectedInstallFilter,
-                    INSTALL_FILTERS,
-                    selectedInstallFilter
-                );
-                selectedModTypeFilter = validOption(
-                    parsed.selectedModTypeFilter,
-                    MOD_TYPE_FILTERS,
-                    selectedModTypeFilter
-                );
-                selectedNexusSort = validOption(parsed.selectedNexusSort, NEXUS_SORT_MODES, selectedNexusSort);
-                selectedInstalledSort = validOption(
-                    parsed.selectedInstalledSort,
-                    INSTALLED_SORT_MODES,
-                    selectedInstalledSort
-                );
-            }
-        } catch {
-            localStorage.removeItem(NEXUS_UI_PREFERENCES_KEY);
-        } finally {
-            nexusUiPreferencesLoaded = true;
-        }
+        ({
+            catalogMode,
+            nexusSearchTerm,
+            selectedNexusCategory,
+            selectedInstallFilter,
+            selectedModTypeFilter,
+            selectedNexusSort,
+            selectedInstalledSort
+        } = readNexusUiPreferences(currentNexusUiPreferences()));
+        nexusUiPreferencesLoaded = true;
     }
 
-    function persistNexusUiPreferences() {
-        const preferences: NexusUiPreferences = {
+    function currentNexusUiPreferences(): NexusUiPreferences {
+        return {
             catalogMode,
             nexusSearchTerm,
             selectedNexusCategory,
@@ -925,11 +889,6 @@
             selectedNexusSort,
             selectedInstalledSort
         };
-        localStorage.setItem(NEXUS_UI_PREFERENCES_KEY, JSON.stringify(preferences));
-    }
-
-    function validOption<T extends string>(value: unknown, options: T[], fallback: T): T {
-        return typeof value === "string" && options.includes(value as T) ? (value as T) : fallback;
     }
 
     function nexusAccountId(account = session): number | null {
@@ -937,81 +896,26 @@
         return typeof id === "number" && Number.isSafeInteger(id) && id > 0 ? id : null;
     }
 
-    function discardNexusLocalCatalog() {
-        localStorage.removeItem(NEXUS_LOCAL_CATALOG_KEY);
-        nexusLocalCatalogLoadedAt = null;
-        nexusLocalCatalogCount = 0;
+    function rememberNexusLocalCatalog(cache: NexusLocalCatalogCache | null) {
+        nexusLocalCatalogLoadedAt = cache?.updatedAt ?? null;
+        nexusLocalCatalogCount = cache?.mods.length ?? 0;
     }
 
-    function readNexusLocalCatalog(): NexusLocalCatalogCache | null {
-        try {
-            const parsed = JSON.parse(
-                localStorage.getItem(NEXUS_LOCAL_CATALOG_KEY) ?? "null"
-            ) as Partial<NexusLocalCatalogCache> | null;
-            const ownerId = nexusAccountId();
-            const now = Date.now();
-            if (
-                !ownerId ||
-                !parsed ||
-                parsed.schema !== NEXUS_LOCAL_CATALOG_SCHEMA ||
-                parsed.ownerId !== ownerId ||
-                typeof parsed.updatedAt !== "number" ||
-                !Number.isFinite(parsed.updatedAt) ||
-                parsed.updatedAt > now ||
-                now - parsed.updatedAt >= NEXUS_LOCAL_CATALOG_MAX_AGE_MS ||
-                !Array.isArray(parsed.mods) ||
-                parsed.mods.length > NEXUS_LOCAL_CATALOG_MAX_MODS ||
-                parsed.mods.some(
-                    mod => !mod || !Number.isSafeInteger(mod.mod_id) || mod.mod_id <= 0 || typeof mod.name !== "string"
-                ) ||
-                new Set(parsed.mods.map(mod => mod.mod_id)).size !== parsed.mods.length
-            ) {
-                discardNexusLocalCatalog();
-                return null;
-            }
-
-            return {
-                schema: NEXUS_LOCAL_CATALOG_SCHEMA,
-                ownerId,
-                updatedAt: parsed.updatedAt,
-                mods: parsed.mods.map(cacheableNexusCatalogMod)
-            };
-        } catch {
-            discardNexusLocalCatalog();
-            return null;
-        }
+    function discardNexusLocalCatalog() {
+        discardLocalCatalog();
+        rememberNexusLocalCatalog(null);
     }
 
     function applyNexusLocalCatalogCache(): NexusLocalCatalogCache | null {
-        const cache = readNexusLocalCatalog();
-        nexusLocalCatalogLoadedAt = cache?.updatedAt ?? null;
-        nexusLocalCatalogCount = cache?.mods.length ?? 0;
+        const cache = readLocalCatalog(nexusAccountId());
+        rememberNexusLocalCatalog(cache);
         mods = cache?.mods ?? [];
         catalogPreviewCacheVersion += 1;
         return cache;
     }
 
     function persistNexusLocalCatalog(rows: NexusMod[]) {
-        const ownerId = nexusAccountId();
-        if (!ownerId || rows.length > NEXUS_LOCAL_CATALOG_MAX_MODS) {
-            discardNexusLocalCatalog();
-            return;
-        }
-        const cache: NexusLocalCatalogCache = {
-            schema: NEXUS_LOCAL_CATALOG_SCHEMA,
-            ownerId,
-            updatedAt: Date.now(),
-            mods: rows.map(cacheableNexusCatalogMod)
-        };
-
-        try {
-            localStorage.setItem(NEXUS_LOCAL_CATALOG_KEY, JSON.stringify(cache));
-            nexusLocalCatalogLoadedAt = cache.updatedAt;
-            nexusLocalCatalogCount = cache.mods.length;
-        } catch (error) {
-            discardNexusLocalCatalog();
-            console.warn("Failed to persist Nexus catalog cache", error);
-        }
+        rememberNexusLocalCatalog(saveLocalCatalog(nexusAccountId(), rows));
     }
 
     function clearNexusAccountState() {
