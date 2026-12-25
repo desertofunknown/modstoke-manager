@@ -848,14 +848,22 @@ mod tests {
         let deadline = Instant::now() + Duration::from_secs(300);
         while Instant::now() < deadline {
             std::thread::sleep(Duration::from_secs(3));
-            if fs::metadata(&log).and_then(|metadata| metadata.modified()).is_ok_and(|time| time > since) {
-                let text = String::from_utf8_lossy(&fs::read(&log).unwrap_or_default()).into_owned();
+            if fs::metadata(&log)
+                .and_then(|metadata| metadata.modified())
+                .is_ok_and(|time| time > since)
+            {
+                let text =
+                    String::from_utf8_lossy(&fs::read(&log).unwrap_or_default()).into_owned();
                 let pid = text.lines().find_map(|line| {
                     let rest = line.split("Process ").nth(1)?;
                     let (pid, tail) = rest.split_once(' ')?;
-                    tail.starts_with("started disk logging").then(|| pid.parse::<u32>().ok()).flatten()
+                    tail.starts_with("started disk logging")
+                        .then(|| pid.parse::<u32>().ok())
+                        .flatten()
                 });
-                if let Some(pid) = pid.filter(|_| text.contains("negotiation for this hosted session")) {
+                if let Some(pid) =
+                    pid.filter(|_| text.contains("negotiation for this hosted session"))
+                {
                     return pid;
                 }
             }
@@ -899,18 +907,29 @@ mod tests {
             let started = Instant::now();
             let mut child = server_command(&home, &executable, &data).spawn().unwrap();
             let server = wait_until_up(Path::new(&home), since);
-            println!("server {server} up through runner {} after {} s", child.id(), started.elapsed().as_secs());
+            println!(
+                "server {server} up through runner {} after {} s",
+                child.id(),
+                started.elapsed().as_secs()
+            );
             let stopping = Instant::now();
             if force {
                 child.kill().unwrap();
                 child.wait().unwrap();
                 assert!(gone(server, 15), "the server outlived its forced runner");
-                println!("forced: runner and server gone after {} ms", stopping.elapsed().as_millis());
+                println!(
+                    "forced: runner and server gone after {} ms",
+                    stopping.elapsed().as_millis()
+                );
             } else {
                 process::interrupt(child.id()).unwrap();
-                let status = wait_for_exit(&mut child, 180).expect("the runner to exit after Ctrl+C");
+                let status =
+                    wait_for_exit(&mut child, 180).expect("the runner to exit after Ctrl+C");
                 assert!(gone(server, 15), "the server outlived Ctrl+C");
-                println!("Ctrl+C: runner exited {status} after {} s", stopping.elapsed().as_secs());
+                println!(
+                    "Ctrl+C: runner exited {status} after {} s",
+                    stopping.elapsed().as_secs()
+                );
             }
             std::thread::sleep(Duration::from_secs(5));
         }

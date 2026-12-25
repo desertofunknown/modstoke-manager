@@ -390,7 +390,10 @@ pub async fn join_community_server(
         .await
         .ok_or("Could not verify Steam's game installation. Open Steam and try again.")?;
     // game_root is where the installation's mods are: the game folder, or the Modstoke home it was moved into.
-    let game_folder = selected.game_root.clone().ok_or("The selected player installation is unavailable.")?;
+    let game_folder = selected
+        .game_root
+        .clone()
+        .ok_or("The selected player installation is unavailable.")?;
     let home = selected.home.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let root = std::fs::canonicalize(&game_root).map_err(|_| "The player installation is unavailable.")?;
