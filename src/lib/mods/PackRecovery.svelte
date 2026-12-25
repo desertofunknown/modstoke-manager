@@ -1,7 +1,7 @@
 <script lang="ts">
     import { createEventDispatcher, onDestroy } from "svelte";
     import { get } from "svelte/store";
-    import { confirm } from "@tauri-apps/plugin-dialog";
+    import { confirm } from "../dialog";
     import { invoke } from "@tauri-apps/api/core";
     import { processing, processName, processProgress } from "../store";
     import { selectedInstallation, type InspectedInstallation } from "../installationProfiles";

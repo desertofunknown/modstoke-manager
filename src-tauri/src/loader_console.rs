@@ -6,7 +6,8 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 // Modstoke Loader publishes its console pipe in Modstoke/UserData, or OpenACAI/UserData before the
 // rename, while the game or server runs. The file can outlive a crash, so the process it names is
-// checked before anything is sent.
+// checked before anything is sent. The game folder is writable by other local users too, so a pipe
+// counts only once the game process it names is the one serving it.
 const ENDPOINT_FILE: &str = "UserData/console-endpoint.json";
 const PIPE_PREFIX: &str = "modstoke-console-";
 const MAX_REQUEST_BYTES: usize = 16 * 1024;
@@ -97,6 +98,9 @@ struct Command {
     enabled: bool,
     requires_confirmation: bool,
     accepts_arguments: bool,
+    /// What to write after the name, such as "<country>". Not every loader says it.
+    #[serde(deserialize_with = "text")]
+    arguments: String,
 }
 
 #[derive(Serialize)]
@@ -113,7 +117,15 @@ pub async fn read_loader_console(
     installation_id: String,
     after: Option<i64>,
 ) -> Result<ConsoleRead, String> {
-    let (pipe, process_id) = match live_endpoint(executable, installation_id).await? {
+    read_live(live_endpoint(executable, installation_id).await?, after).await
+}
+
+/// Reads the console of a pipe and process that `read_endpoint` found, or passes on why there is none.
+pub(crate) async fn read_live(
+    live: Result<(String, u32), String>,
+    after: Option<i64>,
+) -> Result<ConsoleRead, String> {
+    let (pipe, process_id) = match live {
         Ok(live) => live,
         Err(problem) => {
             return Ok(ConsoleRead {
@@ -128,6 +140,7 @@ pub async fn read_loader_console(
         async move {
             exchange(
                 &pipe,
+                process_id,
                 &Request {
                     operation: "read",
                     after,
@@ -166,6 +179,18 @@ pub async fn submit_loader_console(
     confirmed: bool,
     after: i64,
 ) -> Result<Snapshot, String> {
+    let live = live_endpoint(executable, installation_id).await?;
+    submit_live(live, process_id, &command, &arguments, confirmed, after).await
+}
+
+pub(crate) async fn submit_live(
+    live: Result<(String, u32), String>,
+    process_id: u32,
+    command: &str,
+    arguments: &str,
+    confirmed: bool,
+    after: i64,
+) -> Result<Snapshot, String> {
     let name = command.trim();
     if name.is_empty()
         || name
@@ -183,12 +208,12 @@ pub async fn submit_loader_console(
     if arguments.encode_utf16().count() > MAX_ARGUMENTS || arguments.chars().any(char::is_control) {
         return Err("Arguments must be one line of up to 1024 characters.".into());
     }
-    let (pipe, live) = live_endpoint(executable, installation_id).await??;
+    let (pipe, live) = live?;
     if live != process_id {
         return Err("The game or server restarted since the console was read. Check the command and send it again.".into());
     }
     let arguments = arguments.trim();
-    exchange(&pipe, &Request {
+    exchange(&pipe, live, &Request {
         operation: "submit", after, limit: PAGE, command: Some(name), confirmed: Some(confirmed),
         arguments: (!arguments.is_empty()).then_some(arguments),
     })
@@ -305,7 +330,11 @@ fn endpoint(root: &Path, executable: &str) -> Result<(String, u32), String> {
     Err(failure.unwrap_or_else(|| offline.into()))
 }
 
-fn read_endpoint(bytes: &[u8], executable: &str, offline: &str) -> Result<(String, u32), String> {
+pub(crate) fn read_endpoint(
+    bytes: &[u8],
+    executable: &str,
+    offline: &str,
+) -> Result<(String, u32), String> {
     let endpoint: Endpoint = serde_json::from_slice(bytes)
         .map_err(|error| format!("console-endpoint.json could not be read: {error}"))?;
     if endpoint.schema != 1 {
@@ -334,7 +363,7 @@ fn read_endpoint(bytes: &[u8], executable: &str, offline: &str) -> Result<(Strin
 }
 
 #[cfg(windows)]
-fn process(process_id: u32) -> Option<(String, i64)> {
+pub(crate) fn process(process_id: u32) -> Option<(String, i64)> {
     use windows::core::PWSTR;
     use windows::Win32::Foundation::{CloseHandle, FILETIME, HANDLE};
     use windows::Win32::System::Threading::{
@@ -385,7 +414,7 @@ fn process(process_id: u32) -> Option<(String, i64)> {
 }
 
 #[cfg(not(windows))]
-fn process(_process_id: u32) -> Option<(String, i64)> {
+pub(crate) fn process(_process_id: u32) -> Option<(String, i64)> {
     None
 }
 
@@ -406,8 +435,11 @@ impl Failure {
 // One request per connection: a 4-byte little-endian length, then UTF-8 JSON, each way. The
 // Loader's own 5 s deadline can't fire while the game is suspended, so this one bounds the wait.
 #[cfg(windows)]
-async fn exchange(pipe: &str, request: &Request<'_>) -> Result<Snapshot, Failure> {
+async fn exchange(pipe: &str, process_id: u32, request: &Request<'_>) -> Result<Snapshot, Failure> {
+    use std::os::windows::io::AsRawHandle;
     use tokio::net::windows::named_pipe::ClientOptions;
+    use windows::Win32::Foundation::HANDLE;
+    use windows::Win32::System::Pipes::GetNamedPipeServerProcessId;
 
     let body = serde_json::to_vec(request).map_err(|error| Failure::Unsent(error.to_string()))?;
     if body.len() > MAX_REQUEST_BYTES {
@@ -434,6 +466,17 @@ async fn exchange(pipe: &str, request: &Request<'_>) -> Result<Snapshot, Failure
                 }
             }
         };
+        let mut server = 0u32;
+        if !unsafe {
+            GetNamedPipeServerProcessId(HANDLE(stream.as_raw_handle() as isize), &mut server)
+        }
+        .as_bool()
+            || server != process_id
+        {
+            return Err(Failure::Unsent(
+                "The console pipe is not served by the running game, so nothing was sent.".into(),
+            ));
+        }
         let mut frame = (body.len() as u32).to_le_bytes().to_vec();
         frame.extend_from_slice(&body);
         written = true;
@@ -478,8 +521,80 @@ async fn exchange(pipe: &str, request: &Request<'_>) -> Result<Snapshot, Failure
 }
 
 #[cfg(not(windows))]
-async fn exchange(_pipe: &str, _request: &Request<'_>) -> Result<Snapshot, Failure> {
+async fn exchange(
+    _pipe: &str,
+    _process_id: u32,
+    _request: &Request<'_>,
+) -> Result<Snapshot, Failure> {
     Err(Failure::Unsent(
         "The Loader console is only available on Windows.".into(),
     ))
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+    use tokio::net::windows::named_pipe::ServerOptions;
+
+    fn read() -> Request<'static> {
+        Request {
+            operation: "read",
+            after: 0,
+            limit: 1,
+            command: None,
+            confirmed: None,
+            arguments: None,
+        }
+    }
+
+    // Answers one request with an empty snapshot, the way the Loader frames it.
+    async fn serve_once(name: String) {
+        let server = ServerOptions::new()
+            .first_pipe_instance(true)
+            .create(format!(r"\\.\pipe\{name}"))
+            .unwrap();
+        tokio::spawn(async move {
+            if server.connect().await.is_err() {
+                return;
+            }
+            let mut server = server;
+            let mut length = [0u8; 4];
+            if server.read_exact(&mut length).await.is_err() {
+                return;
+            }
+            let mut body = vec![0; u32::from_le_bytes(length) as usize];
+            let _ = server.read_exact(&mut body).await;
+            let answer = br#"{"SessionId":"test","Accepted":true}"#;
+            let mut frame = (answer.len() as u32).to_le_bytes().to_vec();
+            frame.extend_from_slice(answer);
+            let _ = server.write_all(&frame).await;
+        });
+    }
+
+    #[test]
+    fn talks_to_the_process_that_serves_the_pipe() {
+        tauri::async_runtime::block_on(async {
+            let name = format!("modstoke-console-test-{}-served", std::process::id());
+            serve_once(name.clone()).await;
+            let snapshot = exchange(&name, std::process::id(), &read())
+                .await
+                .ok()
+                .expect("the pipe's own server");
+            assert_eq!(snapshot.session_id, "test");
+        });
+    }
+
+    #[test]
+    fn sends_nothing_to_a_pipe_another_process_serves() {
+        tauri::async_runtime::block_on(async {
+            let name = format!("modstoke-console-test-{}-other", std::process::id());
+            serve_once(name.clone()).await;
+            match exchange(&name, std::process::id() + 4, &read()).await {
+                Err(Failure::Unsent(message)) => {
+                    assert!(message.contains("not served by the running game"))
+                }
+                _ => panic!("a pipe served by another process was used"),
+            }
+        });
+    }
 }

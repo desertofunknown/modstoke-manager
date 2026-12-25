@@ -105,7 +105,8 @@ pub async fn read_game_skin(app: tauri::AppHandle, executable: String) -> Result
                     .into(),
             );
         }
-        let root = inspected.root.ok_or_else(|| {
+        // The game's own folder: a Modstoke home holds none of the game's data.
+        let root = inspected.game_root.ok_or_else(|| {
             inspected
                 .problem
                 .unwrap_or_else(|| "The game installation is unavailable.".into())

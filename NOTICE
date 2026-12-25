@@ -15,9 +15,11 @@ Upstream projects credited by this manager:
 
 Modstoke Admin, the private anti-cheat and admin mod, is not part of this repository.
 
-Sons of the Forest art:
+Game art:
 
-The manager ships no Sons of the Forest assets. Its Sons of the Forest skin
+The manager ships no game's assets. The covers and logos it shows are the ones
+Steam keeps on the player's PC, and belong to each game's publisher, among them
+Endnight Games, Landfall and Eversim. Its Sons of the Forest skin
 reads its frame and backdrop textures, which remain the property of Endnight
 Games, from the player's own game installation at runtime and caches them for
 that user only. The skin's font is the game's copy of Google's Roboto

@@ -1,7 +1,7 @@
 <script lang="ts">
     import { createEventDispatcher, onDestroy } from "svelte";
     import { get } from "svelte/store";
-    import { open, save } from "@tauri-apps/plugin-dialog";
+    import { open, save } from "../dialog";
     import { writeTextFile } from "@tauri-apps/plugin-fs";
     import { processing, processName } from "../store";
     import { selectedInstallation } from "../installationProfiles";

@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { derived, get, writable } from "svelte/store";
-import { gameExePath, isPathValid, processing, processName } from "./store";
+import { gameExePath, isPathValid, modstokeRoot, processing, processName } from "./store";
 
 export type InstallationTarget = {
     id: string;
@@ -13,7 +13,10 @@ export type InspectedInstallation = {
     target: InstallationTarget;
     available: boolean;
     problem: string | null;
+    /** Where Modstoke's files are: the Modstoke home once moved out of the game folder, otherwise the game folder. */
     root: string | null;
+    gameRoot: string | null;
+    home: string | null;
 };
 
 export type InstallationRegistry = {
@@ -38,9 +41,11 @@ function publish(state: InstallationRegistryState | null): void {
     // Server selection has its own inventory/recovery view and never supplies them a root.
     isPathValid.set(false);
     gameExePath.set("");
+    modstokeRoot.set("");
     installationProfiles.set(state);
     if (state?.selected?.available && state.selected.target.kind === "player") {
         gameExePath.set(state.selected.target.executable);
+        modstokeRoot.set(state.selected.root ?? "");
         isPathValid.set(true);
     }
 }

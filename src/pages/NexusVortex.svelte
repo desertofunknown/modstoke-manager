@@ -172,10 +172,10 @@
     } from "../lib/mods/nexusInstallTarget";
     import { versionsDiffer } from "../lib/mods/nexusVersions";
     import type { ResolvedDependency, ResolvedNestedDependency } from "../lib/mods/nexusDependencies";
-    import { gameExePath, getDirectoryPath, isPathValid } from "../lib/store";
+    import { gameExePath, getDirectoryPath, getGameFolder, isPathValid } from "../lib/store";
     import { clampNumber, cssPixels, errorMessage, formatCount } from "../lib/format";
     import type { SourceSummary } from "../lib/mods/sourceSummary";
-    import * as dialog from "@tauri-apps/plugin-dialog";
+    import * as dialog from "../lib/dialog";
     import * as shell from "@tauri-apps/plugin-shell";
     import { dirname } from "@tauri-apps/api/path";
     import { openFolder } from "../lib/utils";
@@ -969,8 +969,11 @@
             return;
         }
 
-        const gameRoot = await getDirectoryPath();
-        const [entries, vortex] = await Promise.all([scanInstalledInventory(gameRoot), readVortexDeployment(gameRoot)]);
+        // Mods are wherever Modstoke is; Vortex deploys into the game folder itself.
+        const [entries, vortex] = await Promise.all([
+            scanInstalledInventory(await getDirectoryPath()),
+            readVortexDeployment(await getGameFolder())
+        ]);
         if (isDestroyed || requestId !== inventoryRequestId || exePath !== $gameExePath || !$isPathValid) {
             return;
         }

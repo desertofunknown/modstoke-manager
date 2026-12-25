@@ -6,13 +6,14 @@ use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
-mod native_archive;
+pub(crate) mod native_archive;
 pub(crate) mod native_cli;
 pub(crate) mod native_local;
 pub(crate) mod native_pack;
 pub(crate) mod native_pack_install;
 mod rollback;
 mod rollback_store;
+pub(crate) mod store;
 
 const PROFILE_FILE: &str = "modstoke-profile.lock.json";
 const MAX_PROFILE_BYTES: u64 = 4 * 1024 * 1024;
@@ -153,9 +154,8 @@ fn profile_root(value: &str, allow_server: bool) -> Result<PathBuf, String> {
     let selected = Path::new(value);
     safe_fs::validate_directory(selected)?;
     let root = fs::canonicalize(selected).map_err(|error| error.to_string())?;
-    let player = safe_fs::validate_target(&root, Path::new("SonsOfTheForest.exe"))?;
-    let server =
-        allow_server && safe_fs::validate_target(&root, Path::new("SonsOfTheForestDS.exe"))?;
+    let player = crate::modstoke_home::has_game(&root, "SonsOfTheForest.exe")?;
+    let server = allow_server && crate::modstoke_home::has_game(&root, "SonsOfTheForestDS.exe")?;
     if !player && !server {
         return Err(if allow_server {
             "Select a folder containing SonsOfTheForest.exe or SonsOfTheForestDS.exe to read its mod profile."
@@ -470,7 +470,29 @@ fn encode_profile(root: &Path, profile: &ModProfile) -> Result<Vec<u8>, String> 
     Ok(bytes)
 }
 
+std::thread_local! {
+    // Time this thread has spent writing the profile, which an install reports.
+    static WRITING: std::cell::Cell<std::time::Duration> =
+        const { std::cell::Cell::new(std::time::Duration::ZERO) };
+}
+
+fn writing_time() -> std::time::Duration {
+    WRITING.with(|writing| writing.get())
+}
+
+// Runs `write`, counting its time as time spent writing the profile or its records.
+fn writing<T>(write: impl FnOnce() -> T) -> T {
+    let started = std::time::Instant::now();
+    let written = write();
+    WRITING.with(|writing| writing.set(writing.get() + started.elapsed()));
+    written
+}
+
 fn write_locked(root: &Path, profile: &ModProfile) -> Result<ProfileState, String> {
+    writing(|| write_profile(root, profile))
+}
+
+fn write_profile(root: &Path, profile: &ModProfile) -> Result<ProfileState, String> {
     let bytes = encode_profile(root, profile)?;
     let replace = safe_fs::validate_target(root, Path::new(PROFILE_FILE))?;
     let mut temporary = tempfile::Builder::new()
@@ -576,8 +598,7 @@ pub async fn read_mod_profile(game_root: String) -> Result<ProfileState, String>
                 .as_ref()
                 .is_some_and(|checkpoint| checkpoint.phase != "available")
         });
-        if !pack_recovery_active
-            && safe_fs::validate_target(&root, Path::new("SonsOfTheForestDS.exe"))?
+        if !pack_recovery_active && crate::modstoke_home::has_game(&root, "SonsOfTheForestDS.exe")?
         {
             mod_update::recover_pending_updates(&root)?;
         }

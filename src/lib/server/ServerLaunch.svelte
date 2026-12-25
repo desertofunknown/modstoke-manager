@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onDestroy } from "svelte";
     import { get } from "svelte/store";
-    import { open as chooseFolder } from "@tauri-apps/plugin-dialog";
+    import { open as chooseFolder } from "../dialog";
     import { openFolder } from "../utils";
     import LucidePlay from "~icons/lucide/play";
     import LucideSquare from "~icons/lucide/square";

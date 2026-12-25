@@ -1,5 +1,5 @@
 <script lang="ts">
-    import * as dialog from "@tauri-apps/plugin-dialog";
+    import * as dialog from "./dialog";
     import LucidePlus from "~icons/lucide/plus";
     import LucideFolder from "~icons/lucide/folder";
     import { processing } from "./store";

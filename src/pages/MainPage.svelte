@@ -1,24 +1,24 @@
 <script lang="ts">
+    import GameHero from "../lib/game/GameHero.svelte";
+    import { findGame, games, playedAgo } from "../lib/games";
     import InstallFeature from "../lib/installers/InstallationComponent.svelte";
     import PathSelector from "../lib/PathSelector.svelte";
+    import ModstokeHome from "../lib/ModstokeHome.svelte";
+    import ModstokeStore from "../lib/ModstokeStore.svelte";
     import PackRecovery from "../lib/mods/PackRecovery.svelte";
     import ServerRequirements from "../lib/server/ServerRequirements.svelte";
     import ClientAdmission from "../lib/server/ClientAdmission.svelte";
     import AdminPermissions from "../lib/server/AdminPermissions.svelte";
     import LoaderConsole from "../lib/server/LoaderConsole.svelte";
     import { createEventDispatcher, onDestroy } from "svelte";
-    import {
-        installationProfiles,
-        selectedInstallation,
-        type InspectedInstallation
-    } from "../lib/installationProfiles";
+    import { installationProfiles, selectedInstallation } from "../lib/installationProfiles";
     import { invoke } from "@tauri-apps/api/core";
     import { openAcaiLoaderFeature, melonFeature } from "../lib/installers/featureInstaller";
     import {
         gameExePath,
         isPathValid,
         isDotnetInstalled,
-        getDirectoryPath,
+        getGameFolder,
         processName,
         processProgress,
         processing
@@ -26,14 +26,14 @@
     import {
         ensureLatestOpenAcaiLoader,
         getInstalledLoaderVersion,
+        storeLoaderChannel,
         verifyInstalledLoader,
         type LoaderIntegrityReport
     } from "../lib/installers/openAcaiLoaderUpdater";
-    import LucidePlay from "~icons/lucide/play";
     import LucideFolderOpen from "~icons/lucide/folder-open";
     import LucideShieldCheck from "~icons/lucide/shield-check";
     import LucideArrowUpRight from "~icons/lucide/arrow-up-right";
-    import * as dialog from "@tauri-apps/plugin-dialog";
+    import * as dialog from "../lib/dialog";
 
     export let view: "overview" | "loaders" | "multiplayer" = "overview";
     const dispatch = createEventDispatcher<{
@@ -63,7 +63,7 @@
         },
         {
             id: "loaders" as const,
-            title: "Loaders",
+            title: "Loader & console",
             description: "Install, verify and repair the tools that run your mods.",
             action: "Manage loaders",
             number: "04"
@@ -83,13 +83,7 @@
             number: "06"
         }
     ];
-    $: title = view === "loaders" ? "Loaders" : view === "multiplayer" ? "Multiplayer" : "Sons of the Forest";
-    $: description =
-        view === "loaders"
-            ? "Install, verify and repair your mod loaders."
-            : view === "multiplayer"
-              ? "Requirements, client participation and package recovery."
-              : "Your game, mods and dedicated servers in one place.";
+    const game = findGame("sons")!;
     $: playerCount = $installationProfiles?.registry.targets.filter(target => target.kind === "player").length ?? 0;
     $: serverCount = $installationProfiles?.registry.targets.filter(target => target.kind === "server").length ?? 0;
     let destroyed = false;
@@ -107,6 +101,8 @@
     let loaderStatusClass = "manual";
     let lastCheckedLoaderExePath = "";
     let loaderStatusRequestId = 0;
+    // Bumped after a store install, so the install-free card reads the new Loader.
+    let homeRevision = 0;
     let loaderProgressRequestId = 0;
 
     $: if (view === "loaders" && $isPathValid && $gameExePath && $gameExePath !== lastCheckedLoaderExePath) {
@@ -125,71 +121,10 @@
 
     async function openFolder() {
         try {
-            await invoke("open_folder", { path: await getDirectoryPath() });
+            await invoke("open_folder", { path: await getGameFolder() });
         } catch (error) {
             await dialog.message(`${error}`, { title: "Open folder", kind: "error" });
         }
-    }
-
-    async function startGame() {
-        if ($processing || !$isPathValid || $selectedInstallation?.target.kind !== "player") return;
-        const selectedExecutable = $gameExePath;
-        const selectedId = $selectedInstallation.target.id;
-        const selectedRoot = $selectedInstallation.root;
-        if (!$selectedInstallation.available || !selectedRoot) return;
-        processing.set(true);
-        processName.set("Preparing Sons of the Forest...");
-        processProgress.set(0);
-        try {
-            const steamExecutable = await invoke<string | null>("get_steam_path");
-            const steamInstallation = steamExecutable
-                ? await invoke<InspectedInstallation>("inspect_installation_target", { executable: steamExecutable })
-                : null;
-            if (!steamInstallation?.available || steamInstallation.target.id !== selectedId) {
-                await dialog.message(
-                    "Steam does not point to this installation. Open its folder to launch this copy through your usual launcher.",
-                    {
-                        title: "Selected installation",
-                        kind: "info"
-                    }
-                );
-                return;
-            }
-            await invoke("check_player_launch_ready", { gameRoot: selectedRoot });
-            const installedVersion = await getInstalledLoaderVersion();
-            if (installedVersion) {
-                loaderReport = await ensureLatestOpenAcaiLoader(true);
-                updateLoaderStatus(loaderReport);
-            }
-            if (
-                $isPathValid &&
-                $gameExePath === selectedExecutable &&
-                $selectedInstallation?.target.id === selectedId &&
-                $selectedInstallation.root === selectedRoot
-            ) {
-                await invoke("check_player_launch_ready", { gameRoot: selectedRoot });
-                if (
-                    $isPathValid &&
-                    $gameExePath === selectedExecutable &&
-                    $selectedInstallation?.target.id === selectedId &&
-                    $selectedInstallation.root === selectedRoot
-                )
-                    await launchGame();
-            }
-        } catch (error) {
-            await dialog.message(`The game could not be prepared or started:\n${error}`, {
-                title: "Start failed",
-                kind: "error"
-            });
-        } finally {
-            processing.set(false);
-            processName.set("");
-            processProgress.set(0);
-        }
-    }
-
-    async function launchGame() {
-        await invoke("launch_game_through_steam");
     }
 
     async function refreshLoaderStatus(showProgress = true) {
@@ -206,6 +141,17 @@
         }
 
         try {
+            const channel = await storeLoaderChannel();
+            if (channel) {
+                const installed = await getInstalledLoaderVersion();
+                if (!isCurrentLoaderStatusRequest(requestId, expectedExePath)) {
+                    return;
+                }
+                loaderReport = null;
+                loaderStatus = `Modstoke Loader${installed ? ` ${installed}` : ""} came from the Modstoke store's ${channel} channel. Check it in the Modstoke store on the Overview page.`;
+                loaderStatusClass = "install";
+                return;
+            }
             const report = await verifyInstalledLoader();
             if (!isCurrentLoaderStatusRequest(requestId, expectedExePath)) {
                 return;
@@ -240,6 +186,14 @@
         processProgress.set(0);
 
         try {
+            const channel = await storeLoaderChannel();
+            if (channel) {
+                await dialog.message(
+                    `This Modstoke Loader came from the Modstoke store's ${channel} channel. Check and update it in the Modstoke store on the Overview page.`,
+                    { title: "Modstoke store", kind: "info" }
+                );
+                return;
+            }
             loaderReport = await ensureLatestOpenAcaiLoader();
             updateLoaderStatus(loaderReport);
             await dialog.message("Modstoke Loader files are verified and current.", {
@@ -292,32 +246,44 @@
 </script>
 
 <div class="main-page">
-    <header class="page-heading">
-        <div class="heading-copy">
-            <p class="eyebrow">{view === "overview" ? "Your workspace" : "Toolkit"}</p>
-            <h1>{title}</h1>
-            <p class="page-description">{description}</p>
-        </div>
-        {#if $isPathValid && view === "overview"}
-            <div class="main-actions">
-                <button
-                    class="folder-button"
-                    disabled={$processing}
-                    on:click={openFolder}
-                    title="Open game folder"
-                    aria-label="Open game folder"
-                >
-                    <LucideFolderOpen aria-hidden="true" />
+    {#if view === "overview"}
+        <GameHero {game}>
+            <p class="page-description">
+                {$games.sons?.lastPlayed ? `${playedAgo($games.sons.lastPlayed)}. ` : ""}Your game, mods and dedicated
+                servers in one place.
+            </p>
+            {#if $isPathValid}
+                <button class="folder-button" disabled={$processing} on:click={openFolder}>
+                    <LucideFolderOpen aria-hidden="true" /> Open game folder
                 </button>
-                <button class="launch-button" disabled={$processing} on:click={startGame}>
-                    <LucidePlay aria-hidden="true" />
-                    <span>Launch game<small>through Steam</small></span>
-                </button>
+            {/if}
+        </GameHero>
+    {:else}
+        <header class="page-heading">
+            <div class="heading-copy">
+                <p class="eyebrow">Toolkit</p>
+                <h1>{view === "loaders" ? "Loader & console" : "Multiplayer"}</h1>
+                <p class="page-description">
+                    {view === "loaders"
+                        ? "Install, verify and repair your mod loaders, and talk to the running game."
+                        : "Requirements, client participation and package recovery."}
+                </p>
             </div>
-        {/if}
-    </header>
+        </header>
+    {/if}
 
     <PathSelector kind="player" />
+    {#if view === "overview" && $selectedInstallation?.target.kind === "player" && $selectedInstallation.available && $selectedInstallation.root}
+        <ModstokeStore installation={$selectedInstallation} on:installed={() => homeRevision++} />
+    {/if}
+    {#if view === "overview" && $selectedInstallation?.available && $selectedInstallation.target.kind === "player"}
+        {#key homeRevision}
+            <ModstokeHome
+                installation={$selectedInstallation}
+                on:loaders={() => dispatch("navigate", { id: "loaders" })}
+            />
+        {/key}
+    {/if}
     {#if view === "overview"}
         <div class="workspace-summary" aria-label="Saved installation summary">
             <span><strong>{playerCount}</strong> player {playerCount === 1 ? "installation" : "installations"}</span>
@@ -566,64 +532,13 @@
         line-height: 1.5;
     }
 
-    .main-actions {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        flex-shrink: 0;
-    }
-    .main-actions button {
+    .folder-button {
         display: inline-flex;
         align-items: center;
-        justify-content: center;
-        height: 48px;
-        margin: 0;
-        border: 1px solid var(--border-subtle, #30353f);
-        border-radius: 9px;
-    }
-
-    .folder-button {
-        width: 46px;
-        padding: 0;
-        background: var(--surface-panel, #171a21);
-        color: var(--text-secondary, #9da6b6);
-    }
-    .folder-button :global(svg) {
-        width: 18px;
-        height: 18px;
-    }
-    .launch-button {
-        gap: 12px;
-        padding: 0 20px;
-        background: var(--accent, #eeb66b);
-        color: #23190d;
-        font-size: 14px;
-        font-weight: 700;
-    }
-    .launch-button :global(svg) {
-        width: 17px;
-        height: 17px;
-        fill: currentColor;
-        stroke-width: 1.5;
-    }
-    .launch-button span {
-        text-align: left;
-        line-height: 1.1;
-    }
-    .launch-button small {
-        display: block;
-        margin-top: 4px;
-        font-size: 10px;
-        font-weight: 500;
-        opacity: 0.72;
-    }
-    .launch-button:hover:not(:disabled) {
-        background: #f5c78a;
-        color: #23190d;
-    }
-    .folder-button:hover:not(:disabled) {
-        background: var(--surface-raised, #20242c);
-        color: var(--text-primary, #eef0f4);
+        gap: 9px;
+        border-color: rgba(255, 255, 255, 0.2);
+        background: rgba(14, 17, 22, 0.62);
+        backdrop-filter: blur(14px);
     }
 
     .loader-workspace {
@@ -910,9 +825,6 @@
         }
         .loader-health {
             padding: 17px;
-        }
-        .launch-button {
-            padding: 0 16px;
         }
     }
 

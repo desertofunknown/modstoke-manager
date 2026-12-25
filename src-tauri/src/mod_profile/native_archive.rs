@@ -10,8 +10,9 @@ use std::fs::OpenOptions;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
-const MAX_ARCHIVE_BYTES: u64 = 256 * 1024 * 1024;
-const MAX_DECODED_BYTES: u64 = 512 * 1024 * 1024;
+// Room for mods that ship Unity bundles of a few hundred MB.
+pub(super) const MAX_ARCHIVE_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+const MAX_DECODED_BYTES: u64 = 4 * 1024 * 1024 * 1024;
 const MAX_ENTRIES: usize = 8192;
 const MAX_MANIFEST_BYTES: usize = 512 * 1024;
 const MAX_JSON_DEPTH: usize = 16;
@@ -110,7 +111,7 @@ pub(super) fn inspect(source: &Path, layout: &str) -> Result<NativeArchive, Stri
     }
     let size = metadata.len();
     if size > MAX_ARCHIVE_BYTES {
-        return Err("The native archive exceeds 256 MiB.".into());
+        return Err("The native archive exceeds 2 GiB.".into());
     }
     let (sha256, actual_size) = hash_reader(&mut reader, MAX_ARCHIVE_BYTES, None)?;
     if actual_size != size {
@@ -335,7 +336,7 @@ pub(super) fn validate_record(record: &NativeArchive) -> Result<(), String> {
         }
         validate_hash(&file.sha256)?;
         if file.size > MAX_DECODED_BYTES - decoded {
-            return Err("The native archive record exceeds 512 MiB of decoded files.".into());
+            return Err("The native archive record exceeds 4 GiB of decoded files.".into());
         }
         decoded += file.size;
         if is_manifest_name(path.rsplit('/').next().unwrap_or_default()) {
@@ -416,7 +417,7 @@ fn hash_reader(
     Ok((format!("{:x}", hash.finalize()), size))
 }
 
-pub(super) fn validate_path(value: &str) -> Result<String, String> {
+pub(crate) fn validate_path(value: &str) -> Result<String, String> {
     let path = value.replace('\\', "/");
     mod_update::validate_mod_path(Path::new(&path))?;
     if path.encode_utf16().count() > 32767 {

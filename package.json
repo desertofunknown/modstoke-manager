@@ -1,7 +1,7 @@
 {
   "name": "openacai-mod-manager",
   "private": false,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "author": "Alex Cooper",
   "license": "GPL-3.0-or-later",
   "type": "module",
@@ -46,7 +46,7 @@
     "unplugin-icons": "23.0.1",
     "vite": "8.3.5"
   },
-  "description": "Modstoke Manager by OpenACAI, an independent game and dedicated-server toolkit for Sons of the Forest.",
+  "description": "Modstoke Manager by OpenACAI, an independent mod manager for Sons of the Forest, ROUNDS and Geo-Political Simulator 5.",
   "overrides": {
     "postcss": "8.5.30"
   }

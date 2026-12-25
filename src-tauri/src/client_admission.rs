@@ -160,7 +160,8 @@ fn installed_client(root: &Path) -> Result<String, String> {
     if manifest.id != "modstoke.client"
         || manifest.package_type != "OpenACAIMod"
         || manifest.assembly != "Modstoke.Client.dll"
-        || manifest.entry_type != "Modstoke.Client.Mod"
+        // 0.1 Clients start from Modstoke.Client.Mod, 0.4 and later from Modstoke.Client.Plugin.
+        || !matches!(manifest.entry_type.as_str(), "Modstoke.Client.Plugin" | "Modstoke.Client.Mod")
         || manifest.entry_method != "Initialize"
     {
         return Err("The installed Modstoke Client manifest does not identify the supported client entry point.".into());

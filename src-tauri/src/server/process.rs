@@ -2,6 +2,34 @@
 /// `purpose`, which says what has to wait for a known process status.
 #[cfg(windows)]
 pub(crate) fn any_running(names: &[&str], subject: &str, purpose: &str) -> Result<bool, String> {
+    named(names, subject, purpose).map(|found| !found.is_empty())
+}
+
+/// Whether this copy of a game is running. Its path decides, because other games use the same file name; a process
+/// that hides its path counts as this one.
+#[cfg(windows)]
+pub(crate) fn running(executable: &std::path::Path) -> Result<bool, String> {
+    let name = executable.file_name().unwrap_or_default().to_string_lossy();
+    // Windows names a process by its real path, and a Steam library can sit behind a folder link.
+    let key = |path: &std::path::Path| {
+        let real = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_owned());
+        crate::installation_profiles::path_key(&crate::safe_fs::strip_verbatim_prefix(
+            &real.to_string_lossy(),
+        ))
+    };
+    let wanted = key(executable);
+    let found = named(
+        &[&*name],
+        "the game",
+        "Its mods can't be changed until that is known.",
+    )?;
+    Ok(found.into_iter().any(|id| {
+        crate::loader_console::process(id).is_none_or(|(path, _)| key(path.as_ref()) == wanted)
+    }))
+}
+
+#[cfg(windows)]
+fn named(names: &[&str], subject: &str, purpose: &str) -> Result<Vec<u32>, String> {
     // This system-wide snapshot does not prevent a later launch.
     use windows::Win32::Foundation::{
         CloseHandle, GetLastError, ERROR_NO_MORE_FILES, HANDLE, INVALID_HANDLE_VALUE,
@@ -34,12 +62,12 @@ pub(crate) fn any_running(names: &[&str], subject: &str, purpose: &str) -> Resul
     };
     let unreadable = || format!("A running process has an unreadable executable name. {purpose}");
     let mut present = unsafe { Process32FirstW(handle.0, &mut entry) }.as_bool();
-    let mut running = false;
+    let mut found = Vec::new();
     loop {
         if !present {
             let error = unsafe { GetLastError() };
             return if error == ERROR_NO_MORE_FILES {
-                Ok(running)
+                Ok(found)
             } else {
                 Err(format!(
                     "Could not enumerate running processes (Windows error {}). {purpose}",
@@ -53,15 +81,23 @@ pub(crate) fn any_running(names: &[&str], subject: &str, purpose: &str) -> Resul
             .position(|character| *character == 0)
             .ok_or_else(unreadable)?;
         let name = String::from_utf16(&entry.szExeFile[..end]).map_err(|_| unreadable())?;
-        running |= names
+        if names
             .iter()
-            .any(|candidate| name.eq_ignore_ascii_case(candidate));
+            .any(|candidate| name.eq_ignore_ascii_case(candidate))
+        {
+            found.push(entry.th32ProcessID);
+        }
         present = unsafe { Process32NextW(handle.0, &mut entry) }.as_bool();
     }
 }
 
 #[cfg(not(windows))]
 pub(crate) fn any_running(_names: &[&str], _subject: &str, _purpose: &str) -> Result<bool, String> {
+    Err("Process checks are supported only on Windows.".into())
+}
+
+#[cfg(not(windows))]
+pub(crate) fn running(_executable: &std::path::Path) -> Result<bool, String> {
     Err("Process checks are supported only on Windows.".into())
 }
 
@@ -132,4 +168,43 @@ pub(crate) fn require_stopped() -> Result<(), String> {
         return Err("Stop the Sons of the Forest dedicated server before making changes.".into());
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::process::Command;
+
+    #[test]
+    fn sees_a_game_behind_a_folder_link() {
+        let folder = tempfile::tempdir().unwrap();
+        let real = folder.path().join("real");
+        let link = folder.path().join("link");
+        std::fs::create_dir(&real).unwrap();
+        std::fs::copy(
+            r"C:\Windows\System32\PING.EXE",
+            real.join("modstoke_probe.exe"),
+        )
+        .unwrap();
+        assert!(Command::new("cmd")
+            .args(["/c", "mklink", "/J"])
+            .arg(&link)
+            .arg(&real)
+            .output()
+            .unwrap()
+            .status
+            .success());
+        let mut game = Command::new(link.join("modstoke_probe.exe"))
+            .args(["-n", "6", "127.0.0.1"])
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        let seen = (
+            super::running(&link.join("modstoke_probe.exe")),
+            super::running(&real.join("modstoke_probe.exe")),
+        );
+        let _ = game.kill();
+        let _ = game.wait();
+        std::fs::remove_dir(&link).unwrap();
+        assert_eq!(seen, (Ok(true), Ok(true)));
+    }
 }

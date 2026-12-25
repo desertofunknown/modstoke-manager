@@ -59,7 +59,7 @@ pub(super) fn validate_plan(plan: &InstallPlan) -> Result<(), String> {
         }
         files += archive.files.len();
         decoded += archive.files.iter().map(|file| file.size).sum::<u64>();
-        if files > 32768 || decoded > 2 * 1024 * 1024 * 1024 {
+        if files > 32768 || decoded > native_pack::MAX_TOTAL_BYTES {
             return Err(invalid_profile());
         }
         if step.status == "applied" {
@@ -79,7 +79,7 @@ pub(super) fn validate_plan(plan: &InstallPlan) -> Result<(), String> {
     Ok(())
 }
 
-fn pending<'a>(
+pub(super) fn pending<'a>(
     profile: Option<&'a ModProfile>,
     document: &NativePackDocument,
 ) -> Result<Option<&'a InstallPlan>, String> {
@@ -242,7 +242,7 @@ fn snapshots(
         let file = File::open(source)
             .map_err(|error| format!("Could not open a selected ZIP: {error}"))?;
         let metadata = file.metadata().map_err(|error| error.to_string())?;
-        let limit = (256 * 1024 * 1024).min(2 * 1024 * 1024 * 1024 - total);
+        let limit = native_archive::MAX_ARCHIVE_BYTES.min(native_pack::MAX_TOTAL_BYTES - total);
         if !metadata.is_file() || metadata.len() > limit {
             return Err(
                 "Selected native archives exceed the permitted file or size limits.".into(),
@@ -325,7 +325,7 @@ fn apply_step(
             stopped()?;
             native_local::require_observed(root, observed)?;
             for file in &archive.files {
-                if safe_fs::target_hash(staging, Path::new(&file.path))?.as_deref()
+                if safe_fs::known_target_hash(staging, Path::new(&file.path))?.as_deref()
                     != Some(&file.sha256)
                 {
                     return Err("Staged native package files differ from the reviewed pack.".into());
@@ -409,81 +409,107 @@ pub async fn install_native_pack(
             Some(document.clone()),
             native_local::mods_layout(&root),
         )?;
-        let archives = inspected.archives;
-        let prepared = native_local::prepare_many(&root, current.profile.as_ref(), &archives)?;
-        let mut profile = current
-            .profile
-            .clone()
-            .unwrap_or_else(|| empty_profile(&root));
-        pin_archives(&mut profile, &archives);
-        if let Some(plan) = pending(Some(&profile), &document)? {
-            require_progress(&root, plan, &prepared)?;
-            check_capacity(&root, &profile)?;
-        } else {
-            let stamp = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .map_err(|error| error.to_string())?
-                .as_nanos();
-            profile.pending_plan = Some(InstallPlan {
-                id: format!("native-pack-{stamp}"),
-                requested_roots: document
-                    .packages
-                    .iter()
-                    .map(|package| package.id.clone())
-                    .collect(),
-                steps: prepared.steps,
-                native_pack: Some(document.clone()),
-            });
-            check_capacity(&root, &profile)?;
-            rollback::begin(&root, &current, &mut profile)?;
-            write_locked(&root, &profile)?;
-        }
-        write_locked(&root, &profile)?;
-        loop {
-            let plan = profile.pending_plan.as_ref().ok_or_else(invalid_profile)?;
-            let Some(index) = plan.steps.iter().position(|step| step.status != "applied") else {
-                break;
-            };
-            native_local::require_stopped()?;
-            // Earlier writes change the observed manifests and assemblies. Rebuild
-            // from recorded progress, retaining the original actions and receipts.
-            let prepared = native_local::prepare_many(&root, Some(&profile), &archives)?;
-            require_progress(&root, plan, &prepared)?;
-            let archive_index = archives
-                .iter()
-                .position(|archive| key(&archive.id) == key(&plan.steps[index].package.id))
-                .ok_or_else(invalid_profile)?;
-            apply_step(
-                &root,
-                &mut profile,
-                index,
-                snapshots[archive_index].as_ref(),
-                &archives[archive_index],
-                &prepared.observed,
-                &native_local::require_stopped,
-            )?;
-        }
-        // Include the final write in the same ownership and dependency check.
-        let prepared = native_local::prepare_many(&root, Some(&profile), &archives)?;
-        require_progress(
+        let sources: Vec<&Path> = snapshots.iter().map(|path| path.as_ref()).collect();
+        apply_pack(
             &root,
-            profile.pending_plan.as_ref().ok_or_else(invalid_profile)?,
-            &prepared,
-        )?;
-        native_local::require_observed(&root, &prepared.observed)?;
-        native_local::require_stopped()?;
-        for package in &document.packages {
-            if !profile
-                .requested_roots
-                .iter()
-                .any(|id| key(id) == key(&package.id))
-            {
-                profile.requested_roots.push(package.id.clone());
-            }
-        }
-        profile.pending_plan = None;
-        write_locked(&root, &profile)
+            current,
+            &document,
+            &sources,
+            &inspected.archives,
+            &native_local::require_stopped,
+            &mut |_, _, _| {},
+        )
     })
     .await
     .map_err(|error| error.to_string())?
+}
+
+// Installs or resumes `document` from its verified ZIPs, `sources[i]` holding `archives[i]`, under one recovery
+// point. The caller holds the update lock, recovered pending transactions and reconciled `current`. `progress` hears
+// of each package as it starts: its place in the plan, the plan's length and its ID.
+pub(super) fn apply_pack(
+    root: &Path,
+    current: ProfileState,
+    document: &NativePackDocument,
+    sources: &[&Path],
+    archives: &[NativeArchive],
+    stopped: StoppedCheck,
+    progress: &mut dyn FnMut(usize, usize, &str),
+) -> Result<ProfileState, String> {
+    // Each step checks the installed set again; files unchanged since they were hashed aren't read again.
+    let _known = safe_fs::remember_hashes();
+    let prepared = native_local::prepare_many(root, current.profile.as_ref(), archives)?;
+    let mut profile = current
+        .profile
+        .clone()
+        .unwrap_or_else(|| empty_profile(root));
+    pin_archives(&mut profile, archives);
+    if let Some(plan) = pending(Some(&profile), document)? {
+        require_progress(root, plan, &prepared)?;
+        check_capacity(root, &profile)?;
+    } else {
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_err(|error| error.to_string())?
+            .as_nanos();
+        profile.pending_plan = Some(InstallPlan {
+            id: format!("native-pack-{stamp}"),
+            requested_roots: document
+                .packages
+                .iter()
+                .map(|package| package.id.clone())
+                .collect(),
+            steps: prepared.steps,
+            native_pack: Some(document.clone()),
+        });
+        check_capacity(root, &profile)?;
+        rollback::begin(root, &current, &mut profile)?;
+        write_locked(root, &profile)?;
+    }
+    write_locked(root, &profile)?;
+    loop {
+        let plan = profile.pending_plan.as_ref().ok_or_else(invalid_profile)?;
+        let Some(index) = plan.steps.iter().position(|step| step.status != "applied") else {
+            break;
+        };
+        stopped()?;
+        progress(index, plan.steps.len(), &plan.steps[index].package.id);
+        // Earlier writes change the observed manifests and assemblies. Rebuild
+        // from recorded progress, retaining the original actions and receipts.
+        let prepared = native_local::prepare_many(root, Some(&profile), archives)?;
+        require_progress(root, plan, &prepared)?;
+        let archive_index = archives
+            .iter()
+            .position(|archive| key(&archive.id) == key(&plan.steps[index].package.id))
+            .ok_or_else(invalid_profile)?;
+        apply_step(
+            root,
+            &mut profile,
+            index,
+            sources[archive_index],
+            &archives[archive_index],
+            &prepared.observed,
+            stopped,
+        )?;
+    }
+    // Include the final write in the same ownership and dependency check.
+    let prepared = native_local::prepare_many(root, Some(&profile), archives)?;
+    require_progress(
+        root,
+        profile.pending_plan.as_ref().ok_or_else(invalid_profile)?,
+        &prepared,
+    )?;
+    native_local::require_observed(root, &prepared.observed)?;
+    stopped()?;
+    for package in &document.packages {
+        if !profile
+            .requested_roots
+            .iter()
+            .any(|id| key(id) == key(&package.id))
+        {
+            profile.requested_roots.push(package.id.clone());
+        }
+    }
+    profile.pending_plan = None;
+    write_locked(root, &profile)
 }

@@ -1,6 +1,6 @@
 //! modstoke-native: installs, removes and queues Modstoke mods in a Sons of the Forest game or
 //! dedicated-server folder without the Manager's window. See docs/NATIVE_CLI.md.
-use modstoke_manager::headless::{self, Command, Options, Outcome};
+use modstoke_manager::headless::{self, Command, Options, Outcome, StoreMirror};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::io::Write;
@@ -23,6 +23,10 @@ Commands:
   apply                              Apply queued changes in order (server stopped)
   cancel --request <id> | --all      Delete queued changes
   recover                            Roll back a change a crash interrupted (server stopped)
+  store-check [--channel <name>]     Compare a Modstoke store channel with the folder
+  store-install [--channel <name>] [--id <mod-id>] [--replace-unmanaged]
+                                     Install the channel's Loader and mods, or one mod
+                                     and what it requires (server stopped)
 
 Options:
   --server-stopped        The host agent states the server is stopped
@@ -31,12 +35,22 @@ Options:
   --source <type:value>   store:<id> or upload:<label>, kept with installed mods
   --kind native|redloader Overrides the kind detected from the archive
   --progress ndjson       Progress lines on stderr
+  --channel <name>        Store channel, test by default
+  --index <path> --blobs <folder>
+                          Read the store from a local copy instead of modstoke.com
+  --replace-unmanaged     Back up and replace copies of the channel's Loader and mods
+                          installed without the Manager, and enable disabled ones
+  --installation <path>   The same as --root
 
-stdout carries one JSON object. Exit codes: 0 ok, 1 internal error, 2 refused,
+stdout carries one JSON object. Exit codes: 0 ok, 1 internal or network error, 2 refused,
 3 server running or state unknown, 4 busy.";
 
-const VALUE_FLAGS: [&str; 11] = [
+const VALUE_FLAGS: [&str; 15] = [
     "--root",
+    "--installation",
+    "--channel",
+    "--index",
+    "--blobs",
     "--zip",
     "--sha256",
     "--id",
@@ -48,7 +62,7 @@ const VALUE_FLAGS: [&str; 11] = [
     "--kind",
     "--progress",
 ];
-const SWITCHES: [&str; 2] = ["--server-stopped", "--all"];
+const SWITCHES: [&str; 3] = ["--server-stopped", "--all", "--replace-unmanaged"];
 
 struct Parsed {
     command: Command,
@@ -167,7 +181,11 @@ fn parse(arguments: &[String]) -> Result<Parsed, (String, String, Option<String>
             .cloned()
             .ok_or_else(|| format!("{name} is required."))
     };
-    let root = required("--root").map_err(fail)?;
+    let root = match (flag("--root"), flag("--installation")) {
+        (Some(root), None) | (None, Some(root)) => root,
+        (Some(_), Some(_)) => return Err(fail("Give --root or --installation, not both.".into())),
+        (None, None) => return Err(fail("--root is required.".into())),
+    };
     if flag("--requested-by").is_some_and(|label| !printable(&label)) {
         return Err(fail(
             "--requested-by takes up to 64 printable characters.".into(),
@@ -243,6 +261,23 @@ fn parse(arguments: &[String]) -> Result<Parsed, (String, String, Option<String>
             .and_then(|name| change(name))
             .map(|change| Command::Queue(Box::new(change))),
         Some(name @ ("install" | "remove" | "enable" | "disable" | "rollback")) => change(name),
+        Some(name @ ("store-check" | "store-install")) => {
+            let channel = flag("--channel").unwrap_or_else(|| "test".into());
+            match (flag("--index"), flag("--blobs")) {
+                (Some(index), Some(blobs)) => Ok(Some(StoreMirror { index, blobs })),
+                (None, None) => Ok(None),
+                _ => Err("--index and --blobs go together.".to_owned()),
+            }
+            .map(|mirror| match name {
+                "store-check" => Command::StoreCheck { channel, mirror },
+                _ => Command::StoreInstall {
+                    channel,
+                    mirror,
+                    id: flag("--id"),
+                    replace_unmanaged: switches.contains("--replace-unmanaged"),
+                },
+            })
+        }
         Some(other) => Err(format!("Unknown command {other}.")),
         None => Err("A command is required.".into()),
     };

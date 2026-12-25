@@ -1,4 +1,5 @@
 use crate::hashing::{is_sha256_hex, sha256_hex};
+use crate::modstoke_home;
 use crate::native_root;
 use crate::safe_fs::{
     collect_files, copy_durable, create_parent_dirs, durable_rename, exclusive_lock_options,
@@ -16,9 +17,9 @@ const LOCK_PATH: &str = ".openacai-native-update.lock";
 const MANIFEST_PATH: &str = "transaction.json";
 const FINISHED_MANIFEST_PATH: &str = "finished-transaction.json";
 const TRANSACTION_KIND: &str = "openacai-native-mod-update";
-// Native packages stop at 512 MiB decoded; catalog mods and the Loader get more room.
+// Native packages, catalog mods and the Loader alike.
 const MAX_ARCHIVE_ENTRIES: usize = 8192;
-const MAX_EXTRACTED_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+const MAX_EXTRACTED_BYTES: u64 = 4 * 1024 * 1024 * 1024;
 const MAX_LOADER_JSON_BYTES: u64 = 512 * 1024;
 // Loader packages before the Modstoke/ rename shipped their runtime in OpenACAI/Runtime.
 const LOADER_DESCRIPTORS: [&str; 3] = [
@@ -81,6 +82,12 @@ struct NativePackagePolicy {
     old_files: Vec<(PathBuf, String)>,
 }
 
+enum Source<'a> {
+    Zip(String),
+    // A Loader package the caller lays out in the empty staging folder, as the game folder holds it.
+    LoaderFiles(&'a mut dyn FnMut(&Path) -> Result<(), String>),
+}
+
 #[derive(Deserialize)]
 struct LoaderDescriptor {
     schema: u32,
@@ -102,13 +109,14 @@ struct LoaderFile {
     size: u64,
 }
 
-// Archives handed over by the webview may only land in a game or dedicated server folder.
+// Archives handed over by the webview may only land in a game or dedicated server folder, or the Modstoke home
+// one was moved into.
 fn installation_root(destination: &str) -> Result<PathBuf, String> {
     let selected = Path::new(destination);
     validate_directory(selected)?;
     let root = fs::canonicalize(selected).map_err(|error| error.to_string())?;
-    if validate_target(&root, Path::new("SonsOfTheForest.exe"))?
-        || validate_target(&root, Path::new("SonsOfTheForestDS.exe"))?
+    if modstoke_home::has_game(&root, "SonsOfTheForest.exe")?
+        || modstoke_home::has_game(&root, "SonsOfTheForestDS.exe")?
     {
         Ok(root)
     } else {
@@ -132,7 +140,28 @@ pub(crate) fn replace_archive_locked(
     previous_install: Option<PreviousInstall>,
     before_commit: &mut BeforeCommit,
 ) -> Result<(), String> {
-    replace_archive_locked_inner(source, destination, previous_install, None, before_commit)
+    replace_archive_locked_inner(
+        Source::Zip(source),
+        destination,
+        previous_install,
+        None,
+        before_commit,
+    )
+}
+
+// Installs a Loader whose files `fill` places in the staging folder; the same checks, home placement, removals and
+// recovery as a Loader ZIP. The caller holds the update lock and recovered pending transactions.
+pub(crate) fn replace_loader_files_locked(
+    root: &Path,
+    fill: &mut dyn FnMut(&Path) -> Result<(), String>,
+) -> Result<(), String> {
+    replace_archive_locked_inner(
+        Source::LoaderFiles(fill),
+        root.to_string_lossy().into_owned(),
+        None,
+        None,
+        &mut |_, _| Ok(()),
+    )
 }
 
 pub(crate) fn replace_native_archive_locked(
@@ -147,11 +176,17 @@ pub(crate) fn replace_native_archive_locked(
         old_files,
     };
     validate_native_policy(&policy)?;
-    replace_archive_locked_inner(source, destination, None, Some(policy), before_commit)
+    replace_archive_locked_inner(
+        Source::Zip(source),
+        destination,
+        None,
+        Some(policy),
+        before_commit,
+    )
 }
 
 fn replace_archive_locked_inner(
-    source: String,
+    source: Source,
     destination: String,
     previous_install: Option<PreviousInstall>,
     native: Option<NativePackagePolicy>,
@@ -181,20 +216,30 @@ fn replace_archive_locked_inner(
         .map_err(|error| format!("Could not create an update staging folder: {error}"))?;
     let staging = workspace.path().join("staging");
     fs::create_dir(&staging).map_err(|error| error.to_string())?;
-    validate_archive(&source)?;
-    if let Some(policy) = &native {
-        validate_native_archive(&source, policy)?;
-    }
-    extract_archive(&source, &staging)
-        .and_then(|()| match &native {
-            Some(policy) => rebase_native_staging(&staging, policy),
-            None => Ok(()),
-        })
-        .map_err(|error| {
+    let loader_files = matches!(source, Source::LoaderFiles(_));
+    match source {
+        Source::Zip(source) => {
+            validate_archive(&source)?;
+            if let Some(policy) = &native {
+                validate_native_archive(&source, policy)?;
+            }
+            extract_archive(&source, &staging)
+                .and_then(|()| match &native {
+                    Some(policy) => rebase_native_staging(&staging, policy),
+                    None => Ok(()),
+                })
+                .map_err(|error| {
+                    format!(
+                        "Could not prepare the replacement archive. The installed mod was not changed. {error}"
+                    )
+                })?;
+        }
+        Source::LoaderFiles(fill) => fill(&staging).map_err(|error| {
             format!(
-                "Could not prepare the replacement archive. The installed mod was not changed. {error}"
+                "Could not prepare the Loader files. The installed Loader was not changed. {error}"
             )
-        })?;
+        })?,
+    }
 
     let mut staged_files = Vec::new();
     collect_files(&staging, &mut staged_files)?;
@@ -221,6 +266,19 @@ fn replace_archive_locked_inner(
     let loader_package = validate_staged_loader(&staging, &staged_files)?;
     if native.is_some() && loader_package {
         return Err("A Loader package cannot be installed as a native mod.".into());
+    }
+    if loader_files && !loader_package {
+        return Err(
+            "The Loader files have no Loader descriptor. The installed Loader was not changed."
+                .into(),
+        );
+    }
+    // Checked as the package ships; a home keeps the Native Host and its config in boot\ and loose files aside.
+    if loader_package && modstoke_home::is_home(&root) {
+        modstoke_home::rebase_loader_staging(&staging)?;
+        staged_files.clear();
+        collect_files(&staging, &mut staged_files)?;
+        staged_files.sort();
     }
     let staged_paths: HashSet<String> = staged_files
         .iter()
@@ -890,6 +948,51 @@ fn read_loader_json<T: serde::de::DeserializeOwned>(root: &Path, path: &str) -> 
     })
 }
 
+/// What an installed Loader's file manifest says: its version, its files as the game folder holds them with their
+/// lowercase SHA-256, and the manifest's own SHA-256.
+pub(crate) struct InstalledLoader {
+    pub(crate) version: String,
+    pub(crate) files: Vec<(PathBuf, String)>,
+    pub(crate) manifest_sha256: String,
+}
+
+pub(crate) fn installed_loader(root: &Path) -> Result<Option<InstalledLoader>, String> {
+    let Some(manifest) = read_loader_file_manifest(root)? else {
+        return Ok(None);
+    };
+    // The copy read_loader_file_manifest read: the first one present.
+    let mut manifest_sha256 = None;
+    for path in LOADER_FILE_MANIFESTS {
+        if validate_target(root, Path::new(path))? {
+            manifest_sha256 = Some(hash_file(&root.join(path))?);
+            break;
+        }
+    }
+    Ok(Some(InstalledLoader {
+        version: manifest.version,
+        files: manifest
+            .files
+            .into_iter()
+            .map(|file| (file.path, file.sha256.to_ascii_lowercase()))
+            .collect(),
+        manifest_sha256: manifest_sha256.ok_or("The Loader file manifest disappeared.")?,
+    }))
+}
+
+/// Loader package files an install leaves alone once they exist: BepInEx settings and anything under config or userdata.
+pub(crate) fn is_kept_loader_file(path: &Path) -> bool {
+    is_bepinex_config(path) || is_loader_user_file(path)
+}
+
+/// The Loader's descriptor and file manifest copies, which every Loader package replaces.
+pub(crate) fn is_loader_metadata(path: &Path) -> bool {
+    let key = path_key(path);
+    LOADER_DESCRIPTORS
+        .into_iter()
+        .chain(LOADER_FILE_MANIFESTS)
+        .any(|known| known.eq_ignore_ascii_case(&key))
+}
+
 fn read_loader_file_manifest(root: &Path) -> Result<Option<LoaderFileManifest>, String> {
     for path in LOADER_FILE_MANIFESTS {
         if !validate_target(root, Path::new(path))? {
@@ -1019,8 +1122,13 @@ fn plan_loader_removals(
     replacements: &mut Vec<Replacement>,
 ) -> Result<(), String> {
     let mut removals = HashSet::new();
+    let home = modstoke_home::is_home(root);
     if let Some(previous) = read_loader_file_manifest(root)? {
-        for file in previous.files {
+        for mut file in previous.files {
+            let shipped = file.path.clone();
+            if home {
+                file.path = modstoke_home::package_path(&shipped);
+            }
             let key = path_key(&file.path);
             if staged_paths.contains(&key)
                 || is_loader_user_file(&file.path)
@@ -1031,7 +1139,13 @@ fn plan_loader_removals(
             let Some(current) = target_hash(root, &file.path)? else {
                 continue;
             };
-            if !current.eq_ignore_ascii_case(&file.sha256) {
+            // A home's boot config has its paths pointed one level up; it is compared as the package shipped it.
+            let as_shipped = if home && modstoke_home::is_boot_config(&shipped) {
+                modstoke_home::package_file_sha256(root, &shipped)?.unwrap_or_default()
+            } else {
+                current.clone()
+            };
+            if !as_shipped.eq_ignore_ascii_case(&file.sha256) {
                 return Err(format!("Loader update conflict at {}: this obsolete package file has changed since installation. It was preserved. Move it outside the game folder or resolve its ownership before retrying.", root.join(&file.path).display()));
             }
             ensure_unmanaged(root, &file.path)?;
@@ -1145,7 +1259,7 @@ pub(crate) fn validate_mod_path(path: &Path) -> Result<(), String> {
 
 #[cfg(feature = "app")]
 pub(crate) fn acquire_update_lock(root: &Path) -> Result<File, String> {
-    if validate_target(root, Path::new("SonsOfTheForestDS.exe"))? {
+    if modstoke_home::has_game(root, "SonsOfTheForestDS.exe")? {
         crate::server::launch::reap_exited()?;
         crate::server::process::require_stopped()?;
     }
@@ -1192,8 +1306,13 @@ fn require_original(root: &Path, target: &UpdateTarget) -> Result<(), String> {
 }
 
 pub(crate) fn ensure_unmanaged(root: &Path, relative: &Path) -> Result<(), String> {
+    ensure_not_deployed(&vortex_deployed_files(root)?, relative)
+}
+
+// The same check for many files against one reading of Vortex's deployment, from `vortex_deployed_files`.
+pub(crate) fn ensure_not_deployed(vortex: &HashSet<String>, relative: &Path) -> Result<(), String> {
     validate_mod_path(relative)?;
-    if vortex_deployed_files(root)?.contains(&vortex_key(relative)) {
+    if vortex.contains(&vortex_key(relative)) {
         return Err(format!("{} is managed by Vortex. Its current contents were not changed; resolve its ownership in Vortex before retrying.", relative.display()));
     }
     Ok(())
@@ -1609,7 +1728,7 @@ pub(crate) fn vortex_paths(root: &Path) -> HashSet<String> {
     vortex_deployed_files(root).unwrap_or_default()
 }
 
-fn vortex_deployed_files(root: &Path) -> Result<HashSet<String>, String> {
+pub(crate) fn vortex_deployed_files(root: &Path) -> Result<HashSet<String>, String> {
     validate_target(root, Path::new("vortex.deployment.json"))?;
     let text = match fs::read_to_string(root.join("vortex.deployment.json")) {
         Ok(text) => text,

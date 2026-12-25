@@ -1,6 +1,27 @@
 <script lang="ts">
+    import { getVersion } from "@tauri-apps/api/app";
+    import { invoke } from "@tauri-apps/api/core";
+    import * as dialog from "../lib/dialog";
     import LucideSettings from "~icons/lucide/settings";
+    import { GAMES, games, place, refreshGames, type Game } from "../lib/games";
+    import { runOperation } from "../lib/operation";
     import { gameSkin, SKIN_CHOICES, skinChoice } from "../lib/skins";
+    import { processing } from "../lib/store";
+
+    async function setLocation(game: Game, executable: string | null) {
+        await runOperation(game.name, `Looking at ${game.name}...`, () =>
+            invoke("set_game_location", { id: game.id, executable })
+        );
+        await refreshGames();
+    }
+
+    async function choose(game: Game) {
+        const executable = await dialog.open({
+            title: `Find ${game.name}`,
+            filters: [{ name: game.executable, extensions: ["exe"] }]
+        });
+        if (typeof executable === "string") await setLocation(game, executable);
+    }
 </script>
 
 <div class="settings-page">
@@ -8,7 +29,7 @@
         <div>
             <p class="eyebrow">Manager</p>
             <h1>Settings</h1>
-            <p class="page-description">Change how Modstoke Manager looks.</p>
+            <p class="page-description">For the Manager itself. Each game has its own settings in its workspace.</p>
         </div>
         <span class="workspace-mark" aria-hidden="true"><LucideSettings /></span>
     </header>
@@ -29,6 +50,39 @@
             </p>
         {/if}
     </fieldset>
+
+    <section class="settings-group" aria-labelledby="settings-games">
+        <h2 id="settings-games">Games</h2>
+        {#each GAMES as game (game.id)}
+            {@const state = $games[game.id]}
+            <div class="game">
+                <span class="where">
+                    <strong>{game.name}</strong><small>{state?.folder ?? "Not found on this PC"}</small>
+                </span>
+                {#if game.id === "sons"}
+                    <button on:click={() => place.set("sons")}>Choose in its workspace</button>
+                {:else}
+                    {#if state?.executable && !state.fromSteam}
+                        <button disabled={$processing} on:click={() => setLocation(game, null)}>
+                            Use Steam's copy
+                        </button>
+                    {/if}
+                    <button disabled={$processing} on:click={() => choose(game)}>
+                        {state?.executable ? "Change" : "Find it"}
+                    </button>
+                {/if}
+            </div>
+        {/each}
+    </section>
+
+    <section class="settings-group" aria-labelledby="settings-about">
+        <h2 id="settings-about">About</h2>
+        {#await getVersion() then version}<p class="about">Modstoke Manager {version} by OpenACAI.</p>{/await}
+        <p class="about">
+            An independent mod manager under the GPL, version 3 or later. Not affiliated with the games' makers. Covers
+            and logos come from Steam's own files on this PC.
+        </p>
+    </section>
 </div>
 
 <style>
@@ -86,6 +140,41 @@
         background: var(--surface-panel);
         border: 1px solid var(--border-subtle);
         border-radius: 10px;
+    }
+    h2 {
+        margin: 0 0 10px;
+        font-size: 15px;
+    }
+    .game {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 9px 13px;
+    }
+    .where {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+    .where strong,
+    .where small {
+        display: block;
+        font-size: 13px;
+        font-weight: 600;
+    }
+    .where small {
+        margin-top: 3px;
+        color: var(--text-secondary);
+        font-size: 12px;
+        font-weight: 400;
+    }
+    .game button {
+        font-size: 12px;
+    }
+    .about {
+        margin: 0 13px 6px;
+        color: var(--text-secondary);
+        font-size: 12px;
     }
     legend {
         float: left;

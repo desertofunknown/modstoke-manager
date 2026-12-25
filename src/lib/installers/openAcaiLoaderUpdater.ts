@@ -126,8 +126,9 @@ export async function verifyInstalledLoader(manifest?: LoaderUpdateManifest): Pr
     processProgress.set(0);
 
     for (const [index, file] of manifest.files.entries()) {
-        const installedPath = await path.join(gameRoot, file.path);
-        if (!(await fs.exists(installedPath))) {
+        // Read where the installation keeps it: a Modstoke home holds the Native Host and its config in boot\.
+        const actualSha256 = await invoke<string | null>("loader_file_sha256", { root: gameRoot, path: file.path });
+        if (actualSha256 === null) {
             issues.push({
                 path: file.path,
                 reason: "missing",
@@ -137,7 +138,6 @@ export async function verifyInstalledLoader(manifest?: LoaderUpdateManifest): Pr
             continue;
         }
 
-        const actualSha256 = await hashFile(installedPath);
         if (actualSha256.toUpperCase() !== file.sha256.toUpperCase()) {
             issues.push({
                 path: file.path,
@@ -203,7 +203,19 @@ export async function ensureLatestOpenAcaiLoader(atLaunch = false): Promise<Load
     return await downloadVerifyAndInstallLoader(manifest);
 }
 
+// The Modstoke store channel the installed Loader came from. Such a Loader updates only through the store, so the
+// release manifest never replaces it.
+export async function storeLoaderChannel(): Promise<string | null> {
+    return await invoke<string | null>("store_loader_channel", { root: await getDirectoryPath() });
+}
+
 export async function downloadVerifyAndInstallLoader(manifest: LoaderUpdateManifest): Promise<LoaderIntegrityReport> {
+    const channel = await storeLoaderChannel();
+    if (channel) {
+        throw new Error(
+            `This Modstoke Loader came from the Modstoke store's ${channel} channel. Update it from the Modstoke store on the Overview page.`
+        );
+    }
     const gameRoot = await getDirectoryPath();
 
     try {
@@ -251,10 +263,6 @@ export async function getInstalledLoaderVersion(): Promise<string | null> {
     } catch {
         return null;
     }
-}
-
-async function hashFile(filePath: string): Promise<string> {
-    return await invoke<string>("sha256_file", { path: filePath });
 }
 
 function validateLoaderManifest(manifest: LoaderUpdateManifest, source: LoaderManifestSource): LoaderUpdateManifest {

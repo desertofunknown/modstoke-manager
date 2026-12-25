@@ -7,7 +7,7 @@
     import { modIdentityKey } from "./modDisplay";
     import { fallbackPreviewUrl } from "./modPreview";
     import StatusButton from "./StatusButton.svelte";
-    import * as dialog from "@tauri-apps/plugin-dialog";
+    import * as dialog from "../dialog";
     import LucideChevronLeft from "~icons/lucide/chevron-left";
     import LucideChevronRight from "~icons/lucide/chevron-right";
     import LucideImages from "~icons/lucide/images";

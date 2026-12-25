@@ -1,22 +1,47 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="480" viewBox="0 0 1600 480">
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="480" viewBox="0 0 1600 480" role="img" aria-labelledby="title description">
+  <title id="title">Modstoke Manager by OpenACAI</title>
+  <desc id="description">Independent mod manager for Sons of the Forest, ROUNDS and Geo-Political Simulator 5. OpenACAI is the nonprofit publisher. Not affiliated with Endnight Games, Landfall or Eversim.</desc>
   <defs>
     <linearGradient id="background" x2="1" y2="1">
       <stop stop-color="#101719"/>
       <stop offset="1" stop-color="#252220"/>
     </linearGradient>
+    <linearGradient id="shade" x2="0" y2="1">
+      <stop stop-color="#101719" stop-opacity="0"/>
+      <stop offset="1" stop-color="#101719" stop-opacity=".78"/>
+    </linearGradient>
   </defs>
   <rect width="1600" height="480" fill="url(#background)"/>
-  <path d="M1250 0L1010 480M1460 0L1220 480M1670 0L1430 480" stroke="#f2a64b" stroke-opacity=".09" stroke-width="2"/>
-  <svg x="80" y="112" width="256" height="256" viewBox="0 0 256 256">
+  <clipPath id="panel1"><path d="M1081 0H1287L1052 480H846Z"/></clipPath>
+  <g clip-path="url(#panel1)">
+    <path d="M846 0H1287V480H846Z" fill="#eeb66b" fill-opacity=".1"/>
+    <path d="M846 0H1287V480H846Z" fill="url(#shade)"/>
+    <svg x="1000" y="174" width="132" height="132" viewBox="0 0 64 64" fill="none" stroke="#eeb66b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.9"><path d="M32 7 43 23H38L48 38H42L53 53H11L22 38H16L26 23H21Z" /><path d="M32 53V60" /></svg>
+  </g>
+  <path d="M1081 0L846 480" stroke="#eeb66b" stroke-width="3" stroke-opacity=".85"/>
+  <clipPath id="panel2"><path d="M1287 0H1493L1258 480H1052Z"/></clipPath>
+  <g clip-path="url(#panel2)">
+    <path d="M1052 0H1493V480H1052Z" fill="#ffd21f" fill-opacity=".1"/>
+    <path d="M1052 0H1493V480H1052Z" fill="url(#shade)"/>
+    <svg x="1206" y="174" width="132" height="132" viewBox="0 0 64 64" fill="none" stroke="#ffd21f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.9"><circle cx="32" cy="32" r="11" /><path d="M32 9A23 23 0 0 1 54.7 28M51.9 43.5A23 23 0 0 1 24.1 53.6M12.1 43.5A23 23 0 0 1 17.2 14.4" /><path d="M54.8 35.5H54.8M17.5 49.9H17.5M23.7 10.5H23.7" stroke-width="5" /></svg>
+  </g>
+  <path d="M1287 0L1052 480" stroke="#ffd21f" stroke-width="3" stroke-opacity=".85"/>
+  <clipPath id="panel3"><path d="M1493 0H1973L1738 480H1258Z"/></clipPath>
+  <g clip-path="url(#panel3)">
+    <path d="M1258 0H1973V480H1258Z" fill="#6cc4ff" fill-opacity=".1"/>
+    <path d="M1258 0H1973V480H1258Z" fill="url(#shade)"/>
+    <svg x="1416" y="174" width="132" height="132" viewBox="0 0 64 64" fill="none" stroke="#6cc4ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.9"><circle cx="32" cy="32" r="23" /><ellipse cx="32" cy="32" rx="9.5" ry="23" /><path d="M9 32H55M12.6 20H51.4M12.6 44H51.4" /></svg>
+  </g>
+  <path d="M1493 0L1258 480" stroke="#6cc4ff" stroke-width="3" stroke-opacity=".85"/>
+  <svg x="80" y="96" width="216" height="216" viewBox="0 0 256 256">
     <rect width="256" height="256" rx="52" fill="#171c1e"/>
     <path d="M48 196V91H76L128 143L180 91H208V196H175V143L128 188L81 143V196H48Z" fill="#f2a64b"/>
     <path d="M110 88L132 32L155 86L132 110L110 88Z" fill="#ed663e"/>
   </svg>
   <g font-family="Segoe UI, Arial, sans-serif">
-    <text x="390" y="213" fill="#f2eee7" font-size="76" font-weight="700">Modstoke Manager</text>
-    <text x="394" y="267" fill="#f2a64b" font-size="30">by OpenACAI</text>
-    <text x="394" y="326" fill="#c4c5c2" font-size="28">Independent mod tools for Sons of the Forest</text>
-    <text x="80" y="431" fill="#a8aba8" font-size="20">Not affiliated with Endnight Games</text>
-    <text x="1520" y="431" fill="#a8aba8" font-size="20" text-anchor="end">Intended website: modstoke.com</text>
+    <text x="340" y="186" fill="#f2eee7" font-size="65" font-weight="700">Modstoke Manager</text>
+    <text x="343" y="236" fill="#f2a64b" font-size="28">by OpenACAI</text>
+    <text x="343" y="294" fill="#d3d4d1" font-size="28" font-weight="400">Every game its own workspace</text>
+    <text x="80" y="431" fill="#a8aba8" font-size="19">modstoke.com  ·  Not affiliated with Endnight Games, Landfall or Eversim</text>
   </g>
 </svg>

@@ -234,12 +234,16 @@ pub(super) fn dependents(root: &Path, id: &str) -> Result<Vec<String>, String> {
     Ok(found)
 }
 
-pub(super) fn check_owned(root: &Path, archive: &NativeArchive) -> Result<(), String> {
+pub(super) fn check_owned(
+    root: &Path,
+    vortex: &HashSet<String>,
+    archive: &NativeArchive,
+) -> Result<(), String> {
     for file in &archive.files {
         let path = Path::new(&file.path);
-        mod_update::ensure_unmanaged(root, path)?;
+        mod_update::ensure_not_deployed(vortex, path)?;
         if !mod_update::is_native_user_file(path)
-            && safe_fs::target_hash(root, path)?.as_deref() != Some(&file.sha256)
+            && safe_fs::known_target_hash(root, path)?.as_deref() != Some(&file.sha256)
         {
             return Err(format!("{} changed or is missing since Manager installed it. Its files were preserved; resolve the change before updating.", file.path));
         }
@@ -323,6 +327,7 @@ pub(super) fn prepare_many(
     if let Some(profile) = profile {
         rollback::require_forward(profile)?;
     }
+    let vortex = mod_update::vortex_deployed_files(root)?;
     let mut actions = HashMap::new();
     for archive in archives {
         if let Some(profile) = profile {
@@ -357,7 +362,7 @@ pub(super) fn prepare_many(
             {
                 return Err("The installed native package no longer matches its enabled Manager record or destination. Refresh and resolve the conflict before updating.".into());
             }
-            check_owned(root, old)?;
+            check_owned(root, &vortex, old)?;
             action = "update";
         } else {
             if known.is_some() {
@@ -382,8 +387,8 @@ pub(super) fn prepare_many(
             .collect();
         for file in &archive.files {
             let path = Path::new(&file.path);
-            mod_update::ensure_unmanaged(root, path)?;
-            if let Some(current) = safe_fs::target_hash(root, path)? {
+            mod_update::ensure_not_deployed(&vortex, path)?;
+            if let Some(current) = safe_fs::known_target_hash(root, path)? {
                 if !mod_update::is_native_user_file(path)
                     && old_files
                         .get(&key(&file.path))
@@ -438,7 +443,8 @@ pub(super) fn prepare_many(
         observed.push((path, sha256_hex(&bytes)));
         observed.push((
             assembly_path.clone(),
-            safe_fs::target_hash(root, &assembly_path)?.ok_or("A native assembly disappeared.")?,
+            safe_fs::known_target_hash(root, &assembly_path)?
+                .ok_or("A native assembly disappeared.")?,
         ));
         let record = known_package(profile, &manifest.id);
         if record.is_some_and(|pkg| pkg.dependency_basis != DEPENDENCY_BASIS) {
@@ -578,7 +584,7 @@ pub(super) fn prepare_many(
                     return Err("A native dependency differs from its recorded version.".into());
                 }
                 if let Some(owned) = known.native.as_ref() {
-                    check_owned(root, owned)?;
+                    check_owned(root, &vortex, owned)?;
                 }
                 let mut copy = known.clone();
                 copy.dependencies = dependencies;
@@ -672,7 +678,7 @@ pub(super) fn rebase_records(root: &Path, profile: &mut ModProfile) {
 
 pub(super) fn require_observed(root: &Path, observed: &[(PathBuf, String)]) -> Result<(), String> {
     for (path, expected) in observed {
-        if safe_fs::target_hash(root, path)?.as_ref() != Some(expected) {
+        if safe_fs::known_target_hash(root, path)?.as_ref() != Some(expected) {
             return Err(format!(
                 "{} changed during native package preparation. Refresh before retrying.",
                 path.display()
@@ -801,16 +807,16 @@ pub(super) fn install_archive_locked(
         .metadata()
         .map_err(|error| error.to_string())?
         .len()
-        > 256 * 1024 * 1024
+        > native_archive::MAX_ARCHIVE_BYTES
     {
-        return Err("The native archive exceeds 256 MiB.".into());
+        return Err("The native archive exceeds 2 GiB.".into());
     }
-    let mut limited = source_file.take(256 * 1024 * 1024 + 1);
+    let mut limited = source_file.take(native_archive::MAX_ARCHIVE_BYTES + 1);
     let mut output = snapshot.as_file();
     if std::io::copy(&mut limited, &mut output).map_err(|error| error.to_string())?
-        > 256 * 1024 * 1024
+        > native_archive::MAX_ARCHIVE_BYTES
     {
-        return Err("The native archive exceeds 256 MiB.".into());
+        return Err("The native archive exceeds 2 GiB.".into());
     }
     snapshot
         .as_file()

@@ -8,6 +8,8 @@
 - [Native packages](NATIVE_PACKAGES.md): installing a single native mod ZIP.
 - [Native packs](NATIVE_PACKS.md): the portable pack format for several packages at once.
 - [Troubleshooting](TROUBLESHOOTING.md): common errors and how to check a download.
+- [Game stores](GAME_STORES.md): how the store of ROUNDS and Geo-Political Simulator 5 installs, updates and removes mods.
+- [Manager updates](UPDATES.md): how the Manager updates itself from the Modstoke store.
 
 ## Maintainers and review
 

@@ -56,6 +56,33 @@ pub fn shell_execute(verb: &str, target: &OsStr) -> Result<(), ()> {
     }
 }
 
+/// Moves a file or folder to the Recycle Bin. Windows asks first when it is too large to be kept there.
+pub(crate) fn recycle(path: &Path) -> Result<(), String> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows::Win32::UI::Shell::{
+        SHFileOperationW, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT,
+        FOF_WANTNUKEWARNING, FO_DELETE, SHFILEOPSTRUCTW,
+    };
+    // The list of paths ends with an empty one.
+    let from: Vec<u16> = path.as_os_str().encode_wide().chain([0, 0]).collect();
+    let flags =
+        FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_SILENT | FOF_WANTNUKEWARNING;
+    let mut operation = SHFILEOPSTRUCTW {
+        wFunc: FO_DELETE,
+        pFrom: PCWSTR(from.as_ptr()),
+        fFlags: flags as u16,
+        ..Default::default()
+    };
+    let result = unsafe { SHFileOperationW(&mut operation) };
+    if result != 0 || operation.fAnyOperationsAborted.as_bool() {
+        return Err(format!(
+            "{} could not be moved to the Recycle Bin.",
+            path.display()
+        ));
+    }
+    Ok(())
+}
+
 // Only an existing folder on a local or mapped drive is opened. The explore verb has no meaning
 // for a file, so a path swapped for a program at the last moment is refused instead of run.
 #[tauri::command]

@@ -1,6 +1,16 @@
 # Modstoke Manager
 
-Modstoke Manager is a Windows toolkit for **Sons of the Forest**, maintained by OpenACAI. It is based on [RedManager](https://github.com/ToniMacaroni/RedManager) by Toni Macaroni. Manage installed mods and loaders, browse SOTF Mods and Nexus Mods, find community servers, and look after local dedicated servers from one app.
+Modstoke Manager is a Windows mod manager by OpenACAI. It finds your games and gives each one its own workspace. It is based on [RedManager](https://github.com/ToniMacaroni/RedManager) by Toni Macaroni.
+
+| Game                      | In its workspace                                                                                                    |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Sons of the Forest        | Installed mods, SOTF Mods and Nexus Mods catalogs, server browser, Loader console, dedicated servers, creator tools |
+| ROUNDS                    | BepInEx mods, store, console                                                                                        |
+| Geo-Political Simulator 5 | Mods with load order and settings, store, console, crash reports                                                    |
+
+The 2026 and 2027 Editions of Geo-Political Simulator share its workspace, each with its own mods and settings. There is no mod loader for them yet, and the Manager says so.
+
+**No Install** keeps the loader and mods of any of them outside the game folder, so Steam's updates and file checks never touch them.
 
 ![Modstoke Manager overview](docs/screenshots/overview.png)
 
@@ -24,12 +34,12 @@ These steps describe Manager 0.3.0.
 
 1. Run the Manager on Windows 10 or 11. WebView2 is required; the installer bootstraps it if needed.
 2. Select **Add** and choose `SonsOfTheForest.exe` in your game installation folder.
-3. Use **Installed mods** for your loadout, **Browse mods** for the catalogs, and **Loaders** to install or repair the loader and to follow the Loader console of a running game. Nexus file installation is handed to Vortex; manage Vortex deployments there.
+3. Use **Installed mods** for your loadout, **Browse mods** for the catalogs, and **Loader & console** to install or repair the loader and to follow the console of a running game. Nexus file installation is handed to Vortex; manage Vortex deployments there.
 4. Open **Dedicated servers** to add an existing server installation (`SonsOfTheForestDS.exe`), choose its data folder, and edit its name, player limit, game settings and Admin staff permissions. From there you can start, stop or restart the server, follow its logs and Loader console, install packages, and manage world backups. See the [server setup guide](docs/DEDICATED_SERVERS.md).
 5. Open **Server browser** to find community servers. Before joining through Steam, the Manager checks the server's current details and compares its required mods with the files in your selected game installation.
 6. Use **Multiplayer** for server requirement lists, Modstoke Client participation, package recovery and Admin staff permissions for games you host. Use **Settings** to choose a skin; the default, Match the game, uses the Sons of the Forest skin when a player installation is saved.
 
-**Loaders** installs and repairs [Modstoke Loader 0.4.1-net11-preview](https://modstoke.com/releases/#loader-0-4-1-net11-preview), a preview for .NET 11. The Manager reads its release manifest from [modstoke.com](https://modstoke.com/releases/loader/latest/OpenACAILoader.manifest.json), downloads the package from `modstoke.com/downloads/loader/`, checks the package's published hash and every installed file's hash, and keeps your Loader settings. Loader 0.4.0-net11-preview cannot be installed by Manager 0.3.0; use 0.4.1 or later. The 0.2.0 files request an old GitHub address that is no longer available. See [troubleshooting](docs/TROUBLESHOOTING.md#loader-install-says-the-manifest-is-unavailable) if the Loader page reports an error.
+**Loader & console** installs and repairs [Modstoke Loader 0.4.1-net11-preview](https://modstoke.com/releases/#loader-0-4-1-net11-preview), a preview for .NET 11. The Manager reads its release manifest from [modstoke.com](https://modstoke.com/releases/loader/latest/OpenACAILoader.manifest.json), downloads the package from `modstoke.com/downloads/loader/`, checks the package's published hash and every installed file's hash, and keeps your Loader settings. Loader 0.4.0-net11-preview cannot be installed by Manager 0.3.0; use 0.4.1 or later. The 0.2.0 files request an old GitHub address that is no longer available. See [troubleshooting](docs/TROUBLESHOOTING.md#loader-install-says-the-manifest-is-unavailable) if the Loader page reports an error.
 
 Sign in with your Nexus Mods account through your browser. The Manager uses Nexus's OAuth sign-in with PKCE and never asks for a personal API key. See the [Nexus integration notes](docs/NEXUS_API_REVIEW.md) for account handling and the OAuth registration.
 
@@ -67,4 +77,4 @@ The Svelte frontend lives in `src/`, and the Rust/Tauri backend in `src-tauri/`.
 
 OpenACAI-authored Manager changes are licensed under [GPL-3.0-or-later](https://github.com/desertofunknown/modstoke-manager/blob/openacai-tauri2-svelte5-shell/LICENSE). The RedManager source retains its [Apache-2.0 license](https://github.com/desertofunknown/modstoke-manager/blob/openacai-tauri2-svelte5-shell/LICENSES/Apache-2.0.txt). See the [third-party notices](https://github.com/desertofunknown/modstoke-manager/blob/openacai-tauri2-svelte5-shell/THIRD_PARTY_NOTICES.md) and [upstream lineage](https://github.com/desertofunknown/modstoke-manager/blob/openacai-tauri2-svelte5-shell/UPSTREAMS.md) for other components.
 
-The Manager ships no Sons of the Forest art. Its Sons of the Forest skin reads the menu frame and title screen backdrop, which belong to Endnight Games, and the game's copy of Google's Roboto font from your own installation, and keeps them only in your local app data. Modstoke Manager is independent and is not endorsed by Endnight Games.
+The Manager ships no game's art. It shows the covers and logos Steam keeps on your PC. Its Sons of the Forest skin reads the menu frame and title screen backdrop, which belong to Endnight Games, and the game's copy of Google's Roboto font from your own installation, and keeps them only in your local app data. Modstoke Manager is independent and is not affiliated with or endorsed by Endnight Games, Landfall or Eversim.

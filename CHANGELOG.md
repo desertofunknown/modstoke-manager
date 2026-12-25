@@ -1,6 +1,30 @@
 # Changelog
 
-- Unreleased
+- 0.4.0
+    - Give every game its own workspace. A bar on the left switches between the library, the games found on the PC (Ctrl+1 to Ctrl+9) and the Manager's settings (Ctrl+0 opens the library). Each workspace takes on its game's colors and has the pages that game needs, and the Manager reopens where it was closed. The Sons of the Forest pages are all there, with Loaders renamed to Loader & console.
+    - Find Sons of the Forest, ROUNDS and Geo-Political Simulator 5 through Steam, in any of its library folders. The library shows when each was last played, how many mods are on, whether it's running and whether Steam has an update waiting. A copy Steam doesn't list can be chosen by hand.
+    - Show each game's cover and logo from the pictures Steam keeps on the PC, or our own emblem without them. The Manager ships none.
+    - Support Geo-Political Simulator 5 with Modstoke Loader: install the loader and mods from a ZIP, drag mods into load order, turn them on and off, change their settings, follow the loader's log and find crash reports. A mod that won't load says why.
+    - Find the 2026 and 2027 Editions of Geo-Political Simulator too. A switch in the workspace changes between the editions, and each keeps its own mods, settings, store and No Install folder. An edition that is in the Steam library but not on the PC can be installed from there, and one Steam is downloading shows how far it is. The loader and mods only go into the editions and versions they are made for; if there is no loader for one yet, or an update left the installed loader behind, the workspace says so.
+    - Give ROUNDS and Geo-Political Simulator 5 their own Modstoke store. It installs and updates the loader and mods with what they need, downloads only files that aren't there yet, and shows how many updates wait. A copy installed by hand is replaced only when asked and is backed up first, settings and load order stay, and an install that was cut short is undone the next time. Mods that modstoke.com presents before their release are listed as in development. See docs/GAME_STORES.md.
+    - Download store files from files.modstoke.com, and from modstoke.com when that can't be reached. A download that broke off at one continues at the other. Up to 16 files download at once, four of them large ones, which makes installs of many small files several times faster.
+    - Add a live console for Geo-Political Simulator 5: what the loader and the mods write as it happens, and commands with completion, usage hints and history. Commands that can't be undone ask first. Without a running game it shows the last log.
+    - Ask in the Manager's own dialogs instead of Windows message boxes.
+    - Support ROUNDS: turn BepInEx 5 mods on and off, add one from its DLL or remove it, follow BepInEx's log, and start ROUNDS with or without mods.
+    - Offer No Install for all games: the loader and mods move into a folder of their own and back. The Manager carries modstoke-run for this, the portable copy too.
+    - Move mods removed from ROUNDS and Geo-Political Simulator 5 to the Recycle Bin.
+    - Update the Manager from the Modstoke store. When the store channel has a newer Manager, the title bar offers it; nothing updates on its own, and Update waits until the Manager isn't busy. The download must match its SHA-256, be signed by OpenACAI Inc and carry the version the store lists before anything changes. An installed Manager runs the new setup, which reopens it; a portable one swaps its exe and puts the old one back if the new one doesn't start. See docs/UPDATES.md.
+    - Start on the stable store channel. Testers choose test once, and the Manager remembers the choice.
+    - Built with the launcher and native host from modstoke-loader commit `c7aa983b5e2216ec44bcbcb3419d6cf0d9f36834`.
+
+- 0.3.1
+    - Add the Modstoke store to the Loaders page. Pick a channel (test by default), check it against the installation, then install or update Modstoke Loader and the Modstoke mods from modstoke.com in one step, or one mod with what it requires. Only files that changed are downloaded, each is checked against its SHA-256 first, the mods install as one pack with one recovery point, and settings and mods the store doesn't list are left alone. A Loader installed from the store is only updated from the store.
+    - Update the store's own copies when it rebuilds them under the same version, and offer to replace copies of the Loader and mods installed without the Manager: they are backed up to a dated folder first, and their settings carry over. Disabled mods are enabled only when asked.
+    - Download four store files at once, and keep going through dropped connections: each file is tried again up to five times, continuing where it stopped.
+    - Install a whole store channel in seconds rather than many minutes: each package's checks no longer read every installed file again, and the mods' archives are built and checked four at a time. `store-install` reports how long each part took.
+    - Keep Modstoke Virginia's `assets` folder when a copy installed without the Manager is replaced.
+    - Add `store-check` and `store-install` to `modstoke-native`, including a local copy of a channel for testing.
+    - Install native mods of up to 2 GiB (4 GiB unpacked), and packs of up to 16 GiB.
     - Install Loader packages whose own file list leaves out the Loader's descriptor, as Loader 0.4.0-net11-preview does. The whole package is still checked against the release's published hash first.
     - Name modstoke.com, not GitHub, as the source of the Loader release a file check used.
     - Add `modstoke-native`, a command-line tool for hosted dedicated servers that lists, checks, installs, updates, removes, enables, disables and rolls back native and RedLoader mods, and queues changes while the server runs. It prints one JSON result per command and builds for Windows and as a static Linux binary. See docs/NATIVE_CLI.md.

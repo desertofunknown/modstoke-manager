@@ -8,7 +8,7 @@ Select **Add** and choose the game's `SonsOfTheForest.exe`, not a Steam shortcut
 
 ## Loader install says the manifest is unavailable
 
-The loader install on the **Loaders** page, **Check files** and **Update / Repair** (labelled **Verify / Repair** until a check finds a problem) all use a [fixed release manifest on modstoke.com](https://modstoke.com/releases/loader/latest/OpenACAILoader.manifest.json). The current release is [Loader 0.4.1-net11-preview](https://modstoke.com/releases/#loader-0-4-1-net11-preview). If the manifest is unavailable, check that the PC can reach modstoke.com, then try again. If an earlier check cached a manifest, the Manager may show cached status, but it still needs to reach modstoke.com to download a repair. The 0.2.0 files still request the old GitHub release address, which is no longer available.
+The loader install on the **Loader & console** page, **Check files** and **Update / Repair** (labelled **Verify / Repair** until a check finds a problem) all use a [fixed release manifest on modstoke.com](https://modstoke.com/releases/loader/latest/OpenACAILoader.manifest.json). The current release is [Loader 0.4.1-net11-preview](https://modstoke.com/releases/#loader-0-4-1-net11-preview). If the manifest is unavailable, check that the PC can reach modstoke.com, then try again. If an earlier check cached a manifest, the Manager may show cached status, but it still needs to reach modstoke.com to download a repair. The 0.2.0 files still request the old GitHub release address, which is no longer available.
 
 If the install stops with "is absent from its file manifest", the release is Loader 0.4.0-net11-preview, which Manager 0.3.0 cannot install. Loader 0.4.1 and later install normally.
 

@@ -2,7 +2,7 @@
     import { createEventDispatcher, onDestroy, onMount } from "svelte";
     import { get } from "svelte/store";
     import { dirname } from "@tauri-apps/api/path";
-    import { confirm } from "@tauri-apps/plugin-dialog";
+    import { confirm } from "../lib/dialog";
     import { openFolder } from "../lib/utils";
     import LucideSearch from "~icons/lucide/search";
     import LucideRefreshCw from "~icons/lucide/refresh-cw";

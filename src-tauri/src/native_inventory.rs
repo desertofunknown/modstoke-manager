@@ -60,8 +60,8 @@ pub(crate) fn read_inventory(game_root: &str) -> Result<NativeInventory, String>
     let root = fs::canonicalize(selected)
         .map_err(|error| format!("Could not resolve the game folder: {error}"))?;
     validate_directory(&root)?;
-    if !validate_target(&root, Path::new("SonsOfTheForest.exe"))?
-        && !validate_target(&root, Path::new("SonsOfTheForestDS.exe"))?
+    if !crate::modstoke_home::has_game(&root, "SonsOfTheForest.exe")?
+        && !crate::modstoke_home::has_game(&root, "SonsOfTheForestDS.exe")?
     {
         return Err("Select a Sons of the Forest game or dedicated server folder containing its executable.".into());
     }

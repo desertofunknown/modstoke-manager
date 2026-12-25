@@ -8,6 +8,8 @@ export type LoaderConsoleCommand = {
     enabled: boolean;
     requiresConfirmation: boolean;
     acceptsArguments: boolean;
+    /** What to write after the name. Empty when the loader doesn't say it. */
+    arguments: string;
 };
 
 export type LoaderConsoleSnapshot = {

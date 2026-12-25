@@ -1,7 +1,7 @@
 <script lang="ts">
     import { createEventDispatcher, onDestroy } from "svelte";
     import { get } from "svelte/store";
-    import { open } from "@tauri-apps/plugin-dialog";
+    import { open } from "../dialog";
     import { selectedInstallation } from "../installationProfiles";
     import { processing, processName } from "../store";
     import type { ProfileState } from "../mods/modProfile";

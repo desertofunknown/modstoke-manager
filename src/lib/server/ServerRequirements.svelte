@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onDestroy } from "svelte";
     import { get } from "svelte/store";
-    import { save } from "@tauri-apps/plugin-dialog";
+    import { save } from "../dialog";
     import { writeTextFile } from "@tauri-apps/plugin-fs";
     import { processing } from "../store";
     import type { InspectedInstallation } from "../installationProfiles";

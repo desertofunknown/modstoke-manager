@@ -10,23 +10,35 @@ mod client_admission;
 #[cfg(feature = "app")]
 mod downloads;
 #[cfg(feature = "app")]
+mod game_log;
+#[cfg(feature = "app")]
 mod game_skin;
+#[cfg(feature = "app")]
+mod game_store;
+#[cfg(feature = "app")]
+mod games;
+#[cfg(feature = "app")]
+mod gps5;
 mod hashing;
 pub mod headless;
 #[cfg(feature = "app")]
 mod installation_profiles;
 #[cfg(feature = "app")]
 mod loader_console;
-#[cfg(feature = "app")]
 mod loader_package;
+#[cfg(feature = "app")]
+mod manager_update;
 mod mod_profile;
 mod mod_update;
+mod modstoke_home;
 mod native_inventory;
 mod native_root;
 #[cfg(feature = "app")]
 mod nexus;
 #[cfg(feature = "app")]
 mod nexus_auth;
+#[cfg(feature = "app")]
+mod rounds;
 mod safe_fs;
 #[cfg(feature = "app")]
 mod server;
@@ -80,6 +92,7 @@ fn fit_to_monitor(window: &tauri::WebviewWindow) -> tauri::Result<()> {
 
 #[cfg(feature = "app")]
 pub fn run() {
+    manager_update::finish_update();
     // Libraries loaded later by name follow the same rule as the exe's own imports.
     unsafe {
         use windows::Win32::System::LibraryLoader::{
@@ -134,6 +147,7 @@ pub fn run() {
             }
         })
         .register_asynchronous_uri_scheme_protocol("gameskin", game_skin::serve)
+        .register_asynchronous_uri_scheme_protocol("gameart", games::serve_art)
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_http::init())
@@ -147,6 +161,11 @@ pub fn run() {
             unzip_handler,
             downloads::download_to_cache,
             steam::launch_game_through_steam,
+            modstoke_home::read_modstoke_home,
+            modstoke_home::move_modstoke_home,
+            modstoke_home::move_modstoke_back,
+            modstoke_home::launch_game_from_home,
+            modstoke_home::loader_file_sha256,
             system::open_folder,
             mod_profile::read_mod_profile,
             mod_profile::check_player_launch_ready,
@@ -160,10 +179,39 @@ pub fn run() {
             mod_profile::native_pack::prepare_native_pack,
             mod_profile::native_pack_install::inspect_native_pack_install,
             mod_profile::native_pack_install::install_native_pack,
+            mod_profile::store::check_store,
+            mod_profile::store::install_store,
+            mod_profile::store::store_loader_channel,
+            manager_update::check_manager_update,
+            manager_update::update_manager,
             installation_profiles::read_installation_profiles,
             installation_profiles::inspect_installation_target,
             installation_profiles::write_installation_profiles,
             native_inventory::read_native_mod_inventory,
+            games::read_games,
+            games::read_running_games,
+            games::set_game_location,
+            games::install_game,
+            game_log::read_game_log,
+            game_log::read_game_console,
+            game_log::submit_game_command,
+            game_store::read_game_store,
+            game_store::install_from_store,
+            game_store::remove_from_store,
+            gps5::read_gps5,
+            gps5::set_gps5_mods,
+            gps5::remove_gps5_mod,
+            gps5::install_gps5_package,
+            gps5::read_gps5_settings,
+            gps5::set_gps5_setting,
+            gps5::move_gps5_mods,
+            gps5::launch_gps5,
+            rounds::read_rounds,
+            rounds::set_rounds_mod,
+            rounds::add_rounds_mod,
+            rounds::remove_rounds_mod,
+            rounds::move_rounds_mods,
+            rounds::launch_rounds,
             server::requirements::parse_server_requirements,
             client_admission::read_client_admission,
             client_admission::write_client_admission,

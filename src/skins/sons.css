@@ -12,6 +12,9 @@ main[data-skin="sons"] {
     --surface-raised: rgba(40, 43, 49, 0.86);
     --titlebar-surface: transparent;
     --sidebar-surface: rgba(0, 0, 0, 0.42);
+    --sidebar-foot: #060708;
+    --rail-surface: rgba(0, 0, 0, 0.3);
+    --rail-base: #060708;
     background: transparent;
     border: 0;
     border-radius: 0;

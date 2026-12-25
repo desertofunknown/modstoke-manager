@@ -2,6 +2,7 @@
 //! without the Manager's window. Every command answers with one JSON envelope (docs/NATIVE_CLI.md).
 use crate::hashing::sha256_hex;
 use crate::mod_profile::native_cli::{self, Violation};
+use crate::mod_profile::store::{self, StoreIndex};
 use crate::safe_fs::hash_file;
 use crate::{mod_update, native_inventory, native_root, safe_fs};
 use serde_json::{json, Map, Value};
@@ -22,17 +23,51 @@ const KEPT_ARCHIVES: usize = 3;
 
 pub enum Command {
     Inventory,
-    Inspect { zip: String, sha256: String },
-    Install { zip: String, sha256: String },
-    Remove { id: String },
-    Enable { id: String },
-    Disable { id: String },
-    Rollback { id: String, to: Option<String> },
+    Inspect {
+        zip: String,
+        sha256: String,
+    },
+    Install {
+        zip: String,
+        sha256: String,
+    },
+    Remove {
+        id: String,
+    },
+    Enable {
+        id: String,
+    },
+    Disable {
+        id: String,
+    },
+    Rollback {
+        id: String,
+        to: Option<String>,
+    },
     Queue(Box<Command>),
     Apply,
-    Cancel { request: Option<String> },
+    Cancel {
+        request: Option<String>,
+    },
     Recover,
     Status,
+    StoreCheck {
+        channel: String,
+        mirror: Option<StoreMirror>,
+    },
+    StoreInstall {
+        channel: String,
+        mirror: Option<StoreMirror>,
+        id: Option<String>,
+        // Back up and replace copies installed without the Manager, and enable disabled channel mods.
+        replace_unmanaged: bool,
+    },
+}
+
+// A copy of a store channel on disk: its index.json and a folder of blobs named by SHA-256.
+pub struct StoreMirror {
+    pub index: String,
+    pub blobs: String,
 }
 
 impl Command {
@@ -50,6 +85,8 @@ impl Command {
             Command::Cancel { .. } => "cancel",
             Command::Recover => "recover",
             Command::Status => "status",
+            Command::StoreCheck { .. } => "store-check",
+            Command::StoreInstall { .. } => "store-install",
         }
     }
 }
@@ -197,7 +234,7 @@ fn exit_code(code: &str) -> i32 {
     match code {
         "server-running" | "server-state-unknown" => 3,
         "busy" => 4,
-        "internal" => 1,
+        "internal" | "network" => 1,
         _ => 2,
     }
 }
@@ -464,6 +501,35 @@ fn dispatch(context: &mut Context, command: Command) -> Done {
             let _lock = lock(&context.root)?;
             rehome(&context.root)?;
             Ok(json!({ "recovered": recover_locked(context)? }))
+        }
+        Command::StoreCheck { channel, mirror } => {
+            let (index, blobs) = store_index(&channel, mirror.as_ref())?;
+            store::check(&context.root, &index, &blobs)
+                .map_err(Failure::from_message)
+                .and_then(to_value)
+        }
+        Command::StoreInstall {
+            channel,
+            mirror,
+            id,
+            replace_unmanaged,
+        } => {
+            let (index, blobs) = store_index(&channel, mirror.as_ref())?;
+            context.require_stopped()?;
+            let _lock = lock(&context.root)?;
+            prepare_change(&context.root)?;
+            let choices = store::Choices {
+                replace_unmanaged,
+                enable_disabled: replace_unmanaged,
+            };
+            store_install_locked(
+                context,
+                &index,
+                &blobs,
+                mirror.is_none(),
+                id.as_deref(),
+                choices,
+            )
         }
     }
 }
@@ -2437,6 +2503,245 @@ fn set_redloader_enabled(
     Ok(true)
 }
 
+// ---- the Modstoke store ----
+
+// The channel's index and the folder its blobs are read from: a local mirror, or the store over HTTPS with blobs
+// cached between runs.
+fn store_index(
+    channel: &str,
+    mirror: Option<&StoreMirror>,
+) -> Result<(StoreIndex, PathBuf), Failure> {
+    store::validate_channel(channel)
+        .map_err(|message| Failure::new("invalid-arguments", message))?;
+    let (bytes, blobs) = match mirror {
+        Some(mirror) => {
+            let size = fs::metadata(&mirror.index)
+                .map_err(|error| {
+                    Failure::new("io", format!("Cannot read {}: {error}", mirror.index))
+                })?
+                .len();
+            if size > store::MAX_INDEX_BYTES {
+                return Err(Failure::new(
+                    "invalid-index",
+                    "The store index exceeds 16 MiB.",
+                ));
+            }
+            let bytes = fs::read(&mirror.index).map_err(|error| {
+                Failure::new("io", format!("Cannot read {}: {error}", mirror.index))
+            })?;
+            if !Path::new(&mirror.blobs).is_dir() {
+                return Err(Failure::new(
+                    "invalid-arguments",
+                    format!("{} is not a folder.", mirror.blobs),
+                ));
+            }
+            (bytes, PathBuf::from(&mirror.blobs))
+        }
+        None => {
+            let url = format!("{}{channel}/index.json", store::STORE_URL);
+            let limit = store::MAX_INDEX_BYTES.to_string();
+            let fetch = || {
+                curl(&[
+                    "--max-filesize",
+                    &limit,
+                    "--header",
+                    "Cache-Control: no-cache",
+                    &url,
+                ])
+            };
+            let mut fetched = fetch();
+            for delay in store::RETRY_DELAYS {
+                match &fetched {
+                    Err(failure) if !failure.message.contains("error: 404") => {
+                        std::thread::sleep(delay);
+                        fetched = fetch();
+                    }
+                    _ => break,
+                }
+            }
+            let bytes =
+                fetched.map_err(|failure| match failure.message.contains("error: 404") {
+                    true => Failure::new(
+                        "network",
+                        format!("The Modstoke store has no {channel} channel."),
+                    ),
+                    false => failure,
+                })?;
+            (bytes, store_cache()?)
+        }
+    };
+    let index = store::parse_index(&bytes, Some(channel))
+        .map_err(|message| Failure::new("invalid-index", message))?;
+    Ok((index, blobs))
+}
+
+fn store_install_locked(
+    context: &mut Context,
+    index: &StoreIndex,
+    blobs: &Path,
+    download: bool,
+    only: Option<&str>,
+    choices: store::Choices,
+) -> Done {
+    let root = context.root.clone();
+    let started = std::time::Instant::now();
+    let mut downloaded = (0, 0u64);
+    if download {
+        let missing = store::missing_blobs(&root, index, blobs, only, choices)
+            .map_err(Failure::from_message)?;
+        downloaded = store::download_all(
+            &missing,
+            &store::RETRY_DELAYS,
+            &|sha256, size, _| fetch_blob(store::STORE_URL, sha256, size, blobs),
+            &mut |_, bytes, total| {
+                context.progress("download", bytes as usize, total as usize, None)
+            },
+        )
+        .map_err(|message| Failure::new("network", message))?;
+    }
+    let fetching = started.elapsed();
+    let backups = native_data("store-backups", false)?;
+    let stopped = context.stopped_check();
+    let mut installed = store::install_locked(
+        &root,
+        index,
+        blobs,
+        only,
+        choices,
+        &backups,
+        &stopped,
+        &mut |phase, done, total, item| {
+            context.progress(phase, done as usize, total as usize, item)
+        },
+    )
+    .map_err(Failure::from_message)?;
+    installed.duration_ms.download = fetching.as_millis() as u64;
+    installed.duration_ms.total = started.elapsed().as_millis() as u64;
+    let mut result = to_value(installed)?;
+    result["downloaded"] = json!({ "blobs": downloaded.0, "bytes": downloaded.1 });
+    Ok(result)
+}
+
+fn to_value(value: impl serde::Serialize) -> Done {
+    serde_json::to_value(value).map_err(|error| Failure::new("internal", error.to_string()))
+}
+
+// Tests serve the store over plain HTTP on this machine.
+const PROTOCOLS: &str = if cfg!(test) { "=http,https" } else { "=https" };
+
+// HTTPS through the system's curl, which Windows 10 and later and most Linux hosts include. No redirects: the index
+// and blobs come from modstoke.com itself.
+fn curl(arguments: &[&str]) -> Result<Vec<u8>, Failure> {
+    let output = std::process::Command::new("curl")
+        .args([
+            "--fail",
+            "--silent",
+            "--show-error",
+            "--proto",
+            PROTOCOLS,
+            "--max-redirs",
+            "0",
+        ])
+        .args([
+            "--connect-timeout",
+            "15",
+            "--speed-limit",
+            "1",
+            "--speed-time",
+            "60",
+        ])
+        .args(arguments)
+        .output()
+        .map_err(|error| {
+            Failure::new(
+                "network",
+                format!("Could not run curl to reach the Modstoke store: {error}"),
+            )
+        })?;
+    if !output.status.success() {
+        return Err(Failure::new(
+            "network",
+            format!(
+                "The Modstoke store could not be reached: {}",
+                String::from_utf8_lossy(&output.stderr).trim()
+            ),
+        ));
+    }
+    Ok(output.stdout)
+}
+
+// Saves one blob under its SHA-256 once its bytes have that hash. A partial copy an earlier try left is continued;
+// download_all tries again when this fails.
+fn fetch_blob(base: &str, sha256: &str, size: u64, folder: &Path) -> Result<(), String> {
+    let saved = folder.join(sha256);
+    if hash_file(&saved).is_ok_and(|actual| actual == sha256) {
+        return Ok(());
+    }
+    let partial = folder.join(format!("{sha256}.part"));
+    let output = partial.to_string_lossy().into_owned();
+    let url = format!("{base}blobs/{sha256}");
+    let limit = size.to_string();
+    let mut have = fs::metadata(&partial)
+        .map(|metadata| metadata.len())
+        .unwrap_or(0);
+    if have > size {
+        let _ = fs::remove_file(&partial);
+        have = 0;
+    }
+    // An empty file needs no download.
+    if size == 0 {
+        fs::File::create(&partial).map_err(|error| error.to_string())?;
+    } else if have < size {
+        let mut arguments = vec!["--max-filesize", &limit, "--output", &output, &url];
+        if have > 0 {
+            arguments.splice(0..0, ["--continue-at", "-"]);
+        }
+        if let Err(failure) = curl(&arguments) {
+            // A server that can't continue this copy gets asked for all of it next time.
+            if have > 0 && (failure.message.contains("(33)") || failure.message.contains("416")) {
+                let _ = fs::remove_file(&partial);
+            }
+            return Err(failure.message);
+        }
+    }
+    let matches = fs::metadata(&partial).is_ok_and(|metadata| metadata.len() == size)
+        && hash_file(&partial).is_ok_and(|actual| actual == sha256);
+    if !matches {
+        let _ = fs::remove_file(&partial);
+        return Err(format!(
+            "The store's copy of {sha256} does not match its SHA-256 and was discarded."
+        ));
+    }
+    safe_fs::durable_rename(&partial, &saved, saved.exists())
+}
+
+// Blobs are kept between runs so an update downloads only what changed. Every blob is checked against its SHA-256
+// before use, so a shared cache folder can't change what is installed.
+fn store_cache() -> Result<PathBuf, Failure> {
+    native_data("store", true)
+}
+
+// A folder of modstoke-native's under LOCALAPPDATA, or else the XDG cache or data folder.
+fn native_data(name: &str, cache: bool) -> Result<PathBuf, Failure> {
+    let (xdg, fallback) = match cache {
+        true => ("XDG_CACHE_HOME", ".cache"),
+        false => ("XDG_DATA_HOME", ".local/share"),
+    };
+    let base = std::env::var_os("LOCALAPPDATA")
+        .or_else(|| std::env::var_os(xdg))
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(fallback)))
+        .ok_or_else(|| {
+            Failure::new(
+                "io",
+                format!("No folder for {name}: set LOCALAPPDATA, {xdg} or HOME."),
+            )
+        })?;
+    let folder = base.join("modstoke-native").join(name);
+    fs::create_dir_all(&folder).map_err(|error| Failure::new("io", error.to_string()))?;
+    Ok(folder)
+}
+
 // ---- inventory and status ----
 
 fn status(context: &mut Context) -> Done {
@@ -3121,7 +3426,7 @@ fn copy_file(source: &Path, destination: &Path) -> Result<(), Failure> {
     })
 }
 
-fn now_iso() -> String {
+pub(crate) fn now_iso() -> String {
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default();
@@ -3133,7 +3438,7 @@ fn now_iso() -> String {
 }
 
 // 2026-11-05T14:02:11.482Z -> 20261105T140211482Z, so file names sort by time.
-fn compact(iso: &str) -> String {
+pub(crate) fn compact(iso: &str) -> String {
     iso.chars()
         .filter(|character| !"-:.".contains(*character))
         .collect()
@@ -3279,5 +3584,121 @@ mod tests {
             );
         }
         assert!(loader_requirement("example", "0.4.2", None).is_none());
+    }
+
+    // Serves `files` over HTTP on this machine, one request at a time, with Range support. The first responses for a
+    // name in `cuts` stop halfway, as a dropped connection does. Each request is logged as "<path> <first byte>".
+    fn flaky_store(
+        files: HashMap<String, Vec<u8>>,
+        mut cuts: HashMap<String, usize>,
+    ) -> (String, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
+        use std::io::Write;
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}/", listener.local_addr().unwrap());
+        let log = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let requests = log.clone();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut stream) = stream else {
+                    continue;
+                };
+                let mut head = Vec::new();
+                let mut byte = [0u8];
+                while !head.ends_with(b"\r\n\r\n") && stream.read(&mut byte).unwrap_or(0) == 1 {
+                    head.push(byte[0]);
+                }
+                let head = String::from_utf8_lossy(&head).to_ascii_lowercase();
+                let path = head.split_whitespace().nth(1).unwrap_or_default();
+                let name = path.trim_start_matches("/blobs/").to_owned();
+                let from: usize = head
+                    .lines()
+                    .find_map(|line| line.strip_prefix("range: bytes="))
+                    .and_then(|range| range.trim().trim_end_matches('-').parse().ok())
+                    .unwrap_or(0);
+                log.lock().unwrap().push(format!("{name} {from}"));
+                let Some(body) = files.get(&name) else {
+                    let _ = stream.write_all(
+                        b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                    );
+                    continue;
+                };
+                let rest = &body[from..];
+                let status = match from {
+                    0 => "200 OK".to_owned(),
+                    _ => format!(
+                        "206 Partial Content\r\nContent-Range: bytes {from}-{}/{}",
+                        body.len() - 1,
+                        body.len()
+                    ),
+                };
+                let _ = write!(
+                    stream,
+                    "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    rest.len()
+                );
+                let cut = cuts.get_mut(&name).filter(|left| **left > 0);
+                let sent = match cut {
+                    Some(left) => {
+                        *left -= 1;
+                        &rest[..rest.len() / 2]
+                    }
+                    None => rest,
+                };
+                let _ = stream.write_all(sent);
+            }
+        });
+        (base, requests)
+    }
+
+    #[test]
+    fn store_downloads_continue_after_dropped_connections() {
+        let files: HashMap<String, Vec<u8>> = (1..=5u8)
+            .map(|number| {
+                let bytes = vec![number; 4000 * usize::from(number)];
+                (sha256_hex(&bytes), bytes)
+            })
+            .collect();
+        let mut files = files;
+        files.insert(sha256_hex(b""), Vec::new());
+        let dropped = sha256_hex(&[1u8; 4000]);
+        let (base, requests) = flaky_store(files.clone(), HashMap::from([(dropped.clone(), 2)]));
+        let folder = tempfile::tempdir().unwrap();
+        let mut missing: Vec<(String, u64)> = files
+            .iter()
+            .map(|(sha256, bytes)| (sha256.clone(), bytes.len() as u64))
+            .collect();
+        let fetch = |sha256: &str, size: u64, _: &mut (dyn FnMut(u64) + Send)| {
+            fetch_blob(&base, sha256, size, folder.path())
+        };
+        let fetched =
+            store::download_all(&missing, &[Duration::ZERO; 5], &fetch, &mut |_, _, _| {}).unwrap();
+        assert_eq!(fetched, (6, 60_000));
+        for (sha256, bytes) in &files {
+            assert_eq!(&fs::read(folder.path().join(sha256)).unwrap(), bytes);
+        }
+        // The dropped copy was continued where each try stopped, not started over.
+        let asked: Vec<String> = requests
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|line| line.starts_with(&dropped))
+            .cloned()
+            .collect();
+        assert_eq!(
+            asked,
+            [
+                format!("{dropped} 0"),
+                format!("{dropped} 2000"),
+                format!("{dropped} 3000")
+            ]
+        );
+
+        // A blob the store doesn't have fails after its retries, and the error says what is kept.
+        missing.push(("0".repeat(64), 10));
+        let error = store::download_all(&missing, &[Duration::ZERO; 5], &fetch, &mut |_, _, _| {})
+            .err()
+            .unwrap();
+        assert!(error.contains("Downloaded 6 of 7 files"), "{error}");
+        assert!(error.contains("failed 6 times"), "{error}");
     }
 }

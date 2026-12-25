@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onDestroy } from "svelte";
     import { get } from "svelte/store";
-    import { open as chooseFolder } from "@tauri-apps/plugin-dialog";
+    import { open as chooseFolder } from "../dialog";
     import { processing, processName } from "../store";
     import { selectedInstallation, type InspectedInstallation } from "../installationProfiles";
     import { readServerLaunch, type ServerLaunchState } from "./serverLaunch";

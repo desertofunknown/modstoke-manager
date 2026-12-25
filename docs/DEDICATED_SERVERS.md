@@ -141,8 +141,8 @@ the server's own window print their results there and in the Loader log
 instead. Admin treats commands from this console as coming from the host. The
 console needs the server to be running with Modstoke Loader, and connects only
 to the server process started from this installation. When the server stops,
-its last output stays until it starts again. The Loaders page has the same
-console for a running game.
+its last output stays until it starts again. The Loader & console
+page has the same console for a running game.
 
 ## Staff permissions
 

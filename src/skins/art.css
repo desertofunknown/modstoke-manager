@@ -1,0 +1,23 @@
+/* The colours of a game's own artwork, from Steam's copy of it, behind darker panels. */
+main[data-skin="art"] {
+    --surface-panel: rgba(20, 23, 30, 0.8);
+    --surface-raised: rgba(42, 48, 60, 0.78);
+    --sidebar-surface: rgba(11, 13, 18, 0.62);
+    --sidebar-foot: #10131a;
+    --titlebar-surface: rgba(8, 10, 13, 0.7);
+    --rail-surface: rgba(8, 10, 13, 0.78);
+    isolation: isolate;
+}
+
+main[data-skin="art"]::before {
+    content: "";
+    position: absolute;
+    inset: -60px;
+    z-index: -1;
+    pointer-events: none;
+    background:
+        linear-gradient(180deg, rgba(16, 18, 23, 0.5), rgba(16, 18, 23, 0.86) 70%),
+        var(--game-backdrop, none) center / cover;
+    filter: blur(46px) saturate(1.25);
+    opacity: 0.42;
+}

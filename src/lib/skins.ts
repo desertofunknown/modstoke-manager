@@ -1,23 +1,24 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { derived, get, writable } from "svelte/store";
+import type { GameId } from "./games";
 import { installationProfiles, profilesReady, type InstallationRegistryState } from "./installationProfiles";
 
-export type Skin = "modstoke" | "sons";
-export type SkinChoice = "game" | Skin;
+// "art" takes the colours of the game's artwork; "sons" is the frame from Sons of the Forest's own menus.
+export type Skin = "modstoke" | "sons" | "art";
+export type SkinChoice = "game" | "modstoke" | "sons";
 
 export const SKIN_CHOICES: { id: SkinChoice; label: string; description: string }[] = [
-    { id: "game", label: "Match the game", description: "Use the skin made for the game you're managing." },
-    { id: "modstoke", label: "Modstoke", description: "Plain dark panels." },
+    { id: "game", label: "Match the game", description: "Each workspace takes on the look of its game." },
+    { id: "modstoke", label: "Modstoke", description: "The same plain dark panels for every game." },
     {
         id: "sons",
         label: "Sons of the Forest",
-        description: "The ragged frame and title screen backdrop from the game's menus, read from your game files."
+        description:
+            "The ragged frame and title screen backdrop from the game's menus everywhere, read from your game files."
     }
 ];
 
 const SKIN_KEY = "openacai-manager-skin";
-// Sons of the Forest is the only game the Manager handles so far.
-const GAME_SKIN: Skin = "sons";
 
 function savedChoice(): SkinChoice {
     const saved = localStorage.getItem(SKIN_KEY);
@@ -52,8 +53,10 @@ function rememberedSkin(): RememberedSkin | null {
     }
 }
 
-export function resolveSkin(choice: SkinChoice, status: GameSkinState["status"]): Skin {
-    const skin = choice === "game" ? GAME_SKIN : choice;
+/** The skin for a game's workspace, or for the Manager's own pages when `game` is undefined. */
+export function resolveSkin(choice: SkinChoice, status: GameSkinState["status"], game: GameId | undefined): Skin {
+    const ownSkin: Skin = game === "sons" ? "sons" : game ? "art" : "modstoke";
+    const skin = choice === "game" ? ownSkin : choice;
     if (skin !== "sons" || status === "ready") return skin;
     // Without the game's files there is no frame to draw. A launch that read them last time keeps
     // the Sons skin while they are checked, rather than switching skins once they are.

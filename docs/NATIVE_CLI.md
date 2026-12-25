@@ -41,7 +41,7 @@ modstoke-native <command> --root <server-root> [options]
 
 stdout carries exactly one JSON object, UTF-8 on one line. stderr is for logs and, with `--progress ndjson`, one `{"phase":"verify|stage|commit|apply","done":n,"total":n,"file":"optional"}` line per step. `apply` lines count queued requests and name each request's mod.
 
-Exit codes: `0` ok, `1` internal error, `2` refused, `3` server running or state unknown, `4` busy.
+Exit codes: `0` ok, `1` internal or network error, `2` refused, `3` server running or state unknown, `4` busy.
 
 `--help`, `-h`, `help` and `--version` print plain text, and only as the first argument; so does running the tool with no arguments. Errors in the arguments still give an envelope, with `command` set to the first word that is not an option and `requestId` only when it is valid.
 
@@ -294,6 +294,33 @@ Needs the server stopped. It finishes or restores a file change a crash interrup
 ### status
 
 Read-only. Returns `{ "serverState", "hostStatusUpdatedAt", "modsFolder", "pending": [] }`.
+
+### store-check [--channel <name>]
+
+Read-only. Compares a Modstoke store channel (`test` by default) with the folder. `--installation` is accepted in place of `--root`. `result` is the check the Manager's Modstoke store card shows:
+
+- `loader` and each of `mods`: `id`, `name`, `version`, `installed`, `status`, `reason`, `disabled`, `requires` (the IDs of the mods it requires), `files`, `size`, `download` (bytes not yet in the blob cache), `removes` (old files the update deletes), and for a copy installed without the Manager `replaces` (the folders or files replacing it takes away) and `backupBytes`.
+- `kept`: installed mods the channel doesn't have. The store never changes them.
+- `downloadBytes`, `totalBytes`, `indexSha256`, `published`, `notes` and `notices`.
+
+`status` is one of:
+
+- `new`, `update` or `current`.
+- `rebuilt`: the store installed this copy and now lists other files under the same version. It installs like an update.
+- `unmanaged`: installed without the Manager, such as a mod folder extracted by hand, or Loader files placed or changed by hand. It is replaced only with `--replace-unmanaged`.
+- `blocked`, with a `reason`: for example a Manager-installed mod the store didn't install whose files changed under the same version number, or files Vortex deployed.
+
+### store-install [--channel <name>] [--id <modId>] [--replace-unmanaged]
+
+Needs the server stopped. Downloads the blobs it doesn't have, checks each against its SHA-256, then installs the channel's Loader, then its new, updated and rebuilt mods in dependency order as one native pack with one recovery point. `--id` installs one mod and the mods it requires, and leaves the Loader alone. A mod that can't be installed stops the install only when something selected needs it; otherwise it is listed in `skipped`. Without `--replace-unmanaged`, a Loader installed without the Manager stops the install, and disabled mods are left as they are.
+
+`--replace-unmanaged` backs up copies installed without the Manager to a new dated folder in `modstoke-native/store-backups`, under `%LOCALAPPDATA%`, `$XDG_DATA_HOME` or `~/.local/share`, then installs the store's copies in their place. Their `config` and `userdata` folders and `.cfg` and `.ini` files carry over into the store's copy, as the Loader's own settings do, and so does Modstoke Virginia's `assets` folder, which the store never carries and no install replaces or removes. It also enables disabled mods of the channel. If the pack is refused before anything is installed, the copies and disabled mods are put back. If the install stops part way, each replaced copy whose mod wasn't installed yet goes back where it was.
+
+`result` adds `loader` (the version installed, or `null`), `mods`, `enabled`, `replaced`, `backup` (the backup folder, or `null`), `skipped`, `downloaded` (`{ "blobs", "bytes" }`), the `check` after the install and `durationMs`, how long each part took in milliseconds: `download` (finding and fetching missing blobs), `verify` (checking the installation and the cache, before and after), `build` (laying out each mod's ZIP from its blobs, checking each blob's SHA-256 as it is copied, then inspecting the ZIPs), `backup`, `install` (the Loader and the mods), `lock` (writing the profile and `Modstoke/store.json`) and `total`. Progress phases are `download`, `prepare`, `backup`, `loader` and `mods`.
+
+The store is read from `https://modstoke.com/store/<channel>/index.json` and `https://modstoke.com/store/blobs/<sha256>` through the system's `curl`, without following redirects. Up to 16 blobs download at once, at most four of them 4 MB or larger. A blob whose download fails is tried again after 1, 2, 4, 8 and 15 seconds, continuing its partial copy; the install fails only when a blob has failed six times, and says how many blobs finished. Blobs are kept in `modstoke-native/store` under `%LOCALAPPDATA%`, `$XDG_CACHE_HOME` or `~/.cache`, so running it again carries on. `--index <index.json> --blobs <folder>` reads a local copy of a channel instead and downloads nothing. Network failures answer `network`, and an index the format refuses `invalid-index`.
+
+What the store installed is recorded in `Modstoke/store.json`: the Loader by its file manifest, each mod by the archive it was installed from. While the Loader's files are still the ones recorded there, the Manager updates that Loader only from the store, never from the Loader release manifest.
 
 ## Pending requests
 

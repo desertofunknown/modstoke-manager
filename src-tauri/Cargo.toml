@@ -1,7 +1,7 @@
 [package]
 name = "openacai-mod-manager"
-version = "0.3.0"
-description = "Modstoke Manager by OpenACAI, an independent game and dedicated-server toolkit for Sons of the Forest."
+version = "0.4.0"
+description = "Modstoke Manager by OpenACAI, an independent mod manager for Sons of the Forest, ROUNDS and Geo-Political Simulator 5."
 authors = ["Alex Cooper"]
 license = "GPL-3.0-or-later"
 repository = "https://github.com/desertofunknown/modstoke-manager"
@@ -41,6 +41,7 @@ base64 = { version = "0.22", optional = true }
 getrandom = { version = "0.2", optional = true }
 png = { version = "0.17", optional = true }
 texture2ddecoder = { version = "0.1", optional = true }
+ruzstd = { version = "0.9", optional = true }
 tauri-plugin-shell = { version = "2", optional = true }
 tauri-plugin-http = { version = "2.7", optional = true }
 tauri-plugin-fs = { version = "2.7", optional = true }
@@ -56,10 +57,16 @@ version = "0.33.0"
 features = [
     "alloc",
     "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Security_Cryptography",
+    "Win32_Security_Cryptography_Catalog",
+    "Win32_Security_Cryptography_Sip",
+    "Win32_Security_WinTrust",
     "Win32_Storage_FileSystem",
     "Win32_System_LibraryLoader",
     "Win32_System_Console",
     "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Pipes",
     "Win32_System_Threading",
     "Win32_UI_Shell",
 ]
@@ -70,10 +77,17 @@ default = ["app"]
 # --no-default-features.
 app = [
     "dep:tauri", "dep:tauri-build", "dep:tokio", "dep:regex", "dep:keyring", "dep:reqwest",
-    "dep:base64", "dep:getrandom", "dep:png", "dep:texture2ddecoder", "dep:winreg",
+    "dep:base64", "dep:getrandom", "dep:png", "dep:texture2ddecoder", "dep:ruzstd", "dep:winreg",
     "dep:tauri-plugin-shell", "dep:tauri-plugin-http", "dep:tauri-plugin-fs",
     "dep:tauri-plugin-dialog", "dep:tauri-plugin-deep-link", "dep:tauri-plugin-single-instance",
     "zip/bzip2",
 ]
 # Tauri enables this for production builds and when frontendDist points to the filesystem.
 custom-protocol = ["app", "tauri/custom-protocol"]
+
+# Installs hash and unpack gigabytes. Debug builds optimize these two crates so that takes seconds, not minutes.
+[profile.dev.package.sha2]
+opt-level = 3
+
+[profile.dev.package.crc32fast]
+opt-level = 3

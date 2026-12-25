@@ -1,13 +1,13 @@
-use super::native_archive;
+use super::native_archive::{self, MAX_ARCHIVE_BYTES};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 const FORMAT: &str = "modstoke.native-pack";
 const MAX_DOCUMENT_BYTES: usize = 256 * 1024;
 const MAX_PACKAGES: usize = 128;
-const MAX_ARCHIVE_BYTES: u64 = 256 * 1024 * 1024;
-const MAX_TOTAL_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+pub(super) const MAX_TOTAL_BYTES: u64 = 16 * 1024 * 1024 * 1024;
 const MAX_TOTAL_FILES: usize = 32768;
 
 #[derive(Clone, Deserialize, Serialize, PartialEq, Eq)]
@@ -104,7 +104,7 @@ fn canonicalize_package(package: &mut NativePackPackage) -> Result<(), String> {
     ))?;
     if package.size == 0 || package.size > MAX_ARCHIVE_BYTES {
         return Err(format!(
-            "Package {} must describe an archive of 1 byte to 256 MiB.",
+            "Package {} must describe an archive of 1 byte to 2 GiB.",
             package.id
         ));
     }
@@ -163,7 +163,7 @@ pub(super) fn canonicalize_document(
             ));
         }
         if package.size > MAX_TOTAL_BYTES - total_bytes {
-            return Err("The native pack exceeds 2 GiB of archive bytes.".into());
+            return Err("The native pack exceeds 16 GiB of archive bytes.".into());
         }
         total_bytes += package.size;
     }
@@ -269,6 +269,46 @@ pub async fn prepare_native_pack(
     .map_err(|error| format!("Native pack preparation could not finish: {error}"))?
 }
 
+/// Runs `work` on each of `items` on up to four threads, taking them in order, and hands each result with its item's
+/// place to `done` on this thread as it finishes. An error from `done` stops the items not yet started.
+pub(super) fn in_parallel<I: Sync, T: Send>(
+    items: &[I],
+    work: &(dyn Fn(&I) -> T + Sync),
+    done: &mut dyn FnMut(usize, T) -> Result<(), String>,
+) -> Result<(), String> {
+    let threads = std::thread::available_parallelism()
+        .map_or(1, |count| count.get())
+        .clamp(1, 4)
+        .min(items.len());
+    let next = AtomicUsize::new(0);
+    let stop = AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        let (sender, results) = std::sync::mpsc::channel();
+        for _ in 0..threads {
+            let sender = sender.clone();
+            let (next, stop) = (&next, &stop);
+            scope.spawn(move || loop {
+                let at = next.fetch_add(1, Ordering::Relaxed);
+                if at >= items.len()
+                    || stop.load(Ordering::Relaxed)
+                    || sender.send((at, work(&items[at]))).is_err()
+                {
+                    break;
+                }
+            });
+        }
+        drop(sender);
+        let mut outcome = Ok(());
+        for (at, result) in results {
+            if outcome.is_ok() {
+                outcome = done(at, result);
+                stop.store(outcome.is_err(), Ordering::Relaxed);
+            }
+        }
+        outcome
+    })
+}
+
 pub(super) fn prepare_archives(
     name: String,
     sources: Vec<String>,
@@ -297,11 +337,21 @@ pub(super) fn prepare_archives(
     let mut archives = Vec::with_capacity(sources.len());
     let mut selected_ids = BTreeSet::new();
     let mut selected_folders = BTreeMap::new();
-    for (index, source) in sources.iter().enumerate() {
-        let archive = native_archive::inspect(Path::new(source), layout)
+    let mut inspected: Vec<_> = sources.iter().map(|_| None).collect();
+    in_parallel(
+        &sources,
+        &|source| native_archive::inspect(Path::new(source), layout),
+        &mut |index, archive| {
+            inspected[index] = Some(archive);
+            Ok(())
+        },
+    )?;
+    for (index, archive) in inspected.into_iter().enumerate() {
+        let archive = archive
+            .ok_or("A selected archive was not inspected.")?
             .map_err(|error| format!("Selected archive {}: {error}", index + 1))?;
         if archive.size > MAX_TOTAL_BYTES - total_archive_bytes {
-            return Err("The native pack exceeds 2 GiB of archive bytes.".into());
+            return Err("The native pack exceeds 16 GiB of archive bytes.".into());
         }
         total_archive_bytes += archive.size;
         if archive.files.len() > MAX_TOTAL_FILES - file_count {
@@ -310,7 +360,7 @@ pub(super) fn prepare_archives(
         file_count += archive.files.len();
         for file in &archive.files {
             if file.size > MAX_TOTAL_BYTES - total_decoded_bytes {
-                return Err("The native pack exceeds 2 GiB of decoded files.".into());
+                return Err("The native pack exceeds 16 GiB of decoded files.".into());
             }
             total_decoded_bytes += file.size;
         }

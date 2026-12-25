@@ -1,6 +1,6 @@
 <script lang="ts">
     import { gameExePath, isPathValid, processName, processProgress, processing } from "../store";
-    import { confirm, message } from "@tauri-apps/plugin-dialog";
+    import { confirm, message } from "../dialog";
     import { InstallMode, type FeatureInstaller } from "./featureInstaller";
     import { onMount } from "svelte";
 

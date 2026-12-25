@@ -627,6 +627,31 @@ pub async fn write_server_launch(
     }).await.map_err(|error| error.to_string())?
 }
 
+// Arguments go straight to the selected executable. There is no shell or inherited Steam player launch. A server whose
+// Modstoke moved into a home starts through the home's runner, which shares the server's console, leaves Ctrl+C to the
+// server and ends it if the runner itself is ended, so stopping works as it does for a server started directly.
+fn server_command(root: &str, executable: &str, data_directory: &str) -> Command {
+    let mut command = match crate::modstoke_home::game_of(Path::new(root)) {
+        Some(record) => {
+            let mut command = Command::new(Path::new(root).join(crate::modstoke_home::RUNNER));
+            command.arg(executable).current_dir(&record.game_dir);
+            command
+        }
+        None => {
+            let mut command = Command::new(executable);
+            command.current_dir(root);
+            command
+        }
+    };
+    command.arg("-userdatapath").arg(data_directory);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x00000010); // CREATE_NEW_CONSOLE: allow a native operator console.
+    }
+    command
+}
+
 fn launch(
     folder: &Path,
     executable: &str,
@@ -671,18 +696,7 @@ fn launch(
     }
     process::require_stopped()?;
     super::world::require_no_pending(Path::new(&data_directory))?;
-    // Arguments go straight to the selected executable. There is no shell or inherited Steam player launch.
-    let mut command = Command::new(&executable);
-    command
-        .current_dir(&root)
-        .arg("-userdatapath")
-        .arg(&data_directory);
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        command.creation_flags(0x00000010); // CREATE_NEW_CONSOLE: allow a native operator console.
-    }
-    let child = command
+    let child = server_command(&root, &executable, &data_directory)
         .spawn()
         .map_err(|error| format!("Could not start the dedicated server: {error}"))?;
     processes.last_exit = None;
@@ -821,4 +835,84 @@ pub(crate) fn server_folders(
         root,
         settings.and_then(|settings| canonical_data_directory(&settings.data_directory).ok()),
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{Duration, Instant};
+
+    // The server's process id, from the Loader log this start wrote in the home.
+    fn wait_until_up(home: &Path, since: std::time::SystemTime) -> u32 {
+        let log = home.join("BepInEx").join("LogOutput.log");
+        let deadline = Instant::now() + Duration::from_secs(300);
+        while Instant::now() < deadline {
+            std::thread::sleep(Duration::from_secs(3));
+            if fs::metadata(&log).and_then(|metadata| metadata.modified()).is_ok_and(|time| time > since) {
+                let text = String::from_utf8_lossy(&fs::read(&log).unwrap_or_default()).into_owned();
+                let pid = text.lines().find_map(|line| {
+                    let rest = line.split("Process ").nth(1)?;
+                    let (pid, tail) = rest.split_once(' ')?;
+                    tail.starts_with("started disk logging").then(|| pid.parse::<u32>().ok()).flatten()
+                });
+                if let Some(pid) = pid.filter(|_| text.contains("negotiation for this hosted session")) {
+                    return pid;
+                }
+            }
+        }
+        panic!("the server didn't come up in 5 minutes");
+    }
+
+    fn wait_for_exit(child: &mut Child, seconds: u64) -> Option<std::process::ExitStatus> {
+        let deadline = Instant::now() + Duration::from_secs(seconds);
+        while Instant::now() < deadline {
+            if let Some(status) = child.try_wait().unwrap() {
+                return Some(status);
+            }
+            std::thread::sleep(Duration::from_millis(250));
+        }
+        None
+    }
+
+    fn gone(pid: u32, seconds: u64) -> bool {
+        let deadline = Instant::now() + Duration::from_secs(seconds);
+        while Instant::now() < deadline {
+            if crate::loader_console::process(pid).is_none() {
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(250));
+        }
+        false
+    }
+
+    // The rig's dedicated server, moved into a Modstoke home, started as launch() starts it and stopped as
+    // stop_dedicated_server() stops it: first with Ctrl+C, then forced.
+    #[test]
+    #[ignore = "needs MODSTOKE_TEST_DS_HOME and MODSTOKE_TEST_DS_DATA, and the rig lock"]
+    fn stops_a_server_started_from_its_home() {
+        let home = std::env::var("MODSTOKE_TEST_DS_HOME").unwrap();
+        let data = std::env::var("MODSTOKE_TEST_DS_DATA").unwrap();
+        let record = crate::modstoke_home::game_of(Path::new(&home)).expect("a Modstoke home");
+        let executable = record.game_dir.join(&record.exe).display().to_string();
+        for force in [false, true] {
+            let since = std::time::SystemTime::now();
+            let started = Instant::now();
+            let mut child = server_command(&home, &executable, &data).spawn().unwrap();
+            let server = wait_until_up(Path::new(&home), since);
+            println!("server {server} up through runner {} after {} s", child.id(), started.elapsed().as_secs());
+            let stopping = Instant::now();
+            if force {
+                child.kill().unwrap();
+                child.wait().unwrap();
+                assert!(gone(server, 15), "the server outlived its forced runner");
+                println!("forced: runner and server gone after {} ms", stopping.elapsed().as_millis());
+            } else {
+                process::interrupt(child.id()).unwrap();
+                let status = wait_for_exit(&mut child, 180).expect("the runner to exit after Ctrl+C");
+                assert!(gone(server, 15), "the server outlived Ctrl+C");
+                println!("Ctrl+C: runner exited {status} after {} s", stopping.elapsed().as_secs());
+            }
+            std::thread::sleep(Duration::from_secs(5));
+        }
+    }
 }

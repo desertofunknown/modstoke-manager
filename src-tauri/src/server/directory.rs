@@ -389,13 +389,17 @@ pub async fn join_community_server(
     let steam_game = crate::steam::get_steam_path()
         .await
         .ok_or("Could not verify Steam's game installation. Open Steam and try again.")?;
+    // game_root is where the installation's mods are: the game folder, or the Modstoke home it was moved into.
+    let game_folder = selected.game_root.clone().ok_or("The selected player installation is unavailable.")?;
+    let home = selected.home.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let root = std::fs::canonicalize(&game_root).map_err(|_| "The player installation is unavailable.")?;
+        let game = std::fs::canonicalize(&game_folder).map_err(|_| "The player installation is unavailable.")?;
         let steam_root = Path::new(&steam_game).parent().and_then(|path| std::fs::canonicalize(path).ok())
             .ok_or("Could not verify Steam's game installation.")?;
-        if root != steam_root { return Err("Select Steam's Sons of the Forest installation before joining. Steam launches its registered copy.".into()); }
-        crate::safe_fs::validate_directory(&root)?;
-        if !crate::safe_fs::validate_target(&root, Path::new("SonsOfTheForest.exe"))? {
+        if game != steam_root { return Err("Select Steam's Sons of the Forest installation before joining. Steam launches its registered copy.".into()); }
+        crate::safe_fs::validate_directory(&game)?;
+        if !crate::safe_fs::validate_target(&game, Path::new("SonsOfTheForest.exe"))? {
             return Err("The player executable is unavailable.".into());
         }
         let _lock = crate::mod_update::acquire_update_lock(&root)?;
@@ -410,12 +414,17 @@ pub async fn join_community_server(
                 }
             }
         }
-        let mut command = std::process::Command::new(crate::steam::steam_executable()?);
-        command.args(["-applaunch", crate::steam::SOTF_APP_ID]);
-        match join {
-            JoinTarget::Lobby { lobby_id } => { command.args(["+connect_lobby", &lobby_id]); }
-            JoinTarget::Dedicated { address, port } => { command.args(["+connect", &format!("{address}:{port}")]); }
+        let connect = match join {
+            JoinTarget::Lobby { lobby_id } => ["+connect_lobby".to_owned(), lobby_id],
+            JoinTarget::Dedicated { address, port } => ["+connect".to_owned(), format!("{address}:{port}")],
+        };
+        // Steam passes these to the game as they are, so a game started from its Modstoke home gets the same.
+        if let Some(home) = &home {
+            crate::modstoke_home::start_from_home(Path::new(home), &[&connect[0], &connect[1]])?;
+            return Ok("Sons of the Forest is starting with Modstoke. Continue in the game's connection prompt.".into());
         }
+        let mut command = std::process::Command::new(crate::steam::steam_executable()?);
+        command.args(["-applaunch", crate::steam::SOTF_APP_ID]).args(&connect);
         command.spawn().map_err(|_| "Steam could not be started. Open Steam and try again.")?;
         Ok("Join request sent to Steam. Continue in the game's connection prompt.".into())
     }).await.map_err(|_| "The join request could not finish.".to_string())?

@@ -45,7 +45,13 @@ pub struct InspectedTarget {
     pub target: Target,
     pub available: bool,
     pub problem: Option<String>,
+    /// Where Modstoke's files are: the Modstoke home once they were moved out of the game folder, otherwise the
+    /// game folder.
     pub root: Option<String>,
+    /// The folder with the game's executable.
+    pub game_root: Option<String>,
+    /// The Modstoke home this installation runs from, once moved.
+    pub home: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -160,6 +166,21 @@ fn canonical_target(executable: &str) -> Result<(String, String, TargetKind), St
     Ok((ordinary_executable, ordinary_path(root)?, kind))
 }
 
+// An installation whose Modstoke moved into a home is managed there; the game folder is only for starting it.
+fn available(target: Target, game_root: String) -> InspectedTarget {
+    let home = crate::modstoke_home::find(Path::new(&game_root))
+        .and_then(|home| fs::canonicalize(home).ok())
+        .and_then(|home| ordinary_path(&home).ok());
+    InspectedTarget {
+        target,
+        available: true,
+        problem: None,
+        root: Some(home.clone().unwrap_or_else(|| game_root.clone())),
+        game_root: Some(game_root),
+        home,
+    }
+}
+
 fn inspect_saved(target: &Target) -> InspectedTarget {
     let result = canonical_target(&target.executable).and_then(|(_, root, kind)| {
         if kind != target.kind || root_id(&root) != target.id {
@@ -168,17 +189,14 @@ fn inspect_saved(target: &Target) -> InspectedTarget {
         Ok(root)
     });
     match result {
-        Ok(root) => InspectedTarget {
-            target: target.clone(),
-            available: true,
-            problem: None,
-            root: Some(root),
-        },
+        Ok(root) => available(target.clone(), root),
         Err(problem) => InspectedTarget {
             target: target.clone(),
             available: false,
             problem: Some(problem),
             root: None,
+            game_root: None,
+            home: None,
         },
     }
 }
@@ -259,6 +277,23 @@ fn read_registry(folder: &Path) -> Result<(Registry, Option<String>), String> {
     Ok((registry, Some(sha256_hex(&bytes))))
 }
 
+/// The game installation in use, or the first one on the list while a dedicated server is selected.
+pub(crate) fn player_installation(
+    app: &tauri::AppHandle,
+) -> Result<Option<InspectedTarget>, String> {
+    let (registry, _) = read_registry(&config_folder(app)?)?;
+    let mut players: Vec<_> = registry
+        .targets
+        .iter()
+        .filter(|target| target.kind == TargetKind::Player)
+        .collect();
+    players.sort_by_key(|target| Some(&target.id) != registry.selected_id.as_ref());
+    Ok(players
+        .into_iter()
+        .map(inspect_saved)
+        .find(|target| target.available))
+}
+
 fn state(registry: Registry, revision: Option<String>) -> RegistryState {
     let selected = registry
         .selected_id
@@ -277,15 +312,22 @@ fn state(registry: Registry, revision: Option<String>) -> RegistryState {
 // removing entries. Text is never written there, so a script in the page can't plant a config file.
 fn allow_selected_folder(app: &tauri::AppHandle, state: &RegistryState) {
     static GRANTED: Mutex<Vec<String>> = Mutex::new(Vec::new());
-    let Some(root) = state
+    let Some(selected) = state
         .selected
         .as_ref()
         .filter(|selected| selected.available)
-        .and_then(|selected| selected.root.clone())
     else {
         return;
     };
-    let mut granted = GRANTED
+    // A moved installation's home holds its mods; the game folder still holds RedLoader's leftovers and the game.
+    for root in [&selected.root, &selected.game_root].into_iter().flatten() {
+        allow_folder(app, &GRANTED, root);
+    }
+}
+
+fn allow_folder(app: &tauri::AppHandle, granted: &Mutex<Vec<String>>, root: &str) {
+    let root = root.to_owned();
+    let mut granted = granted
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     if granted.contains(&root) {
@@ -382,18 +424,15 @@ pub(crate) fn inspect_target(executable: &str) -> Result<InspectedTarget, String
         Ok((canonical_executable, root, _)) => {
             target.id = root_id(&root);
             target.executable = canonical_executable;
-            Ok(InspectedTarget {
-                target,
-                available: true,
-                problem: None,
-                root: Some(root),
-            })
+            Ok(available(target, root))
         }
         Err(problem) => Ok(InspectedTarget {
             target,
             available: false,
             problem: Some(problem),
             root: None,
+            game_root: None,
+            home: None,
         }),
     }
 }
