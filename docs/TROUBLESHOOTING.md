@@ -1,6 +1,6 @@
 # Manager troubleshooting
 
-This guide covers the [`openacai-tauri2-svelte5-shell` Manager branch](https://github.com/desertofunknown/modstoke-manager/tree/openacai-tauri2-svelte5-shell). The current signed release is [Manager 0.3.0 on modstoke.com](https://modstoke.com/releases/#manager-0-3-0). The older signed 0.2.0 files in `prebuilt/` still carry the OpenACAI Mod Manager name.
+This guide covers the [`openacai-tauri2-svelte5-shell` Manager branch](https://github.com/desertofunknown/modstoke-manager/tree/openacai-tauri2-svelte5-shell). The current signed release is [Manager 0.5.0 on modstoke.com](https://modstoke.com/releases/#manager-0-5-0). The older signed 0.2.0 files in `prebuilt/` still carry the OpenACAI Mod Manager name.
 
 ## The Manager rejects my game path
 
@@ -40,11 +40,11 @@ Run `npm ci` from the Manager repository before `npm run check` or `npm run taur
 
 ## Check a downloaded executable
 
-Compare its SHA256 hash with the one published with the download. For the 0.3.0 installer it is `511f9a71c16811604a1fb27c49ac8f613395f0138ff78685b668c334b7b691b0`; the 0.2.0 files are listed in the [checksums committed alongside them](https://github.com/desertofunknown/modstoke-manager/blob/openacai-tauri2-svelte5-shell/prebuilt/SHA256SUMS.txt). In PowerShell, replace the path with the file you downloaded:
+Compare its SHA256 hash with the one published with the download. For the 0.5.0 installer it is `41161bc750645ef783bf5898f7586052e2b66614e045d212f893ed5b6b399a12`; the 0.2.0 files are listed in the [checksums committed alongside them](https://github.com/desertofunknown/modstoke-manager/blob/openacai-tauri2-svelte5-shell/prebuilt/SHA256SUMS.txt). In PowerShell, replace the path with the file you downloaded:
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath ".\Modstoke-Manager-0.3.0-x64-setup.exe"
-Get-AuthenticodeSignature -LiteralPath ".\Modstoke-Manager-0.3.0-x64-setup.exe"
+Get-FileHash -Algorithm SHA256 -LiteralPath ".\Modstoke-Manager-0.5.0-x64-setup.exe"
+Get-AuthenticodeSignature -LiteralPath ".\Modstoke-Manager-0.5.0-x64-setup.exe"
 ```
 
 The signature should report `Valid` with **OpenACAI Inc** as the signer. From 0.3.0, the installed `OpenACAI Mod Manager.exe` and its uninstaller are signed too. The program that the 0.2.0 setup installs reports `NotSigned`. A local source build is not signed unless it is signed separately.

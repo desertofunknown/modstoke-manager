@@ -20,26 +20,26 @@ The current Manager source is on the [`openacai-tauri2-svelte5-shell` branch](ht
 
 ## Download the Windows app
 
-Download **Modstoke Manager 0.3.0** for Windows x64 from modstoke.com:
+Download **Modstoke Manager 0.5.0** for Windows x64 from modstoke.com:
 
-- [Installer, Windows x64](https://modstoke.com/downloads/manager/0.3.0/Modstoke-Manager-0.3.0-x64-setup.exe), 5.3 MB
-- SHA256 `511f9a71c16811604a1fb27c49ac8f613395f0138ff78685b668c334b7b691b0`
-- [Release notes](https://modstoke.com/releases/#manager-0-3-0) and [install guide](https://modstoke.com/guides/install-modstoke-manager/)
+- [Installer, Windows x64](https://modstoke.com/downloads/manager/0.5.0/Modstoke-Manager-0.5.0-x64-setup.exe), 6.3 MB
+- SHA256 `41161bc750645ef783bf5898f7586052e2b66614e045d212f893ed5b6b399a12`
+- [Release notes](https://modstoke.com/releases/#manager-0-5-0) and [install guide](https://modstoke.com/guides/install-modstoke-manager/)
 
 The installer and the programs it installs are signed by **OpenACAI Inc**. You can [check a download's hash and signature](docs/TROUBLESHOOTING.md#check-a-downloaded-executable) before running it. The older signed 0.2.0 files, which still display OpenACAI Mod Manager, remain in [`prebuilt/`](prebuilt/) for reference.
 
 ## Get started
 
-These steps describe Manager 0.3.0.
+These steps describe Manager 0.5.0. Manager 0.4.0 offers you the new version itself; with an older one, run the installer once.
 
 1. Run the Manager on Windows 10 or 11. WebView2 is required; the installer bootstraps it if needed.
-2. Select **Add** and choose `SonsOfTheForest.exe` in your game installation folder.
-3. Use **Installed mods** for your loadout, **Browse mods** for the catalogs, and **Loader & console** to install or repair the loader and to follow the console of a running game. Nexus file installation is handed to Vortex; manage Vortex deployments there.
+2. Open a game from the library. The Manager finds your games through Steam, and you can choose a copy that Steam doesn't list yourself.
+3. For Sons of the Forest, use **Installed mods** for your loadout, **Browse mods** for the catalogs, and **Loader & console** to install or repair the loader and to follow the console of a running game. Nexus file installation is handed to Vortex; manage Vortex deployments there.
 4. Open **Dedicated servers** to add an existing server installation (`SonsOfTheForestDS.exe`), choose its data folder, and edit its name, player limit, game settings and Admin staff permissions. From there you can start, stop or restart the server, follow its logs and Loader console, install packages, and manage world backups. See the [server setup guide](docs/DEDICATED_SERVERS.md).
 5. Open **Server browser** to find community servers. Before joining through Steam, the Manager checks the server's current details and compares its required mods with the files in your selected game installation.
 6. Use **Multiplayer** for server requirement lists, Modstoke Client participation, package recovery and Admin staff permissions for games you host. Use **Settings** to choose a skin; the default, Match the game, uses the Sons of the Forest skin when a player installation is saved.
 
-**Loader & console** installs and repairs [Modstoke Loader 0.4.1-net11-preview](https://modstoke.com/releases/#loader-0-4-1-net11-preview), a preview for .NET 11. The Manager reads its release manifest from [modstoke.com](https://modstoke.com/releases/loader/latest/OpenACAILoader.manifest.json), downloads the package from `modstoke.com/downloads/loader/`, checks the package's published hash and every installed file's hash, and keeps your Loader settings. Loader 0.4.0-net11-preview cannot be installed by Manager 0.3.0; use 0.4.1 or later. The 0.2.0 files request an old GitHub address that is no longer available. See [troubleshooting](docs/TROUBLESHOOTING.md#loader-install-says-the-manifest-is-unavailable) if the Loader page reports an error.
+**Loader & console** installs and repairs [Modstoke Loader 0.4.2-net11-preview](https://modstoke.com/releases/#loader-0-4-2-net11-preview), a preview for .NET 11. The Manager reads its release manifest from [modstoke.com](https://modstoke.com/releases/loader/latest/OpenACAILoader.manifest.json), downloads the package from `modstoke.com/downloads/loader/`, checks the package's published hash and every installed file's hash, and keeps your Loader settings. Loader 0.4.0-net11-preview cannot be installed by Manager 0.3.0; use 0.4.1 or later. The 0.2.0 files request an old GitHub address that is no longer available. See [troubleshooting](docs/TROUBLESHOOTING.md#loader-install-says-the-manifest-is-unavailable) if the Loader page reports an error.
 
 Sign in with your Nexus Mods account through your browser. The Manager uses Nexus's OAuth sign-in with PKCE and never asks for a personal API key. See the [Nexus integration notes](docs/NEXUS_API_REVIEW.md) for account handling and the OAuth registration.
 
