@@ -4,13 +4,49 @@ ROUNDS and each edition of Geo-Political Simulator 5 have a Modstoke store with 
 
 ## What the player sees
 
-The Store page of a game lists the loader and the mods, says what is installed, and has one button for each: Install, Update, Repair or Replace. The page's tab counts the updates. Nothing installs on its own.
+The Store page of a game lists the loader and the mods, says what is installed, and has one button for each: Install, Update, Repair or Replace. The page's tab counts the updates, and [so do other places](#mod-updates). Nothing installs on its own.
 
-- A mod brings along what it needs, the loader too.
+- A mod brings along what it needs, the loader too. If something it needs is installed but off, the Manager asks to turn it on.
+- An installed mod that lacks something says what, with a button that gets it or turns it on.
 - A mod that is turned off stays off when it's updated, and keeps its place in the load order.
-- A copy the player installed by hand is replaced only after they agree. It goes to `store-backups` in the Manager's local app data folder first, like any file of an installed mod they changed.
+- A copy the player installed by hand is replaced only after they agree. It goes to `store-backups` in the Manager's local app data folder first, like any file of an installed mod they changed. It counts as an update only when the store's version is newer.
+- A mod that Vortex installed is left to Vortex. See [Vortex](VORTEX.md).
 - Settings are never touched: `gps5_mods/_config` and `BepInEx/config` belong to the player.
 - Remove takes away only what the store installed.
+
+## Mod updates
+
+The Manager reads the stores of all installed games when it starts, every 30 minutes, when the player comes back to its window after 10 minutes, and when the store channel changes. This includes the Sons of the Forest store. It only compares versions: files are downloaded when the player presses Update.
+
+The title bar then shows how many updates there are. Its list has each mod's old and new version and what is new in it, and updates one game at a time. The game's Overview page, its mods and the library say it too. While the Manager is behind other windows, Windows shows a notification, once for each new version. Settings turns that off. The Manager has to be running for all of this.
+
+## What mods need
+
+`dependencies` in a mod's `mod.json` names other mods by id, each with the lowest version that will do. The Manager uses the loader's rule for versions: numbers between dots, and anything after them ends the comparison.
+
+- Before a ZIP is installed, the Manager reads the `mod.json` files in it. What they need and isn't there comes from the store first, if the player agrees. If the store doesn't have it either, the Manager says so and asks whether to install the ZIP anyway.
+- Turning a mod on offers to turn on what it needs. Turning off or removing one that others need says which ones.
+- In ROUNDS this works for the mods the store knows, because a BepInEx DLL doesn't carry the versions it was made for.
+
+## Packs
+
+A pack is a package that only names mods of the same list:
+
+```json
+{
+    "kind": "pack",
+    "id": "gps5.essentials",
+    "name": "Essentials",
+    "version": "1",
+    "dependencies": [{ "id": "performance", "minVersion": "" }]
+}
+```
+
+It has no files, folder or source. Its text and picture are in `catalog.json` under its id, and no loader, mod or other pack can have the same id. Installing it installs its mods with what they need and turns them on. The Manager keeps no record of the pack itself: its mods are updated and removed like any others.
+
+Manager 0.4.0 lists a pack as something that needs a newer Manager. Packs can go into a store once a Manager that knows them is out.
+
+Packs that players make themselves are described in [Mod packs](MOD_PACKS.md).
 
 ## Where it reads
 
@@ -32,7 +68,7 @@ Which version of the game is installed follows from the link time in the header 
 - The loader lists the ones it can load mods into, as text inside `avicap32.dll`: `GPS5 builds: 6840715E 1.18`, with `; ` before each further one, and a zero byte at the end. A loader without this text was made for 1.18.
 - `index.json` can name versions that are newer than the Manager: `"builds": { "6840715E": "1.18" }`.
 
-The `gameVersions` of a package and the `game` of a `mod.json` name versions the same way: `1.18` is one of Geo-Political Simulator 5, `2027 1.02` is one of the 2027 Edition, and `2027` stands for all of them. `game` can be a list. A `mod.json` without it is for Geo-Political Simulator 5.
+The `gameVersions` of a package and the `game` of a `mod.json` name versions the same way: `1.18` is one of Geo-Political Simulator 5, `2027 3.14` is one of the 2027 Edition, and `2027` stands for all of them. `game` can be a list. A `mod.json` without it is for Geo-Political Simulator 5.
 
 A loader that doesn't know the installed version is never installed, from the store or a ZIP, so its `gameVersions` have to be exact. A mod for another version of the same edition comes with a warning. One for another edition isn't installed, because the loader would skip it.
 

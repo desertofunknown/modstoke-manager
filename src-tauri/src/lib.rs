@@ -28,6 +28,8 @@ mod loader_console;
 mod loader_package;
 #[cfg(feature = "app")]
 mod manager_update;
+#[cfg(feature = "app")]
+mod mod_packs;
 mod mod_profile;
 mod mod_update;
 mod modstoke_home;
@@ -38,6 +40,8 @@ mod nexus;
 #[cfg(feature = "app")]
 mod nexus_auth;
 #[cfg(feature = "app")]
+mod notices;
+#[cfg(feature = "app")]
 mod rounds;
 mod safe_fs;
 #[cfg(feature = "app")]
@@ -46,6 +50,8 @@ mod server;
 mod steam;
 #[cfg(feature = "app")]
 mod system;
+#[cfg(feature = "app")]
+mod vortex;
 
 #[cfg(feature = "app")]
 use tauri::Manager;
@@ -180,6 +186,7 @@ pub fn run() {
             mod_profile::native_pack_install::inspect_native_pack_install,
             mod_profile::native_pack_install::install_native_pack,
             mod_profile::store::check_store,
+            mod_profile::store::read_store_updates,
             mod_profile::store::install_store,
             mod_profile::store::store_loader_channel,
             manager_update::check_manager_update,
@@ -198,9 +205,17 @@ pub fn run() {
             game_store::read_game_store,
             game_store::install_from_store,
             game_store::remove_from_store,
+            mod_packs::read_mod_packs,
+            mod_packs::save_mod_pack,
+            mod_packs::add_mod_pack,
+            mod_packs::remove_mod_pack,
+            mod_packs::use_mod_pack,
+            mod_packs::turn_on_mods,
+            notices::show_notice,
             gps5::read_gps5,
             gps5::set_gps5_mods,
             gps5::remove_gps5_mod,
+            gps5::inspect_gps5_package,
             gps5::install_gps5_package,
             gps5::read_gps5_settings,
             gps5::set_gps5_setting,

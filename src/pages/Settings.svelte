@@ -7,6 +7,8 @@
     import { runOperation } from "../lib/operation";
     import { gameSkin, SKIN_CHOICES, skinChoice } from "../lib/skins";
     import { processing } from "../lib/store";
+    import { updateNotices } from "../lib/updates";
+    import ModSwitch from "../lib/game/ModSwitch.svelte";
 
     async function setLocation(game: Game, executable: string | null) {
         await runOperation(game.name, `Looking at ${game.name}...`, () =>
@@ -73,6 +75,24 @@
                 {/if}
             </div>
         {/each}
+    </section>
+
+    <section class="settings-group" aria-labelledby="settings-updates">
+        <h2 id="settings-updates">Mod updates</h2>
+        <div class="game">
+            <span class="where">
+                <strong>Windows notifications</strong>
+                <small>
+                    The Manager looks for mod updates every half hour while it's open. This tells you about new ones
+                    when it's behind other windows.
+                </small>
+            </span>
+            <ModSwitch
+                on={$updateNotices}
+                label="Windows notifications for mod updates"
+                onChange={on => ($updateNotices = on)}
+            />
+        </div>
     </section>
 
     <section class="settings-group" aria-labelledby="settings-about">
@@ -169,7 +189,9 @@
         font-weight: 400;
     }
     .game button {
+        flex: none;
         font-size: 12px;
+        white-space: nowrap;
     }
     .about {
         margin: 0 13px 6px;

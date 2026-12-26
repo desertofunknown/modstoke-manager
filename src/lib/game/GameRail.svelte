@@ -3,6 +3,7 @@
     import { EDITIONS, GAMES, games, openEdition, place, type Game, type Place } from "../games";
     import { questions } from "../dialog";
     import { processing } from "../store";
+    import { countUpdates, updates } from "../updates";
     import GameTile from "./GameTile.svelte";
 
     // The editions of Geo-Political Simulator 5 share one stop.
@@ -19,6 +20,17 @@
 
     function isRunning(game: Game, states: typeof $games): boolean {
         return (game.edition ? EDITIONS : [game]).some(({ id }) => states[id]?.running);
+    }
+
+    /** The updates behind a stop, for the editions those of all of them. */
+    function waiting(game: Game, found: typeof $updates): number {
+        return countUpdates(found.filter(other => other.game === game || (game.edition && other.game.edition)));
+    }
+
+    function label(game: Game, isOn: boolean, count: number): string {
+        const name = game.edition ? EDITIONS[0].name : game.name;
+        const updates = count ? `${count} mod ${count === 1 ? "update" : "updates"}` : "";
+        return [name, isOn && "running", updates].filter(Boolean).join(", ");
     }
 
     function onKeyDown(event: KeyboardEvent) {
@@ -46,17 +58,19 @@
     </button>
     <span class="divider" aria-hidden="true"></span>
     {#each found as game, index (game.id)}
+        {@const count = waiting(game, $updates)}
         <button
             class="stop"
             class:here={$place === game.id}
             style:--tile-accent={game.accent}
             aria-current={$place === game.id ? "page" : undefined}
-            aria-label={running.has(game) ? `${game.name}, running` : game.name}
+            aria-label={label(game, running.has(game), count)}
             on:click={() => place.set(game.id)}
         >
             <GameTile game={face(game, $games)} state={$games[face(game, $games).id]} />
             {#if running.has(game)}<span class="running" aria-hidden="true"></span>{/if}
-            <span class="tip" aria-hidden="true">{game.name} <kbd>Ctrl {index + 1}</kbd></span>
+            {#if count}<span class="count" aria-hidden="true">{count}</span>{/if}
+            <span class="tip" aria-hidden="true">{label(game, false, count)} <kbd>Ctrl {index + 1}</kbd></span>
         </button>
     {/each}
     <button
@@ -159,6 +173,22 @@
         border: 3px solid var(--rail-base);
         border-radius: 50%;
         background: #63d68b;
+    }
+    .count {
+        position: absolute;
+        top: -6px;
+        right: -6px;
+        min-width: 18px;
+        padding: 0 4px;
+        border: 3px solid var(--rail-base);
+        border-radius: 999px;
+        box-sizing: content-box;
+        background: var(--tile-accent);
+        color: #14171d;
+        font-size: 11px;
+        font-weight: 700;
+        line-height: 16px;
+        text-align: center;
     }
     .tip {
         position: absolute;

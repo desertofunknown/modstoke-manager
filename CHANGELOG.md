@@ -1,5 +1,15 @@
 # Changelog
 
+- 0.5.0
+    - Say when mods have updates. The title bar counts them for all games and lists what is new, with one button per game to update everything. The library, the Overview page and the mods themselves show it too, and Windows shows a notification while the Manager is behind other windows. Settings turns the notifications off. Nothing updates on its own.
+    - Check what mods need. The Mods pages of Geo-Political Simulator 5 and ROUNDS have a button that gets or turns on what is missing, a ZIP gets what it needs from the store first, and turning a mod off or removing it says which others need it.
+    - Offer the store's newer version of a mod that was installed by hand.
+    - Add mod packs for ROUNDS and Geo-Political Simulator 5: save which mods are on, with their order and settings, switch between packs, and share them as a small file. Using a pack gets missing mods from the store. The store can have packs of its own. See docs/MOD_PACKS.md.
+    - Work beside Vortex in ROUNDS and Geo-Political Simulator 5. Mods that Vortex installed are marked, and the Manager doesn't update, replace, remove or move them.
+    - Start an extension that adds Geo-Political Simulator 5 and its editions to Vortex. It isn't released yet. See docs/VORTEX.md.
+    - Look at the store again when mods were added or removed outside the Manager.
+    - Built with the same launcher and native host as 0.4.0, from modstoke-loader commit `c7aa983b5e2216ec44bcbcb3419d6cf0d9f36834`.
+
 - 0.4.0
     - Give every game its own workspace. A bar on the left switches between the library, the games found on the PC (Ctrl+1 to Ctrl+9) and the Manager's settings (Ctrl+0 opens the library). Each workspace takes on its game's colors and has the pages that game needs, and the Manager reopens where it was closed. The Sons of the Forest pages are all there, with Loaders renamed to Loader & console.
     - Find Sons of the Forest, ROUNDS and Geo-Political Simulator 5 through Steam, in any of its library folders. The library shows when each was last played, how many mods are on, whether it's running and whether Steam has an update waiting. A copy Steam doesn't list can be chosen by hand.

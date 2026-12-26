@@ -8,6 +8,7 @@
     import GameRail from "./lib/game/GameRail.svelte";
     import AskDialog from "./lib/AskDialog.svelte";
     import ManagerUpdate from "./lib/ManagerUpdate.svelte";
+    import ModUpdates from "./lib/ModUpdates.svelte";
     import OperationStatus from "./lib/OperationStatus.svelte";
     import { questions } from "./lib/dialog";
     import { artwork, findGame, games, place, watchGames } from "./lib/games";
@@ -21,6 +22,7 @@
     import { onMount } from "svelte";
     import { invoke } from "@tauri-apps/api/core";
     import { getCurrentWindow } from "@tauri-apps/api/window";
+    import { watchUpdates } from "./lib/updates";
     import { openWebLink } from "./lib/utils";
 
     let requestedServerId: string | null = null;
@@ -138,9 +140,11 @@
 
         void initialize();
         const stopWatching = watchGames();
+        const stopUpdates = watchUpdates();
         return () => {
             destroyed = true;
             stopWatching();
+            stopUpdates();
             stopCommunityLinks?.();
             window.removeEventListener("resize", onResize);
             document.removeEventListener("contextmenu", onContextMenu);
@@ -170,6 +174,7 @@
                 </span>
             </div>
             <div class="window-controls">
+                <ModUpdates />
                 <ManagerUpdate />
                 <button
                     class="window-button"

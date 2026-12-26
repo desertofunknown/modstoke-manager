@@ -3,6 +3,7 @@
     import { invoke } from "@tauri-apps/api/core";
     import * as dialog from "../lib/dialog";
     import LucideFolderOpen from "~icons/lucide/folder-open";
+    import LucideLayers from "~icons/lucide/layers";
     import LucideLayoutDashboard from "~icons/lucide/layout-dashboard";
     import LucidePackage from "~icons/lucide/package";
     import LucideStore from "~icons/lucide/store";
@@ -13,8 +14,10 @@
     import GamePage from "../lib/game/GamePage.svelte";
     import GameStore from "../lib/game/GameStore.svelte";
     import GameSidebar, { type GamePage as Page } from "../lib/game/GameSidebar.svelte";
+    import ModPacks from "../lib/game/ModPacks.svelte";
     import NoInstall from "../lib/game/NoInstall.svelte";
     import StatCard from "../lib/game/StatCard.svelte";
+    import UpdateCard from "../lib/game/UpdateCard.svelte";
     import { findLoaders, isUpdate, lacksLoader, readShelf, views } from "../lib/game/shop";
     import EditionSwitch from "../lib/gps5/EditionSwitch.svelte";
     import Gps5Mods from "../lib/gps5/Gps5Mods.svelte";
@@ -35,6 +38,7 @@
     $: list = [
         { id: "overview", label: "Overview", group: "Game", icon: LucideLayoutDashboard },
         { id: "mods", label: "Mods", group: "Game", icon: LucidePackage },
+        { id: "packs", label: "Packs", group: "Game", icon: LucideLayers },
         { id: "store", label: "Store", group: "Game", icon: LucideStore, updates },
         { id: "console", label: "Console", group: "Toolkit", icon: LucideTerminal },
         { id: "crashes", label: "Crash reports", group: "Toolkit", icon: LucideFileWarning }
@@ -71,6 +75,15 @@
         }
     }
 
+    const contents = () => JSON.stringify([gps5?.loader, gps5?.mods.map(mod => [mod.id, mod.version, mod.enabled])]);
+
+    // The game opens and closes outside the Manager, and mods can come and go there too.
+    async function look() {
+        const before = contents();
+        await load();
+        if (contents() !== before && !$processing) void readShelf(game.id);
+    }
+
     // The store counts what's installed too.
     async function reload() {
         await load();
@@ -87,10 +100,9 @@
     $: if (installed && $storeChannel) void readShelf(game.id);
     $: findLoaders($games, $storeChannel);
 
-    // The game opens and closes outside the Manager.
     onMount(() => {
         void load();
-        timer = setInterval(() => !$processing && void load(), 3000);
+        timer = setInterval(() => !$processing && void look(), 3000);
     });
     onDestroy(() => clearInterval(timer));
 
@@ -202,6 +214,7 @@
                         </div>
                     </GameHero>
                     {#if gps5.loader}
+                        <UpdateCard {game} {locked} onChanged={onStoreChanged} />
                         {#if gps5.loaderDiffers}
                             <section class="card across problem">
                                 <div class="copy">
@@ -302,6 +315,8 @@
                 </GamePage>
             {:else if page === "mods"}
                 <Gps5Mods {game} {gps5} {lacking} {locked} bind:open={openSettings} onChanged={reload} />
+            {:else if page === "packs"}
+                <ModPacks {game} {mods} {locked} running={gps5.running} onChanged={reload} />
             {:else if page === "store"}
                 <GameStore
                     {game}

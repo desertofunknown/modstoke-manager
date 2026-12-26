@@ -1,10 +1,12 @@
 <script lang="ts">
     import { createEventDispatcher, onDestroy } from "svelte";
+    import { get } from "svelte/store";
     import { Channel, invoke } from "@tauri-apps/api/core";
     import * as dialog from "./dialog";
     import LucidePackage from "~icons/lucide/package";
     import { processing, processName, processProgress, storeChannel } from "./store";
     import type { InspectedInstallation } from "./installationProfiles";
+    import { checkSons, updates } from "./updates";
 
     // What check_store and install_store report.
     type PackageCheck = {
@@ -73,6 +75,8 @@
         replaceUnmanaged = false;
         error = "";
         loading = false;
+        // The title bar has just sent the player here for them.
+        if (get(updates).some(found => found.game.id === "sons")) void runCheck();
     }
 
     function pick(event: Event) {
@@ -180,6 +184,7 @@
             else await runCheck();
         }
         dispatch("installed");
+        void checkSons();
         await dialog.message(failure || summary(result), {
             title: "Modstoke store",
             kind: failure ? "error" : "info"

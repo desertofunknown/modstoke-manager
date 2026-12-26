@@ -31,6 +31,7 @@
     import { launch, starting } from "../lib/launchGame";
     import { runOperation } from "../lib/operation";
     import { processing, storeChannel } from "../lib/store";
+    import { updates } from "../lib/updates";
     import { openWebLink } from "../lib/utils";
 
     let looking = false;
@@ -50,6 +51,11 @@
             return !!state && (!!state.executable || state.inLibrary || state.downloading !== null);
         };
         return !game.edition || has(game) || (game === EDITIONS[0] && !EDITIONS.some(has));
+    }
+
+    function updatesText(id: Game["id"], found: typeof $updates): string {
+        const count = found.find(({ game }) => game.id === id)?.mods.length ?? 0;
+        return count ? `${count} mod ${count === 1 ? "update" : "updates"}` : "";
     }
 
     async function look() {
@@ -129,7 +135,10 @@
                             <GameEmblem id={game.id} />
                         </span><strong>{game.name}</strong>{/if}
                     {#if state.running}<span class="badge running">Running</span>
-                    {:else if state.updateWaiting}<span class="badge">Update waiting in Steam</span>{/if}
+                    {:else if state.updateWaiting}<span class="badge">Update waiting in Steam</span>
+                    {:else if updatesText(game.id, $updates)}<span class="badge">
+                            {updatesText(game.id, $updates)}
+                        </span>{/if}
                 </button>
                 <button
                     class="quick"

@@ -1882,6 +1882,49 @@ mod app {
         .map_err(|error| error.to_string())?
     }
 
+    #[derive(Serialize)]
+    pub struct StoreUpdate {
+        id: String,
+        name: String,
+        installed: String,
+        version: String,
+    }
+
+    /// What the store has newer versions of. It only reads and takes no lock, so it never stands in an install's way.
+    #[tauri::command]
+    pub async fn read_store_updates(
+        app: tauri::AppHandle,
+        game_root: String,
+        channel: String,
+    ) -> Result<Vec<StoreUpdate>, String> {
+        validate_channel(&channel)?;
+        let bytes = crate::downloads::fetch_store_index(&channel).await?;
+        let blobs = data_folder(&app, "store-cache")?;
+        tauri::async_runtime::spawn_blocking(move || {
+            let index = parse_index(&bytes, Some(&channel))?;
+            let found = check(&profile_root(&game_root, true)?, &index, &blobs)?;
+            let packages = std::iter::once(found.loader).chain(found.mods);
+            Ok(packages.filter_map(newer).collect())
+        })
+        .await
+        .map_err(|error| error.to_string())?
+    }
+
+    fn newer(package: PackageCheck) -> Option<StoreUpdate> {
+        let installed = package.installed.filter(|version| !version.is_empty())?;
+        let is_newer = match package.status {
+            "update" | "rebuilt" => true,
+            "unmanaged" => crate::gps5::is_older(&installed, &package.version),
+            _ => false,
+        };
+        is_newer.then_some(StoreUpdate {
+            id: package.id,
+            name: package.name,
+            installed,
+            version: package.version,
+        })
+    }
+
     #[tauri::command]
     #[allow(clippy::too_many_arguments)]
     pub async fn install_store(

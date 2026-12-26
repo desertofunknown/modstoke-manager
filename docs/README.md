@@ -9,6 +9,8 @@
 - [Native packs](NATIVE_PACKS.md): the portable pack format for several packages at once.
 - [Troubleshooting](TROUBLESHOOTING.md): common errors and how to check a download.
 - [Game stores](GAME_STORES.md): how the store of ROUNDS and Geo-Political Simulator 5 installs, updates and removes mods.
+- [Mod packs](MOD_PACKS.md): saving, sharing and switching between sets of mods for ROUNDS and Geo-Political Simulator 5.
+- [Vortex](VORTEX.md): using Vortex with Geo-Political Simulator 5, and how the two programs share a game.
 - [Manager updates](UPDATES.md): how the Manager updates itself from the Modstoke store.
 
 ## Maintainers and review

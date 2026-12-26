@@ -10,9 +10,10 @@
     import GamePage from "../game/GamePage.svelte";
     import ModSwitch from "../game/ModSwitch.svelte";
     import { runOperation } from "../operation";
+    import { findOffer, getOffers, isUpdate, listed, matchNeeds, turnOn, views } from "../game/shop";
     import { openFolder } from "../utils";
     import { pages, type Game } from "../games";
-    import type { Gps5, Gps5Mod } from "./gps5";
+    import type { Gps5, Gps5Contents, Gps5Mod } from "./gps5";
     import Gps5Settings from "./Gps5Settings.svelte";
 
     export let game: Game;
@@ -29,6 +30,7 @@
     let rows: HTMLUListElement;
 
     $: if (!moving) mods = gps5.mods;
+    $: view = $views[game.id];
 
     async function change(title: string, progress: string, command: string, args: Record<string, unknown>) {
         const worked = await runOperation(title, progress, () => invoke(command, { game: game.id, ...args }));
@@ -41,8 +43,78 @@
         return change("Change mods", "Changing mods...", "set_gps5_mods", { order });
     }
 
-    const toggle = (mod: Gps5Mod, enabled: boolean) =>
-        saveOrder(mods.map(other => (other === mod ? { ...mod, enabled } : other)));
+    // The list is read again every few seconds, also behind a question, so mods are kept by their folder.
+    const turn = (folders: string[], enabled: boolean) =>
+        saveOrder(mods.map(mod => (folders.includes(mod.folder) ? { ...mod, enabled } : mod)));
+
+    /** What is off and has to be on for this mod, however far down. */
+    function sleepers(mod: Gps5Mod): Gps5Mod[] {
+        const found = new Set([mod]);
+        for (const { needs } of found) {
+            for (const need of needs) {
+                const other = mods.find(other => other.id === need.id);
+                if (other && !other.enabled) found.add(other);
+            }
+        }
+        found.delete(mod);
+        return [...found];
+    }
+
+    /** The mods that are on and don't load without this one. */
+    const dependents = (mod: Gps5Mod) =>
+        mods.filter(other => other.enabled && other !== mod && other.needs.some(need => need.id === mod.id));
+
+    async function toggle(mod: Gps5Mod, enabled: boolean) {
+        if (!enabled) {
+            const names = dependents(mod).map(other => other.name);
+            if (names.length) {
+                const question = `${listed(names)} ${names.length === 1 ? "needs" : "need"} it and won't load without it.`;
+                const answers = { title: `Turn off ${mod.name}?`, okLabel: "Turn off", cancelLabel: "Keep it on" };
+                if (!(await dialog.confirm(question, answers))) return;
+            }
+            return turn([mod.folder], false);
+        }
+        const others = sleepers(mod);
+        if (others.length) {
+            const names = others.map(other => other.name);
+            const question = `${mod.name} needs ${listed(names)}, which ${names.length === 1 ? "is" : "are"} off.`;
+            const answers = {
+                title: "Turn on what it needs?",
+                okLabel: names.length === 1 ? "Turn on both" : "Turn on all",
+                cancelLabel: `Only ${mod.name}`
+            };
+            if (await dialog.confirm(question, answers)) {
+                return turn(
+                    [mod, ...others].map(({ folder }) => folder),
+                    true
+                );
+            }
+        }
+        return turn([mod.folder], true);
+    }
+
+    /** What would let a mod load that doesn't: something from the store, or something that's off. */
+    function remedy(mod: Gps5Mod, shop: typeof view): { label: string; apply: () => Promise<unknown> } | null {
+        if (!mod.enabled || !mod.problem) return null;
+        const absent = mod.needs.filter(need => need.state === "missing" || need.state === "old");
+        const { offers, unmet } = matchNeeds(shop, absent);
+        if (offers.length) {
+            const isUpgrade = absent.every(need => need.state === "old" || unmet.includes(need));
+            const label = `${isUpgrade ? "Update" : "Get"} ${listed(offers.map(offer => offer.name))}`;
+            return { label, apply: () => getOffers(game.id, offers, onChanged) };
+        }
+        const others = sleepers(mod);
+        if (!others.length) return null;
+        const label = `Turn on ${listed(others.map(other => other.name))}`;
+        return {
+            label,
+            apply: () =>
+                turn(
+                    others.map(({ folder }) => folder),
+                    true
+                )
+        };
+    }
 
     function moveTo(folder: string, target: number) {
         const from = mods.findIndex(mod => mod.folder === folder);
@@ -99,16 +171,70 @@
             filters: [{ name: "Mod or loader package", extensions: ["zip"] }]
         });
         if (typeof archive !== "string") return;
+        const contents = await inspect(archive);
+        if (!contents) return;
+        const asleep = await prepare(contents);
+        if (!asleep) return;
         let installed: string[] = [];
         const worked = await runOperation("Install a mod", "Installing...", async () => {
             installed = await invoke<string[]>("install_gps5_package", { game: game.id, archive });
         });
+        if (worked && asleep.length) await turnOn(game.id, asleep);
         await onChanged();
         if (worked) await dialog.message(`Installed: ${installed.join(", ")}.`, { title: "Install a mod" });
     }
 
+    async function inspect(archive: string) {
+        let contents: Gps5Contents | null = null;
+        await runOperation("Install a mod", "Looking into the file...", async () => {
+            contents = await invoke<Gps5Contents>("inspect_gps5_package", { game: game.id, archive });
+        });
+        return contents as Gps5Contents | null;
+    }
+
+    /**
+     * Offers to get what the mods of an archive need before they go in. Returns the ids of the mods to turn on
+     * afterwards, or nothing when the player stops.
+     */
+    async function prepare({ names, hasLoader, needs }: Gps5Contents): Promise<string[] | null> {
+        const its = names.length === 1 ? "it needs" : "they need";
+        const loader =
+            !gps5.loader && !hasLoader
+                ? view?.shelf?.offers.find(offer => offer.isLoader && offer.state !== "blocked")
+                : undefined;
+        const asleep = needs.filter(need => need.state === "off");
+        const { offers, unmet } = matchNeeds(
+            view,
+            needs.filter(need => need.state !== "off")
+        );
+        const wanted = loader ? [loader, ...offers] : offers;
+        if (unmet.length) {
+            const lacking = listed(unmet.map(need => `${need.name} ${need.version}`.trim()));
+            const question = `${listed(names)} won't load without ${lacking}, and the store doesn't have ${unmet.length === 1 ? "it" : "them"}.`;
+            const answers = { title: "Install it anyway?", okLabel: "Install", cancelLabel: "Cancel" };
+            if (!(await dialog.confirm(question, answers))) return null;
+        }
+        if (!wanted.length && !asleep.length) return [];
+        const steps = [
+            wanted.length && `The store has ${listed(wanted.map(offer => `${offer.name} ${offer.version}`))}.`,
+            asleep.length &&
+                `${listed(asleep.map(need => need.name))} ${asleep.length === 1 ? "is" : "are"} installed and off.`
+        ].filter(Boolean);
+        const accepted = await dialog.confirm(`${listed(names)}: ${steps.join(" ")}`, {
+            title: `Add what ${its} too?`,
+            okLabel: wanted.length ? "Install all" : "Turn on too",
+            // Without a loader the file can't go in at all.
+            cancelLabel: loader ? "Cancel" : "Only this file"
+        });
+        if (!accepted) return loader ? null : [];
+        if (wanted.length && !(await getOffers(game.id, wanted, onChanged))) return null;
+        return asleep.map(need => need.id);
+    }
+
     async function remove(mod: Gps5Mod) {
-        const question = `${mod.name} goes to the Recycle Bin. Its settings stay for when you install it again.`;
+        const names = dependents(mod).map(other => other.name);
+        const needed = names.length ? ` ${listed(names)} won't load without it.` : "";
+        const question = `${mod.name} goes to the Recycle Bin.${needed} Its settings stay for when you install it again.`;
         if (!(await dialog.ask(question, { title: "Remove mod", okLabel: "Remove", cancelLabel: "Cancel" }))) return;
         await change("Remove mod", `Removing ${mod.name}...`, "remove_gps5_mod", { folder: mod.folder });
     }
@@ -118,7 +244,8 @@
             mod.version,
             mod.author && `by ${mod.author}`,
             mod.parts.join(", "),
-            mod.needs.length && `needs ${mod.needs.join(", ")}`
+            mod.needs.length && `needs ${mod.needs.map(need => need.name).join(", ")}`,
+            mod.fromVortex && "from Vortex"
         ]
             .filter(Boolean)
             .join(" · ");
@@ -141,6 +268,8 @@
 
     <ul class="mods" bind:this={rows}>
         {#each mods as mod, index (mod.folder)}
+            {@const fix = remedy(mod, view)}
+            {@const offer = findOffer(view, mod.id)}
             <li class:off={!mod.enabled} class:held={moving === mod.folder} animate:flip={{ duration: 180 }}>
                 <div class="row">
                     <button
@@ -164,6 +293,16 @@
                         <small>{details(mod)}</small>
                         {#if mod.description}<p>{mod.description}</p>{/if}
                         {#if mod.problem}<p class="problem">{mod.problem}</p>{/if}
+                        {#if fix || (offer && isUpdate(offer))}
+                            <div class="fixes">
+                                {#if fix}<button disabled={locked} on:click={fix.apply}>{fix.label}</button>{/if}
+                                {#if offer && isUpdate(offer)}
+                                    <button disabled={locked} on:click={() => getOffers(game.id, [offer], onChanged)}>
+                                        Update to {offer.version}
+                                    </button>
+                                {/if}
+                            </div>
+                        {/if}
                         {#if mod.enabled && mod.replaces.length}
                             <p
                                 class="note"
@@ -191,8 +330,8 @@
                     <button
                         class="icon"
                         aria-label="Remove {mod.name}"
-                        title="Remove"
-                        disabled={locked}
+                        title={mod.fromVortex ? "Remove it in Vortex" : "Remove"}
+                        disabled={locked || mod.fromVortex}
                         on:click={() => remove(mod)}
                     >
                         <LucideTrash aria-hidden="true" />
@@ -305,6 +444,21 @@
     }
     .about p {
         margin-top: 5px;
+    }
+    .fixes {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 9px;
+    }
+    .fixes button {
+        min-height: 30px;
+        padding: 0 12px;
+        border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+        background: var(--accent-soft);
+        color: var(--accent);
+        font-size: 12px;
+        font-weight: 600;
     }
     .about .problem {
         color: #f0b47c;

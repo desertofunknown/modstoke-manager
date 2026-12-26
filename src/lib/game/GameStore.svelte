@@ -10,9 +10,22 @@
     import { formatSizeKb } from "../format";
     import type { Game } from "../games";
     import { processing, storeChannel } from "../store";
-    import { openFolder, openWebLink } from "../utils";
+    import { openWebLink } from "../utils";
     import GamePage from "./GamePage.svelte";
-    import { CHANNELS, install, isUpdate, readShelf, remove, views, type Coming, type Offer } from "./shop";
+    import {
+        CHANNELS,
+        getOffers,
+        isLacking,
+        isUpdate,
+        lackText,
+        listed,
+        readShelf,
+        remove,
+        showBackup,
+        views,
+        type Coming,
+        type Offer
+    } from "./shop";
 
     export let game: Game;
     export let running: boolean;
@@ -29,7 +42,8 @@
     $: offers = shelf?.offers ?? [];
     $: coming = shelf?.coming ?? [];
     $: loader = offers.find(offer => offer.isLoader);
-    $: mods = offers.filter(offer => !offer.isLoader);
+    $: mods = offers.filter(offer => !offer.isLoader && !offer.isPack);
+    $: packs = offers.filter(offer => offer.isPack);
     $: updates = offers.filter(isUpdate);
     $: shown = offers.find(offer => offer.id === open);
     $: locked = $processing || running;
@@ -43,8 +57,19 @@
         older: "Go back"
     };
 
+    const label = (offer: Offer) =>
+        offer.state === "yours" && offer.isNewer
+            ? "Update"
+            : isLacking(offer) || offer.isPack
+              ? offer.brings.length
+                  ? "Install"
+                  : "Turn on"
+              : LABELS[offer.state];
+
     function standing(offer: Offer): string {
         const off = offer.enabled ? "" : ", turned off";
+        if (offer.isPack && offer.state !== "blocked") return listed(offer.mods);
+        if (isLacking(offer)) return lackText(offer);
         switch (offer.state) {
             case "current":
                 return `Installed${off}`;
@@ -57,7 +82,9 @@
             case "repair":
                 return "Files are missing or changed";
             case "yours":
-                return `Installed by hand${offer.installed ? `, ${offer.installed}` : ""}`;
+                return offer.isNewer
+                    ? `${offer.installed} → ${offer.version}, yours is by hand`
+                    : `Installed by hand${offer.installed ? `, ${offer.installed}` : ""}`;
             case "blocked":
                 return offer.reason ?? "";
             default:
@@ -72,33 +99,7 @@
         return Number.isNaN(value.valueOf()) ? date : value.toLocaleDateString("en", { dateStyle: "medium" });
     };
 
-    async function get(chosen: Offer[]) {
-        if (locked || !shelf) return;
-        const replaces = [...new Set(chosen.flatMap(offer => offer.replaces))];
-        if (replaces.length) {
-            const names = replaces.join(", ");
-            const question =
-                `You installed ${names} by hand. The store's copy takes ${replaces.length === 1 ? "its" : "their"} ` +
-                "place, and yours is kept in a backup folder. Settings stay as they are.";
-            const answers = { title: "Replace your own copy?", okLabel: "Replace", cancelLabel: "Cancel" };
-            if (!(await dialog.confirm(question, answers))) return;
-        }
-        const ids = chosen.map(offer => offer.id);
-        const installed = await install(game.id, shelf, ids, replaces.length > 0);
-        await onChanged();
-        if (installed?.backup) {
-            await showBackup(
-                `Installed ${installed.names.join(", ")}`,
-                "Your own files that were replaced are kept in a backup folder.",
-                installed.backup
-            );
-        }
-    }
-
-    async function showBackup(title: string, text: string, folder: string) {
-        const answers = { title, okLabel: "Open folder", cancelLabel: "Close" };
-        if (await dialog.confirm(text, answers)) await openFolder(folder);
-    }
+    const get = (chosen: Offer[]) => (locked ? undefined : getOffers(game.id, chosen, onChanged));
 
     async function removeMod(offer: Offer) {
         const needed = offer.neededBy.length ? ` ${offer.neededBy.join(", ")} won't work without it.` : "";
@@ -137,19 +138,39 @@
 {/snippet}
 
 {#snippet action(offer: Offer)}
-    {#if offer.state === "current"}
+    {#if offer.state === "current" && !isLacking(offer)}
         <span class="done"><LucideCheck aria-hidden="true" /> {offer.enabled ? "Installed" : "Turned off"}</span>
     {:else if offer.state !== "blocked"}
         <button
             class="get"
-            class:primary={offer.state !== "yours" && offer.state !== "older"}
-            aria-label="{LABELS[offer.state]} {offer.name}"
+            class:primary={(offer.state !== "yours" || offer.isNewer) && offer.state !== "older"}
+            aria-label={isLacking(offer) ? `${label(offer)} what ${offer.name} needs` : `${label(offer)} ${offer.name}`}
             disabled={locked}
             on:click={() => get([offer])}
         >
-            {LABELS[offer.state]}
+            {label(offer)}
         </button>
     {/if}
+{/snippet}
+
+{#snippet card(offer: Offer)}
+    <li class="offer" class:off={offer.state === "blocked"}>
+        {@render picture(offer)}
+        <div class="about">
+            <h2>
+                <button class="title" bind:this={titles[offer.id]} on:click={() => showDetails(offer)}>
+                    {offer.name}
+                </button>
+            </h2>
+            {#if offer.summary}<p>{offer.summary}</p>{/if}
+        </div>
+        <footer>
+            <small class:problem={offer.state === "blocked" || isLacking(offer) || !!offer.warning}>
+                {offer.warning && offer.state !== "blocked" ? offer.warning : standing(offer)}
+            </small>
+            {@render action(offer)}
+        </footer>
+    </li>
 {/snippet}
 
 {#if shown}
@@ -166,7 +187,7 @@
                 </div>
                 <div class="actions">
                     {@render action(shown)}
-                    {#if !shown.isLoader && ["current", "update", "rebuilt", "older", "repair"].includes(shown.state)}
+                    {#if !shown.isLoader && !shown.isPack && ["current", "update", "rebuilt", "older", "repair"].includes(shown.state)}
                         <button disabled={locked} on:click={() => removeMod(shown!)}>
                             <LucideTrash aria-hidden="true" /> Remove
                         </button>
@@ -185,6 +206,10 @@
                     <dt>Version</dt>
                     <dd>{shown.version}</dd>
                 </div>
+                {#if shown.isPack}<div>
+                        <dt>Mods</dt>
+                        <dd>{shown.mods.join(", ")}</dd>
+                    </div>{/if}
                 {#if shown.installed}<div>
                         <dt>You have</dt>
                         <dd>{shown.installed}</dd>
@@ -200,7 +225,7 @@
                     </div>
                 {/if}
                 {#if shown.brings.length}<div>
-                        <dt>Comes with</dt>
+                        <dt>{isLacking(shown) ? "Missing" : "Comes with"}</dt>
                         <dd>{shown.brings.join(", ")}</dd>
                     </div>{/if}
             </dl>
@@ -307,29 +332,19 @@
         {/if}
         {#if mods.length && !view?.problem}
             <ul class="shelf">
-                {#each mods as offer (offer.id)}
-                    <li class="offer" class:off={offer.state === "blocked"}>
-                        {@render picture(offer)}
-                        <div class="about">
-                            <h2>
-                                <button class="title" bind:this={titles[offer.id]} on:click={() => showDetails(offer)}>
-                                    {offer.name}
-                                </button>
-                            </h2>
-                            {#if offer.summary}<p>{offer.summary}</p>{/if}
-                        </div>
-                        <footer>
-                            <small class:problem={offer.state === "blocked" || !!offer.warning}>
-                                {offer.warning && offer.state !== "blocked" ? offer.warning : standing(offer)}
-                            </small>
-                            {@render action(offer)}
-                        </footer>
-                    </li>
-                {/each}
+                {#each mods as offer (offer.id)}{@render card(offer)}{/each}
             </ul>
         {/if}
+        {#if packs.length && !view?.problem}
+            <section class="more">
+                <h2>Packs</h2>
+                <ul class="shelf">
+                    {#each packs as offer (offer.id)}{@render card(offer)}{/each}
+                </ul>
+            </section>
+        {/if}
         {#if coming.length && !view?.problem}
-            <section class="coming">
+            <section class="more">
                 <h2>In development</h2>
                 <ul class="shelf">
                     {#each coming as mod (mod.id)}
@@ -489,12 +504,12 @@
     .problem:is(p, small) {
         color: #f0b47c;
     }
-    .coming {
+    .more {
         display: flex;
         flex-direction: column;
         gap: 14px;
     }
-    .coming footer :global(svg) {
+    .more footer :global(svg) {
         flex-shrink: 0;
         color: var(--text-secondary);
         font-size: 15px;

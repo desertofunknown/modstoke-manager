@@ -28,7 +28,8 @@ pub struct Rounds {
 pub struct Plugin {
     /// The DLL's path in the plugins folder, without the suffix a disabled one has.
     file: String,
-    /// The mod's own name, when its DLL is a BepInEx plugin.
+    /// The id and name the mod gives itself, when its DLL is a BepInEx plugin.
+    id: Option<String>,
     name: Option<String>,
     version: Option<String>,
     enabled: bool,
@@ -62,12 +63,13 @@ fn list(folder: &Path, prefix: &Path, depth: usize, found: &mut Vec<Plugin>) -> 
         if !file.to_lowercase().ends_with(".dll") {
             continue;
         }
-        let (name, version) = match fs::read(entry.path())
+        let (id, name, version) = match fs::read(entry.path())
             .ok()
             .and_then(|bytes| identity(&bytes))
         {
-            Some([_, name, version]) => (Some(name), Some(version)),
+            Some([id, name, version]) => (Some(id), Some(name), Some(version)),
             None => (
+                None,
                 None,
                 manager_update::file_version(&entry.path())
                     .map(|[major, minor, patch]| format!("{major}.{minor}.{patch}")),
@@ -75,6 +77,7 @@ fn list(folder: &Path, prefix: &Path, depth: usize, found: &mut Vec<Plugin>) -> 
         };
         found.push(Plugin {
             file: file.to_owned(),
+            id,
             name,
             version,
             enabled,
@@ -130,9 +133,10 @@ pub(crate) fn copies(plugins: &Path) -> Result<Vec<Copy>, String> {
             true => PathBuf::from(&plugin.file),
             false => PathBuf::from(format!("{}{DISABLED}", plugin.file)),
         };
-        let [id, _, version] = identity(&fs::read(plugins.join(&path)).ok()?)?;
+        let [id, name, version] = identity(&fs::read(plugins.join(&path)).ok()?)?;
         Some(Copy {
             id,
+            name,
             path,
             version: Some(version),
             enabled: plugin.enabled,
@@ -216,6 +220,30 @@ fn set_enabled(plugins: &Path, file: &str, enabled: bool) -> Result<(), String> 
     }
     fs::rename(plugins.join(from), plugins.join(to))
         .map_err(|error| format!("{file} could not be renamed: {error}"))
+}
+
+/// Turns the plugins at these paths on or off. All of them, or none when one can't be renamed.
+pub(crate) fn arrange(plugins: &Path, order: &[(PathBuf, bool)]) -> Result<(), String> {
+    let mut done: Vec<(String, bool)> = Vec::new();
+    for (path, enabled) in order {
+        let path = path.to_string_lossy();
+        let was_enabled = !path.to_lowercase().ends_with(DISABLED);
+        if was_enabled == *enabled {
+            continue;
+        }
+        let file = match was_enabled {
+            true => &path[..],
+            false => &path[..path.len() - DISABLED.len()],
+        };
+        if let Err(error) = set_enabled(plugins, file, *enabled) {
+            for (file, enabled) in done.iter().rev() {
+                let _ = set_enabled(plugins, file, !enabled);
+            }
+            return Err(error);
+        }
+        done.push((file.to_owned(), *enabled));
+    }
+    Ok(())
 }
 
 #[tauri::command(async)]

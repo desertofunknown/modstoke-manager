@@ -5,8 +5,8 @@ Modstoke Manager is a Windows mod manager by OpenACAI. It finds your games and g
 | Game                      | In its workspace                                                                                                    |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | Sons of the Forest        | Installed mods, SOTF Mods and Nexus Mods catalogs, server browser, Loader console, dedicated servers, creator tools |
-| ROUNDS                    | BepInEx mods, store, console                                                                                        |
-| Geo-Political Simulator 5 | Mods with load order and settings, store, console, crash reports                                                    |
+| ROUNDS                    | BepInEx mods, packs, store, console                                                                                 |
+| Geo-Political Simulator 5 | Mods with load order and settings, packs, store, console, crash reports                                             |
 
 The 2026 and 2027 Editions of Geo-Political Simulator share its workspace, each with its own mods and settings. There is no mod loader for them yet, and the Manager says so.
 

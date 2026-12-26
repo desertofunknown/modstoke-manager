@@ -6,7 +6,7 @@
 //! it was made for, so it says which those are and goes nowhere else.
 use crate::game_store::{self, Copy};
 use crate::games::{self, Game, Location, ModCount, Setup, GPS5, GPS5_2026, GPS5_2027};
-use crate::{modstoke_home, safe_fs, server, system};
+use crate::{modstoke_home, safe_fs, server, system, vortex};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
@@ -110,11 +110,42 @@ pub struct Mod {
     enabled: bool,
     /// Why the loader skips it.
     problem: Option<String>,
-    needs: Vec<String>,
+    needs: Vec<Need>,
+    /// Vortex put it there and looks after it.
+    from_vortex: bool,
     parts: Vec<&'static str>,
     has_settings: bool,
     /// Files of mods earlier in the order that this one replaces, as (file, mod).
     replaces: Vec<(String, String)>,
+}
+
+/// A mod that another one needs.
+#[derive(Clone, Serialize)]
+pub struct Need {
+    id: String,
+    name: String,
+    /// The earliest version that will do, empty when any will.
+    version: String,
+    state: Standing,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum Standing {
+    Fine,
+    Off,
+    Old,
+    Missing,
+}
+
+/// What an archive holds, before anything of it is installed.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Contents {
+    names: Vec<String>,
+    has_loader: bool,
+    /// What its mods need and wouldn't find.
+    needs: Vec<Need>,
 }
 
 #[derive(Serialize)]
@@ -339,6 +370,7 @@ pub(crate) fn copies(mods: &Path, game: &Game) -> Result<Vec<Copy>, String> {
         Copy {
             path: found.folder.into(),
             id: found.id,
+            name: found.name,
             version: found.version,
             enabled: found.enabled,
         }
@@ -451,6 +483,7 @@ fn read_mod(
         enabled,
         problem,
         needs: Vec::new(),
+        from_vortex: false,
         parts,
         has_settings: mods.join(CONFIG).join(format!("{id}.cfg")).is_file(),
         replaces: Vec::new(),
@@ -460,36 +493,64 @@ fn read_mod(
     (found, manifest.dependencies)
 }
 
+/// What a mod's needs are checked against.
+struct Known {
+    id: String,
+    name: String,
+    version: Option<String>,
+    enabled: bool,
+}
+
+impl From<&Mod> for Known {
+    fn from(found: &Mod) -> Self {
+        Known {
+            id: found.id.clone(),
+            name: found.name.clone(),
+            version: found.version.clone(),
+            enabled: found.enabled,
+        }
+    }
+}
+
+/// How a need stands, and what to say when it isn't met.
+fn check_need(id: &str, version: &str, known: &[Known]) -> (Need, Option<String>) {
+    let other = known.iter().find(|known| known.id == id);
+    let name = other.map_or_else(|| readable(id), |other| other.name.clone());
+    let installed = other.and_then(|other| other.version.as_deref());
+    // An old one is of no use when it's turned on, so its age comes first.
+    let (state, problem) = match other {
+        None => (
+            Standing::Missing,
+            Some(format!("It needs {name}, which isn't installed.")),
+        ),
+        Some(_) if is_older(installed.unwrap_or(""), version) => (
+            Standing::Old,
+            Some(format!(
+                "It needs {name} {version} or newer, and {} is installed.",
+                installed.unwrap_or("a version without a number")
+            )),
+        ),
+        Some(other) if !other.enabled => (
+            Standing::Off,
+            Some(format!("It needs {name}, which is off.")),
+        ),
+        _ => (Standing::Fine, None),
+    };
+    let need = Need {
+        id: id.to_owned(),
+        name,
+        version: version.to_owned(),
+        state,
+    };
+    (need, problem)
+}
+
 fn check_needs(mods: &mut [Mod], needs: &[BTreeMap<String, String>]) {
-    let known: Vec<_> = mods
-        .iter()
-        .map(|found| {
-            (
-                found.id.clone(),
-                found.name.clone(),
-                found.version.clone(),
-                found.enabled,
-            )
-        })
-        .collect();
+    let known: Vec<_> = mods.iter().map(Known::from).collect();
     for (found, needs) in mods.iter_mut().zip(needs) {
         for (id, version) in needs {
-            let other = known.iter().find(|(known, ..)| known == id);
-            let name = other.map_or_else(|| readable(id), |(_, name, ..)| name.clone());
-            let problem = match other {
-                None => Some(format!("It needs {name}, which isn't installed.")),
-                Some((_, _, _, false)) => Some(format!("It needs {name}, which is off.")),
-                Some((_, _, installed, _))
-                    if is_older(installed.as_deref().unwrap_or(""), version) =>
-                {
-                    Some(format!(
-                        "It needs {name} {version} or newer, and {} is installed.",
-                        installed.as_deref().unwrap_or("a version without a number")
-                    ))
-                }
-                _ => None,
-            };
-            found.needs.push(name);
+            let (need, problem) = check_need(id, version, &known);
+            found.needs.push(need);
             if found.enabled && found.problem.is_none() {
                 found.problem = problem;
             }
@@ -533,6 +594,12 @@ fn read_mods(folder: &Path, edition: &Edition) -> Result<Vec<Mod>, String> {
     }
     check_needs(&mut mods, &needs);
     find_replacements(folder, &mut mods, edition);
+    if let Some(root) = folder.parent() {
+        let deployed = vortex::deployed(root, &["", MODS]);
+        for found in &mut mods {
+            found.from_vortex = deployed.holds(&Path::new(MODS).join(&found.folder));
+        }
+    }
     Ok(mods)
 }
 
@@ -617,6 +684,15 @@ fn closed_mods(app: &tauri::AppHandle, id: &str) -> Result<PathBuf, String> {
     Ok(games::mods_root(&location.folder).join(MODS))
 }
 
+/// Puts the mods in this order, each on or off.
+pub(crate) fn arrange(mods: &Path, order: &[(PathBuf, bool)]) -> Result<(), String> {
+    let order = order.iter().map(|(folder, enabled)| Choice {
+        folder: folder.to_string_lossy().into_owned(),
+        enabled: *enabled,
+    });
+    write_order(mods, &order.collect::<Vec<_>>())
+}
+
 fn write_order(mods: &Path, order: &[Choice]) -> Result<(), String> {
     let mut installed: Vec<_> = read_order(mods)?
         .into_iter()
@@ -658,6 +734,10 @@ pub fn remove_gps5_mod(app: tauri::AppHandle, game: String, folder: String) -> R
     if !read_order(&mods)?.iter().any(|(name, _)| *name == folder) {
         return Err("This mod isn't in the mods folder any more.".into());
     }
+    let root = mods.parent().unwrap_or(&mods);
+    if vortex::deployed(root, &["", MODS]).holds(&Path::new(MODS).join(&folder)) {
+        return Err("Vortex installed this mod. Remove it there.".into());
+    }
     system::recycle(&mods.join(folder))
 }
 
@@ -695,14 +775,94 @@ fn mod_folders(entries: &[PathBuf]) -> BTreeSet<PathBuf> {
     found
 }
 
-fn unpack(archive: &Path, staging: &Path) -> Result<Vec<PathBuf>, String> {
+fn open(archive: &Path) -> Result<zip::ZipArchive<File>, String> {
     let unreadable =
         |error: &dyn std::fmt::Display| format!("The archive could not be read: {error}");
     let file = File::open(archive).map_err(|error| unreadable(&error))?;
-    let mut zip = zip::ZipArchive::new(file).map_err(|error| unreadable(&error))?;
-    if zip.len() > MAX_FILES {
-        return Err("The archive has too many files for a mod.".into());
+    let zip = zip::ZipArchive::new(file).map_err(|error| unreadable(&error))?;
+    match zip.len() > MAX_FILES {
+        true => Err("The archive has too many files for a mod.".into()),
+        false => Ok(zip),
     }
+}
+
+/// The folder a mod of an archive goes into. When the archive is that folder itself, only its mod.json or the
+/// archive's name can name it.
+fn folder_name(mod_root: &Path, manifest: &Manifest, archive: &Path) -> String {
+    let named = mod_root.file_name().or(archive.file_stem());
+    let own = manifest
+        .id
+        .clone()
+        .filter(|_| mod_root.file_name().is_none());
+    own.unwrap_or_else(|| named.unwrap_or_default().to_string_lossy().into_owned())
+}
+
+fn inspect(archive: &Path, edition: &Edition, mods: &Path) -> Result<Contents, String> {
+    let mut zip = open(archive)?;
+    let mut entries = Vec::new();
+    for index in 0..zip.len() {
+        let entry = zip
+            .by_index(index)
+            .map_err(|error| format!("The archive could not be read: {error}"))?;
+        if !entry.is_dir() {
+            entries.push((PathBuf::from(entry.name().replace('/', "\\")), index));
+        }
+    }
+    let paths: Vec<_> = entries.iter().map(|(path, _)| path.clone()).collect();
+    let installed = read_mods(mods, edition)?;
+    let (mut known, mut wanted, mut names) = (Vec::new(), Vec::new(), Vec::new());
+    for root in mod_folders(&paths) {
+        let about = root.join("mod.json");
+        let about = entries
+            .iter()
+            .find(|(path, _)| path.as_os_str().eq_ignore_ascii_case(&about));
+        let mut json = Vec::new();
+        if let Some((_, index)) = about {
+            let entry = zip.by_index(*index).map_err(|error| error.to_string())?;
+            let read = entry.take(MAX_TEXT as u64).read_to_end(&mut json);
+            read.map_err(|error| format!("The archive could not be read: {error}"))?;
+        }
+        let json = json.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&json);
+        let manifest: Manifest = serde_json::from_slice(json).unwrap_or_default();
+        let folder = folder_name(&root, &manifest, archive);
+        let id = manifest.id.unwrap_or_else(|| folder.clone());
+        let name = manifest.name.unwrap_or_else(|| readable(&folder));
+        names.push(name.clone());
+        wanted.extend(manifest.dependencies);
+        known.push(Known {
+            // A mod that's off stays off when another version of it comes in.
+            enabled: installed
+                .iter()
+                .all(|found| found.id != id || found.enabled),
+            id,
+            name,
+            version: manifest.version,
+        });
+    }
+    known.extend(installed.iter().map(Known::from));
+    let mut needs: Vec<Need> = Vec::new();
+    for (id, version) in &wanted {
+        let (need, problem) = check_need(id, version, &known);
+        if problem.is_none() {
+            continue;
+        }
+        match needs.iter_mut().find(|other| other.id == need.id) {
+            Some(other) if is_older(&other.version, &need.version) => *other = need,
+            Some(_) => {}
+            None => needs.push(need),
+        }
+    }
+    Ok(Contents {
+        has_loader: paths.iter().any(|path| path == Path::new(LOADER)),
+        names,
+        needs,
+    })
+}
+
+fn unpack(archive: &Path, staging: &Path) -> Result<Vec<PathBuf>, String> {
+    let unreadable =
+        |error: &dyn std::fmt::Display| format!("The archive could not be read: {error}");
+    let mut zip = open(archive)?;
     let (mut entries, mut unpacked) = (Vec::new(), 0);
     for index in 0..zip.len() {
         let entry = zip.by_index(index).map_err(|error| unreadable(&error))?;
@@ -797,21 +957,12 @@ fn install(
         return Err("Install the loader first: choose its own package.".into());
     }
 
-    let stem = archive
-        .file_stem()
-        .unwrap_or_default()
-        .to_string_lossy()
-        .into_owned();
     for mod_root in mod_folders(&entries) {
         let source = new.join(&mod_root);
         let json = text(&source, Path::new("mod.json"))?.unwrap_or_default();
         let manifest: Manifest = serde_json::from_str(&json).unwrap_or_default();
         let fits = fit(edition.game, manifest.games(), None) != Fit::No;
-        let name = match mod_root.file_name() {
-            Some(name) => name.to_string_lossy().into_owned(),
-            // The archive is the mod's folder itself, which only its mod.json or the archive's name can name.
-            None => manifest.id.unwrap_or_else(|| stem.clone()),
-        };
+        let name = folder_name(&mod_root, &manifest, archive);
         if !fits {
             return Err(format!(
                 "{} isn't made for {}, so the loader would skip it.",
@@ -825,6 +976,22 @@ fn install(
         }
         installed.push(readable(&name));
         swaps.push((source, mods.join(name)));
+    }
+    let root = home.unwrap_or(folder);
+    let deployed = vortex::deployed(root, &["", MODS]);
+    let is_from_vortex = |to: &Path| {
+        let place = to.strip_prefix(root).or(to.strip_prefix(folder));
+        place.is_ok_and(|place| deployed.holds(place))
+    };
+    if let Some(at) = swaps.iter().position(|(_, to)| is_from_vortex(to)) {
+        return Err(format!(
+            "Vortex installed {} here. Update it there, or remove it there first.",
+            swaps[at]
+                .1
+                .file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+        ));
     }
     if installed.is_empty() {
         return Err("The archive has no mod for this game: no mod.json and none of the folders the loader reads.".into());
@@ -852,6 +1019,18 @@ fn install(
     let replaced: Vec<_> = swaps.into_iter().map(|(_, to)| to).collect();
     game_store::forget(edition.game, home.unwrap_or(folder), &replaced)?;
     Ok(installed)
+}
+
+/// What an archive would bring, and what its mods need that isn't here.
+#[tauri::command(async)]
+pub fn inspect_gps5_package(
+    app: tauri::AppHandle,
+    game: String,
+    archive: PathBuf,
+) -> Result<Contents, String> {
+    let (edition, location) = installed(&app, &game)?;
+    let mods = games::mods_root(&location.folder).join(MODS);
+    inspect(&archive, edition, &mods)
 }
 
 #[tauri::command(async)]
@@ -919,7 +1098,7 @@ fn parse_settings(config: &str) -> Vec<Setting> {
     settings
 }
 
-fn config_name(id: &str) -> Result<PathBuf, String> {
+pub(crate) fn config_name(id: &str) -> Result<PathBuf, String> {
     let name = PathBuf::from(format!("{id}.cfg"));
     safe_fs::validate_relative_path(&name)?;
     match name.components().count() {
@@ -985,6 +1164,13 @@ pub fn set_gps5_setting(
 pub fn move_gps5_mods(app: tauri::AppHandle, game: String, into_game: bool) -> Result<(), String> {
     let (edition, location) = installed(&app, &game)?;
     games::prepare(edition.game, &location)?;
+    let deployed = vortex::deployed(&location.folder, &["", MODS]);
+    if !into_game && (deployed.holds(Path::new(MODS)) || deployed.holds(Path::new(LOADER))) {
+        return Err(
+            "Vortex put mods in the game folder and keeps them there. Purge them in Vortex first."
+                .into(),
+        );
+    }
     modstoke_home::move_mods(&location.folder, edition.home, into_game)
 }
 
@@ -1385,5 +1571,53 @@ pub(crate) mod tests {
         fs::create_dir(root.join("dat_11")).unwrap();
         check_edition(&GPS5_2026, root).unwrap();
         assert!(check_edition(&GPS5, root).is_err() && check_edition(&GPS5_2027, root).is_err());
+    }
+
+    #[test]
+    fn looks_into_an_archive_for_what_its_mods_need() {
+        let folder = tempfile::tempdir().unwrap();
+        let mods = folder.path().join("gps5_mods");
+        write(
+            &mods,
+            "old/mod.json",
+            r#"{ "id": "old", "version": "1.0" }"#,
+        );
+        write(
+            &mods,
+            "off/mod.json",
+            r#"{ "id": "off", "name": "Off mod" }"#,
+        );
+        write(&mods, "load_order.txt", "#off\n");
+        let look = |name: &str, files: &[(&str, &str)]| {
+            let archive = package(folder.path(), name, files);
+            inspect(&archive, &EDITIONS[0], &mods).unwrap()
+        };
+        let needs = r#"{ "id": "a", "name": "Mod A", "dependencies":
+            { "b": "1.0", "far_away": "", "off": "", "old": "2.0" } }"#;
+        let found = look(
+            "two.zip",
+            &[
+                ("gps5_mods/a/mod.json", needs),
+                ("gps5_mods/b/mod.json", r#"{ "id": "b", "version": "1.2" }"#),
+            ],
+        );
+        assert_eq!(found.names, ["Mod A", "B"]);
+        let found: Vec<_> = found
+            .needs
+            .iter()
+            .map(|need| (need.name.as_str(), need.state))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                ("Far away", Standing::Missing),
+                ("Off mod", Standing::Off),
+                ("Old", Standing::Old)
+            ]
+        );
+        let found = look("lone.zip", &[("mod.json", "{}"), ("plugins/a.dll", "")]);
+        assert!(!found.has_loader && found.needs.is_empty());
+        assert_eq!(found.names, ["Lone"]);
+        assert!(look("loader.zip", &[("avicap32.dll", "MZ")]).has_loader);
     }
 }

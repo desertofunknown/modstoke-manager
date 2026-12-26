@@ -1,6 +1,6 @@
 [package]
 name = "openacai-mod-manager"
-version = "0.4.0"
+version = "0.5.0"
 description = "Modstoke Manager by OpenACAI, an independent mod manager for Sons of the Forest, ROUNDS and Geo-Political Simulator 5."
 authors = ["Alex Cooper"]
 license = "GPL-3.0-or-later"
@@ -56,6 +56,9 @@ winreg = { version = "0.55", optional = true }
 version = "0.33.0"
 features = [
     "alloc",
+    "Data_Xml_Dom",
+    "Foundation_Collections",
+    "UI_Notifications",
     "Win32_Foundation",
     "Win32_Security",
     "Win32_Security_Cryptography",

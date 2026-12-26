@@ -1,3 +1,14 @@
+/** A mod that another one needs, `version` or newer. */
+export type Gps5Need = {
+    id: string;
+    name: string;
+    version: string;
+    state: "fine" | "off" | "old" | "missing";
+};
+
+/** What an archive would bring, and what its mods need that isn't there. */
+export type Gps5Contents = { names: string[]; hasLoader: boolean; needs: Gps5Need[] };
+
 export type Gps5Mod = {
     folder: string;
     id: string;
@@ -7,7 +18,8 @@ export type Gps5Mod = {
     description: string | null;
     enabled: boolean;
     problem: string | null;
-    needs: string[];
+    needs: Gps5Need[];
+    fromVortex: boolean;
     parts: string[];
     hasSettings: boolean;
     replaces: [file: string, mod: string][];

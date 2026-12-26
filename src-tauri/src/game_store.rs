@@ -10,7 +10,7 @@ use crate::gps5::Fit;
 use crate::hashing::is_sha256_hex;
 use crate::mod_profile::native_archive::validate_path;
 use crate::mod_profile::store::{self, back_up, backup_folder, download_all, RETRY_DELAYS};
-use crate::{downloads, gps5, modstoke_home, rounds, safe_fs, server};
+use crate::{downloads, gps5, modstoke_home, rounds, safe_fs, server, vortex};
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 use sha2::{Digest, Sha256};
@@ -110,6 +110,8 @@ struct Need {
 enum Kind {
     Loader,
     Mod,
+    /// A list of mods. It has no files of its own.
+    Pack,
     #[default]
     Unknown,
 }
@@ -199,6 +201,7 @@ struct Recorded {
 /// A mod that's there, whoever installed it. `path` is its folder or its file in the mods folder.
 pub(crate) struct Copy {
     pub id: String,
+    pub name: String,
     pub path: PathBuf,
     pub version: Option<String>,
     pub enabled: bool,
@@ -245,6 +248,14 @@ impl Found {
         Found {
             state: State::Blocked,
             reason: Some(reason),
+            ..Found::nothing()
+        }
+    }
+
+    fn nothing() -> Self {
+        Found {
+            state: State::Current,
+            reason: None,
             version: None,
             enabled: true,
             writes: Vec::new(),
@@ -337,13 +348,21 @@ pub struct Offer {
     name: String,
     version: String,
     is_loader: bool,
+    /// A pack's state says whether all of its mods are there and on.
+    is_pack: bool,
+    /// The mods of a pack.
+    mods: Vec<String>,
     state: State,
     reason: Option<String>,
     warning: Option<String>,
     installed: Option<String>,
+    /// The installed version is an earlier one, whoever installed it.
+    is_newer: bool,
     enabled: bool,
-    /// What an install of it brings along or updates.
+    /// What an install of it brings along or updates. An installed mod only has any while something it needs is missing.
     brings: Vec<String>,
+    /// The installed mods it needs that are off.
+    wakes: Vec<Sleeper>,
     /// Those of them, and itself, that replace the player's own copy.
     replaces: Vec<String>,
     /// The installed mods that don't work without it.
@@ -356,6 +375,13 @@ pub struct Offer {
     page: Option<String>,
     picture: Option<Picture>,
     changes: Vec<Change>,
+}
+
+/// A mod that is there and off.
+#[derive(Serialize)]
+pub struct Sleeper {
+    id: String,
+    name: String,
 }
 
 /// A mod that the site shows and that can't be installed yet.
@@ -442,6 +468,13 @@ impl Store {
     fn check_package(&self, package: &Package) -> Result<(), String> {
         let owner = &package.name;
         let is_mod = package.kind == Kind::Mod;
+        if package.kind == Kind::Pack {
+            let is_a_list = package.files.is_empty() && package.source.is_none();
+            return match is_a_list && !package.dependencies.is_empty() {
+                true => Ok(()),
+                false => Err(format!("{owner} isn't a list of mods.")),
+            };
+        }
         if package.files.is_empty() || package.files.len() > MAX_FILES {
             return Err(format!("{owner} has no files, or too many."));
         }
@@ -544,6 +577,7 @@ impl Store {
             let kind = match label.kind.as_str() {
                 "loader" => Kind::Loader,
                 "mod" => Kind::Mod,
+                "pack" => Kind::Pack,
                 _ => Kind::Unknown,
             };
             if kind == Kind::Unknown {
@@ -778,8 +812,12 @@ impl Shop {
     }
 
     fn look(&self, package: &Package, record: &Record, copies: &[Copy]) -> Result<Found, String> {
-        if package.kind == Kind::Unknown {
-            return Ok(Found::blocked("It needs a newer Modstoke Manager.".into()));
+        match package.kind {
+            Kind::Unknown => {
+                return Ok(Found::blocked("It needs a newer Modstoke Manager.".into()))
+            }
+            Kind::Pack => return Ok(Found::nothing()),
+            _ => {}
         }
         let recorded = record.packages.get(&key(&package.id));
         // Everything of this package that's there now. What the new version doesn't take over goes.
@@ -885,21 +923,45 @@ impl Shop {
 
     fn survey(&self, index: &Index) -> Result<(Record, Vec<Copy>, Vec<Found>), String> {
         let (record, copies) = (read_record(self.store, &self.root), self.copies()?);
-        let found = index
-            .packages
-            .iter()
-            .map(|package| match self.fit(package, index) {
-                Fit::No => Ok(Found {
+        let deployed = vortex::deployed(&self.root, &["", self.store.mods]);
+        let found = index.packages.iter().map(|package| -> Result<_, String> {
+            if self.fit(package, index) == Fit::No {
+                return Ok(Found {
                     version: self.fitting_loader(package),
                     ..Found::blocked(format!(
                         "It's for version {} of the game, and you have another one.",
                         package.game_versions.join(", ")
                     ))
-                }),
-                _ => self.look(package, &record, &copies),
-            });
+                });
+            }
+            let found = self.look(package, &record, &copies)?;
+            if !self.is_from(&deployed, package, &copies) {
+                return Ok(found);
+            }
+            // Both would change the same files, and Vortex puts its own back.
+            Ok(Found {
+                version: found.version,
+                enabled: found.enabled,
+                ..Found::blocked("Vortex installed this copy. Update or remove it there.".into())
+            })
+        });
         let found = found.collect::<Result<_, _>>()?;
         Ok((record, copies, found))
+    }
+
+    /// Whether the installed copy of a package is among the files in `deployed`.
+    fn is_from(&self, deployed: &vortex::Deployed, package: &Package, copies: &[Copy]) -> bool {
+        let first = match package.kind {
+            Kind::Loader => self.place(Kind::Loader, "", self.store.loader_files[0]),
+            _ => {
+                let mut copies = copies.iter();
+                match copies.find(|copy| copy.id.eq_ignore_ascii_case(&package.id)) {
+                    Some(copy) => relative(self.store.mods).join(&copy.path),
+                    None => return false,
+                }
+            }
+        };
+        deployed.holds(&first)
     }
 
     /// Puts back what an install that didn't finish had changed. Returns whether there was one.
@@ -1293,7 +1355,7 @@ fn unpack(file: &StoreFile, cache: &Path, target: &Path) -> Result<(), String> {
     result.inspect_err(|_| drop(fs::remove_file(&path)))
 }
 
-/// `wanted` and what it needs, each after what it needs itself.
+/// `wanted` and what it needs, each after what it needs itself. Of a pack, its mods are chosen.
 fn choose(
     index: &Index,
     found: &[Found],
@@ -1315,7 +1377,31 @@ fn choose(
             &mut chosen,
         )?;
     }
+    chosen.retain(|&at| index.packages[at].kind != Kind::Pack);
     Ok(chosen)
+}
+
+/// The mods that are there and off, and that the package at `at` doesn't work without.
+fn sleepers(at: usize, index: &Index, copies: &[Copy]) -> Vec<Sleeper> {
+    let (mut found, mut looked_at) = (Vec::new(), HashSet::from([key(&index.packages[at].id)]));
+    let mut open = vec![at];
+    while let Some(at) = open.pop() {
+        for need in &index.packages[at].dependencies {
+            if !looked_at.insert(key(&need.id)) {
+                continue;
+            }
+            let is_it = |id: &str| id.eq_ignore_ascii_case(&need.id);
+            if let Some(copy) = copies.iter().find(|copy| is_it(&copy.id) && !copy.enabled) {
+                found.push(Sleeper {
+                    id: copy.id.clone(),
+                    name: copy.name.clone(),
+                });
+            }
+            let mut packages = index.packages.iter();
+            open.extend(packages.position(|package| is_it(&package.id)));
+        }
+    }
+    found
 }
 
 fn add_with_needs(
@@ -1425,12 +1511,23 @@ fn show(shop: &Shop, index: &Index, catalog: &Catalog, cache: &Path) -> Result<V
     let mut offers = Vec::new();
     for (at, package) in index.packages.iter().enumerate() {
         let chosen = choose(index, &found, &copies, std::slice::from_ref(&package.id));
-        let is_current = found[at].state == State::Current;
+        let is_pack = package.kind == Kind::Pack;
+        // An installed mod stays usable when something it needs has gone and the store can't bring it back.
+        let is_current = found[at].state == State::Current && !is_pack;
+        let refused = chosen.as_ref().err();
         let reason = found[at]
             .reason
             .clone()
-            .or_else(|| chosen.as_ref().err().filter(|_| !is_current).cloned());
+            .or_else(|| refused.filter(|_| !is_current).cloned());
+        let refused = refused.filter(|_| is_current).cloned();
         let chosen = chosen.unwrap_or_default();
+        let wakes = sleepers(at, index, &copies);
+        let named = |need: &Need| {
+            let mut packages = index.packages.iter().enumerate();
+            packages.find(|(_, package)| package.id.eq_ignore_ascii_case(&need.id))
+        };
+        let listed: Vec<_> = package.dependencies.iter().filter_map(named).collect();
+        let listed = if is_pack { listed } else { Vec::new() };
         let entry = catalog
             .mods
             .iter()
@@ -1442,20 +1539,27 @@ fn show(shop: &Shop, index: &Index, catalog: &Catalog, cache: &Path) -> Result<V
                 package.game_versions.join(", ")
             )
         });
+        let installed = found[at].version.clone();
         offers.push(Offer {
             id: package.id.clone(),
             name: package.name.clone(),
             version: package.version.clone(),
             is_loader: package.kind == Kind::Loader,
-            state: if reason.is_some() {
-                State::Blocked
-            } else {
-                found[at].state
+            is_pack,
+            mods: listed.iter().map(|(at, _)| name(at)).collect(),
+            state: match reason.is_some() {
+                true => State::Blocked,
+                false if is_pack && !(chosen.is_empty() && wakes.is_empty()) => State::New,
+                false => found[at].state,
             },
             reason,
-            warning,
-            installed: found[at].version.clone(),
+            warning: refused.or(warning),
+            is_newer: installed.as_ref().is_some_and(|installed| {
+                !installed.is_empty() && gps5::is_older(installed, &package.version)
+            }),
+            installed,
             enabled: found[at].enabled,
+            wakes,
             brings: chosen
                 .iter()
                 .filter(|&&other| other != at)
@@ -1474,7 +1578,11 @@ fn show(shop: &Shop, index: &Index, catalog: &Catalog, cache: &Path) -> Result<V
                 })
                 .map(|other| name(&other))
                 .collect(),
-            size: package.files.iter().map(|file| file.bytes.size).sum(),
+            size: std::iter::once(package)
+                .chain(listed.iter().map(|(_, package)| *package))
+                .flat_map(|package| &package.files)
+                .map(|file| file.bytes.size)
+                .sum(),
             download: missing(index, &found, &chosen, cache)
                 .values()
                 .map(|fetch| fetch.size)
@@ -1494,7 +1602,7 @@ fn show(shop: &Shop, index: &Index, catalog: &Catalog, cache: &Path) -> Result<V
 // One look or install at a time.
 static BUSY: Mutex<()> = Mutex::new(());
 
-fn data_folder(app: &tauri::AppHandle, name: &str) -> Result<PathBuf, String> {
+pub(crate) fn data_folder(app: &tauri::AppHandle, name: &str) -> Result<PathBuf, String> {
     let folder = app
         .path()
         .app_local_data_dir()
@@ -2669,6 +2777,145 @@ mod tests {
         assert_eq!(
             store.read("avicap32.dll").unwrap(),
             loader("6A000002 2027 1.03")
+        );
+    }
+
+    #[test]
+    fn a_pack_brings_the_mods_it_lists() {
+        let store = Fixture::new("gps5");
+        let pack = json!({
+            "kind": "pack", "id": "gps5.both", "name": "Both", "version": "1",
+            "dependencies": [{ "id": "one" }, { "id": "two", "minVersion": "2.0" }],
+        });
+        let index = store
+            .parse(&[
+                store.loader("0.12"),
+                store.gps5_mod("one", "1.0", &[]),
+                store.gps5_mod("two", "2.1", &[]),
+                store.gps5_mod("three", "1.0", &[]),
+                pack.clone(),
+            ])
+            .unwrap();
+        let shown = || {
+            let cache = store.at("nothing");
+            let mut offers = show(&store.shop(), &index, &Catalog::default(), &cache).unwrap();
+            offers.pop().unwrap()
+        };
+        let offer = shown();
+        assert!(offer.is_pack && offer.state == State::New);
+        assert_eq!(offer.mods, ["one", "two"]);
+        assert_eq!(offer.brings, ["Loader", "one", "two"]);
+
+        // A mod of it that's there is kept, whatever its version, and one that's off has to be turned on.
+        store.write(
+            "gps5_mods/one/mod.json",
+            r#"{ "id": "one", "version": "0.9" }"#,
+        );
+        let installed = store.install(&index, &["gps5.both"], false).unwrap();
+        assert_eq!(installed.names, ["Loader", "two"]);
+        assert!(shown().state == State::Current);
+        store.write("gps5_mods/load_order.txt", "one\n#two\n");
+        let offer = shown();
+        assert!(offer.state == State::New && offer.brings.is_empty());
+        assert_eq!(offer.wakes[0].id, "two");
+        assert!(store.read("gps5_mods/three/mod.json").is_none());
+
+        for (field, value) in [
+            ("dependencies", json!([])),
+            ("files", json!([store.file("a", "1")])),
+        ] {
+            let mut broken = pack.clone();
+            broken[field] = value;
+            assert!(refused(store.parse(&[broken])).contains("isn't a list of mods"));
+        }
+    }
+
+    #[test]
+    fn tells_what_an_installed_mod_lacks() {
+        let store = Fixture::new("gps5");
+        let mut one = store.gps5_mod("one", "1.0", &[]);
+        one["dependencies"] = json!([{ "id": "two" }]);
+        let mut two = store.gps5_mod("two", "1.0", &[]);
+        two["dependencies"] = json!([{ "id": "three" }]);
+        let index = store
+            .parse(&[
+                store.loader("0.12"),
+                one.clone(),
+                two,
+                store.gps5_mod("three", "1.0", &[]),
+            ])
+            .unwrap();
+        store.install(&index, &["one"], false).unwrap();
+        let shown = |index: &Index| {
+            let cache = store.at("nothing");
+            show(&store.shop(), index, &Catalog::default(), &cache)
+                .unwrap()
+                .remove(1)
+        };
+        let offer = shown(&index);
+        assert!(offer.state == State::Current && offer.brings.is_empty() && offer.wakes.is_empty());
+
+        store.write("gps5_mods/load_order.txt", "one\ntwo\n#three\n");
+        assert_eq!(shown(&index).wakes[0].id, "three");
+        fs::remove_dir_all(store.at("game/gps5_mods/two")).unwrap();
+        assert_eq!(shown(&index).brings, ["two"]);
+
+        // A store that doesn't have it any more still shows the mod as installed.
+        one["dependencies"] = json!([{ "id": "gone" }]);
+        let index = store.parse(&[store.loader("0.12"), one]).unwrap();
+        let offer = shown(&index);
+        assert!(offer.state == State::Current);
+        assert!(offer.warning.unwrap().contains("needs gone"));
+    }
+
+    #[test]
+    fn says_when_a_copy_installed_by_hand_is_behind() {
+        let store = Fixture::new("gps5");
+        let index = store.parse(&[store.gps5_mod("one", "1.10", &[])]).unwrap();
+        let newer = |version: &str| {
+            let about = format!(r#"{{ "id": "one", "version": "{version}" }}"#);
+            store.write("gps5_mods/one/mod.json", about);
+            let cache = store.at("nothing");
+            let offers = show(&store.shop(), &index, &Catalog::default(), &cache).unwrap();
+            assert!(offers[0].state == State::Yours);
+            offers[0].is_newer
+        };
+        assert!(newer("1.9"));
+        assert!(!newer("1.10") && !newer("2.0") && !newer(""));
+    }
+
+    #[test]
+    fn leaves_the_mods_of_vortex_to_it() {
+        let store = Fixture::new("gps5");
+        let index = store
+            .parse(&[
+                store.loader("0.12"),
+                store.gps5_mod("one", "1.1", &[]),
+                store.gps5_mod("two", "1.0", &[]),
+            ])
+            .unwrap();
+        store.write("avicap32.dll", "MZ GPS5 loader 0.11\0");
+        store.write(
+            "vortex.deployment.json",
+            r#"{ "files": [{ "relPath": "avicap32.dll" }] }"#,
+        );
+        store.write(
+            "gps5_mods/one/mod.json",
+            r#"{ "id": "one", "version": "1.0" }"#,
+        );
+        store.write(
+            "gps5_mods/vortex.deployment.gps5.json",
+            r#"{ "files": [{ "relPath": "one\\mod.json" }] }"#,
+        );
+        assert!(store.states(&index) == [State::Blocked, State::Blocked, State::New]);
+        assert!(store
+            .install(&index, &["one"], true)
+            .err()
+            .unwrap()
+            .contains("Vortex"));
+        assert_eq!(
+            store.install(&index, &["two"], false).unwrap().names,
+            ["two"]
         );
     }
 }
